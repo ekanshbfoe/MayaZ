@@ -40,9 +40,11 @@ def test_score_messages_map_letters_and_reverse_order():
     msgs, fwd = score_messages(r, ["k0", "k1", "k2", "k3"], reverse=False)
     _, rev = score_messages(r, ["k0", "k1", "k2", "k3"], reverse=True)
     assert fwd == {"A": "k0", "B": "k1", "C": "k2", "D": "k3"} and rev["A"] == "k3"
-    assert [m["role"] for m in msgs] == ["system", "user"]
-    assert "A) label 0" in msgs[1]["content"] and "<<<my card hasn't arrived>>>" in msgs[1]["content"]
-    assert "k2" not in msgs[1]["content"]  # blind: the gold key is never shown in pass A
+    assert [m["role"] for m in msgs] == ["user"]  # one user turn (a system turn made Qwen3 anchor on letter A)
+    body = msgs[0]["content"]
+    assert "A) label 0" in body and "<<<my card hasn't arrived>>>" in body
+    assert body.index("INPUT:") < body.index("OPTIONS:")  # input before options
+    assert "k2" not in body  # blind: the gold key is never shown in pass A
 
 
 def test_score_messages_add_ordinal_and_multilabel_guidance():
@@ -64,7 +66,7 @@ def test_dist_from_logprobs_normalises_over_candidate_letters():
 def test_judge_messages_show_gold_and_parse_validates_enums():
     r = _row(4)
     msgs, m = judge_messages(r, ["k0", "k1", "k2", "k3"])
-    assert "GOLD: C) label 2" in msgs[1]["content"]
+    assert "GOLD: C) label 2" in msgs[0]["content"] and len(msgs) == 1
     ok = parse_judge('noise {"gold_defensible": "no", "ambiguity": "mild", "gold_issue": "wrong_label", '
                      '"decision_rule": "a rule"} trailing')
     assert ok["gold_defensible"] == "no" and ok["gold_issue"] == "wrong_label"

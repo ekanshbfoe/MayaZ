@@ -86,19 +86,21 @@ def _options(row: dict, cand: list[str], reverse: bool) -> tuple[str, dict[str, 
 
 
 def score_messages(row: dict, cand: list[str], reverse: bool) -> tuple[list[dict], dict[str, str]]:
+    """One user turn, input before options, letter-only answer. With thinking disabled, Qwen3 anchored on letter A
+    when the instructions sat in a system turn and the options came before the input (diagnosed on Kaggle)."""
     opts, m = _options(row, cand, reverse)
-    user = (f"QUESTION: {row['question']}\n\nOPTIONS:\n{opts}\n\nINPUT:\n<<<{row['state']}>>>\n\n"
-            "Reply with the single letter of the option the dataset's annotators most likely chose.")
-    return [{"role": "system", "content": _system(row, SYSTEM)}, {"role": "user", "content": user}], m
+    user = (f"{_system(row, SYSTEM)}\n\nINPUT:\n<<<{row['state']}>>>\n\nQUESTION: {row['question']}\n\n"
+            f"OPTIONS:\n{opts}\n\nAnswer with the letter of the correct option only.")
+    return [{"role": "user", "content": user}], m
 
 
 def judge_messages(row: dict, cand: list[str]) -> tuple[list[dict], dict[str, str]]:
     opts, m = _options(row, cand, reverse=False)
     gold_letter = next(L for L, k in m.items() if k == row["gold"])
     gold_text = next(o["text"] for o in row["options"] if o["key"] == row["gold"])
-    user = (f"QUESTION: {row['question']}\n\nOPTIONS:\n{opts}\n\nINPUT:\n<<<{row['state']}>>>\n\n"
-            f"GOLD: {gold_letter}) {gold_text}")
-    return [{"role": "system", "content": _system(row, JUDGE)}, {"role": "user", "content": user}], m
+    user = (f"{_system(row, JUDGE)}\n\nINPUT:\n<<<{row['state']}>>>\n\nQUESTION: {row['question']}\n\n"
+            f"OPTIONS:\n{opts}\n\nGOLD: {gold_letter}) {gold_text}\n\nOutput the JSON object only.")
+    return [{"role": "user", "content": user}], m
 
 
 def dist_from_logprobs(top: dict[str, float], letter_to_key: dict[str, str], missing_gap: float = 5.0) -> dict:

@@ -5,7 +5,8 @@ dataset: mayaz-v1 for job script "train", mayaz-v2-work (train, oof_probe, calib
 Pre-flight: the repo's GPU test tier (fp16 autocast stability, fp16 training steps) plus the renderer/loss tests;
 any failure aborts before training. Outputs (/kaggle/working): run/ (metrics.json, ckpt_*.pt, summary.json,
 failing_cases.json, val_predictions.jsonl, step_losses.json) or oof/ (oof_items.jsonl, oof_rows.jsonl, fold_*/,
-summary.json), preflight.log, train.log.
+summary.json), heldout/ (heldout_metrics.json, predictions/), preflight.log, train.log | eval.log.
+Job script "evaluate_heldout" also attaches mayaz-v1-baseline (the frozen checkpoint).
 """
 import glob
 import json
@@ -59,6 +60,13 @@ sh(f"cd {CODE} && {sys.executable} -m pytest -q -p no:cacheprovider -m gpu tests
 sh(f"cd {CODE} && {sys.executable} -m pytest -q -p no:cacheprovider tests/model/test_render.py "
    f"tests/train/test_loss.py tests/train/test_data.py", pre)
 log("pre-flight passed")
+
+if script == "evaluate_heldout":
+    ckpt = glob.glob("/kaggle/input/**/ckpt_*.pt", recursive=True)[0]
+    sh(f"cd {CODE} && {sys.executable} scripts/evaluate_heldout.py --ckpt {ckpt} --data {data_dir} "
+       f"--out {WORK}/heldout --device cuda --token-budget {job.get('token_budget', 16384)}", f"{WORK}/eval.log")
+    log("done")
+    raise SystemExit(0)
 
 from huggingface_hub import snapshot_download  # noqa: E402
 

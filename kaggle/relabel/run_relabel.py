@@ -1,6 +1,6 @@
 """Kaggle job: relabel MayaZ rows with an open-weight (Apache-2.0) teacher on free 2xT4 GPUs (V2.4).
 
-Inputs (attached private dataset mayaz-relabel-input): requests.jsonl, prompts.py (stdlib only, from
+Inputs (attached private dataset mayaz-relabel-<mode>-input): requests.jsonl, prompts.py (stdlib only, from
 src/mayaz/relabel) and job.json:
   {"mode": "pilot" | "passA" | "passB" | "generate" | "diagnose",
    "models": [{"id": HF repo, "backend": "hf" | "fake", "quant": null | "nf4" | "int8", "compute": "fp16" | "fp32"}],

@@ -1,5 +1,5 @@
 # MayaZ — project state
-Updated: 2026-10-11 · Phase: P3 · Next: M3.4 full run (running on Kaggle)
+Updated: 2026-10-11 · Phase: P3 · Next: M3.8 exit gate — awaiting user review of the validation curve
 
 Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, P2 approved 2026-10-11; >3 h Kaggle override granted for P3).
 
@@ -51,9 +51,9 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
 - [x] M3.1 Soft-CE loss + train loop (overfit-16 test, no-RL test)
 - [x] M3.2 Kaggle runner (GPU-tier pre-flight, calib-only validation)
 - [x] M3.3 Smoke run ≤ 15 min (148 s; loss 1.48 → 1.05)
-- [ ] M3.4 Full 3-epoch run, validation every 20k samples (accuracy, soft-CE, Brier logged here)
+- [x] M3.4 Full 3-epoch run, validation every 20k samples (accuracy, soft-CE, Brier logged here)
 - [ ] M3.6 Eval report (position bias, buckets)
-- [ ] M3.7 Failing edge cases → `data/v1_failing_edge_cases.json`
+- [x] M3.7 Failing edge cases → `data/v1_failing_edge_cases.json` (583 of 2,538)
 - [ ] M3.8 Exit gate: validation curve to user; if plateau < 0.77, zero-cost soft-label plan; wait for decision
 ### P4 Export and deploy
 - [ ] M4.1 ONNX fp32 export + parity
@@ -131,3 +131,20 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
 - M3.3 smoke (Kaggle T4, torch 2.11.0+cu128, tokenizers 0.23.3): pre-flight `-m gpu` 2 passed, renderer/loss/
   data 22 passed; 200 steps × 64 = 12,800 samples in 62 s; loss (10-step mean) 1.482 @10 → 1.048 @200
   (0.71×); no NaN; calib after 12.8k samples: acc 0.649, soft-CE 1.032, Brier 0.210, ECE 0.064
+- M3.4 full (Kaggle T4, kernel oceanhave/mayaz-train-full, 706 s, 2,091 steps × 64, 3 epochs; pre-flight 2 + 22
+  passed). Validation = internal calib split (2,538 items). Final checkpoint `ckpt_133686.pt`
+  sha256 e9b237d0…edeba. Metrics: `doc/runs/v1_full_metrics.json`.
+
+  | samples | epoch | train loss | val accuracy | val soft-CE | val Brier |
+  |---|---|---|---|---|---|
+  | 20,032 | 1 | 1.1512 | 0.6651 | 0.9839 | 0.1908 |
+  | 40,000 | 1 | 0.9483 | 0.7291 | 0.9029 | 0.1508 |
+  | 60,050 | 2 | 0.8631 | 0.7508 | 0.8713 | 0.1351 |
+  | 80,018 | 2 | 0.8027 | 0.7758 | 0.8466 | 0.1216 |
+  | 100,004 | 3 | 0.7759 | 0.7821 | 0.8460 | 0.1229 |
+  | 120,036 | 3 | 0.7315 | 0.7872 | 0.8420 | 0.1186 |
+  | 133,686 | 3 | 0.7350 | 0.7880 | 0.8414 | 0.1184 |
+
+  typed_decisions items inside the calib split (n = 270): 0.570 → 0.563 → 0.631 → 0.704 → 0.770 → 0.798 → 0.783.
+  Final val ECE 0.071 (uncalibrated; per-bucket temperatures come in P4). Failing cases: 583 (538 wrong argmax,
+  440 under-confident; 267 on disputed items) → `data/v1_failing_edge_cases.json`.

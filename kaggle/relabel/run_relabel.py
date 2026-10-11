@@ -2,10 +2,11 @@
 
 Inputs (attached private dataset mayaz-relabel-input): requests.jsonl ({row_id, source, type, state, question,
 options, gold, cand}), prompts.py (stdlib only, from src/mayaz/relabel), job.json:
-  {"mode": "pilot" | "passA" | "passB", "models": [{"id": HF repo, "backend": "vllm" | "hf"}, ...],
+  {"mode": "pilot" | "passA" | "passB" | "generate", "models": [{"id": HF repo, "backend": "vllm" | "hf"}, ...],
    "judge_n": 3, "judge_temp": 0.7, "judge_rows": <int, pilot only>}
 pilot: every listed model scores all rows (pass A) and judges the first `judge_rows` rows (pass B), with timings.
 passA / passB: the first model that loads runs the whole file.
+generate: request lines are {row_id, messages} (built locally by mayaz.gen.pairs); one sample each at "gen_temp".
 Outputs (/kaggle/working): <model-slug>_<A|B>.jsonl, errors_<slug>.jsonl, rec_<slug>.json, summary.json, env.log.
 Pass A rows: {row_id, probs: {key: p}, fwd, rev, coverage}. Pass B rows: {row_id, judgements: [..], raw_failed}.
 """
@@ -162,6 +163,8 @@ class FakeTeacher:
 
     def generate(self, texts, n, temp, max_tokens):
         ok = '{"gold_defensible": "yes", "ambiguity": "none", "gold_issue": "none", "decision_rule": "r"}'
+        if texts and "SEED:" in texts[0]:
+            return [['[{"text": "a variant", "intended_label": "A", "edit_type": "keep"}]'] * n for _ in texts]
         return [[ok] * (n - 1) + ["not json"] for _ in texts]
 
     def close(self):
@@ -241,6 +244,23 @@ def pass_b(m, rs, out_path, errf, n_samples, temp, chunk=128):
     return {"rows": n, "parsed": ok, "samples": n * n_samples, "seconds": round(time.time() - t, 1)}
 
 
+def pass_gen(m, rs, out_path, temp, chunk=128):
+    n, t = 0, time.time()
+    with open(out_path, "w") as f:
+        for s in range(0, len(rs), chunk):
+            part = rs[s:s + chunk]
+            gens = m.generate([m.chat(r["messages"]) for r in part], 1, temp, 900)
+            for r, g in zip(part, gens, strict=True):
+                f.write(json.dumps({"row_id": r["row_id"], "text": g[0]}, ensure_ascii=False) + "\n")
+                n += 1
+            f.flush()
+            log(f"generate {n}/{len(rs)} ({time.time() - t:.0f}s)")
+            if time.time() - T0 > TIME_BUDGET_S:
+                log("time budget reached")
+                break
+    return {"rows": n, "seconds": round(time.time() - t, 1)}
+
+
 def run_child(spec):
     slug = spec["id"].split("/")[-1]
     rec = {"id": spec["id"]}
@@ -254,6 +274,8 @@ def run_child(spec):
         with open(f"{WORK}/errors_{slug}.jsonl", "w") as errf:
             if mode in ("pilot", "passA"):
                 rec["passA"] = pass_a(m, rows, f"{WORK}/{slug}_A.jsonl", errf)
+            if mode == "generate":
+                rec["generate"] = pass_gen(m, rows, f"{WORK}/{slug}_G.jsonl", job.get("gen_temp", 0.9))
             if mode in ("pilot", "passB"):
                 judge_rows = rows[: job.get("judge_rows", len(rows))] if mode == "pilot" else rows
                 rec["passB"] = pass_b(m, judge_rows, f"{WORK}/{slug}_B.jsonl", errf, job.get("judge_n", 3),

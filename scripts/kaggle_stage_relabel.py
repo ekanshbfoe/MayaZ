@@ -47,6 +47,7 @@ def main() -> None:
     ap.add_argument("--quant", default=None, choices=[None, "nf4", "int8"])
     ap.add_argument("--rows", default=None, help="passB: text file of row ids to judge")
     ap.add_argument("--pass-a", default=None, help="passB: judge the contested selected rows of this pass A")
+    ap.add_argument("--judge-n", type=int, default=3, help="pass B samples per row (R4 needs >= 2)")
     ap.add_argument("--out", default="data/kaggle")
     a = ap.parse_args()
     work = ROOT / a.work
@@ -91,8 +92,10 @@ def main() -> None:
                 a.rows = str(work / "passB_rows.txt")
                 Path(a.rows).write_text("".join(r + "\n" for r in contested(work, ROOT / a.pass_a)))
             chosen = [by_row[r.strip()] for r in open(ROOT / a.rows) if r.strip()]
-        job = {"mode": a.mode, "models": [{"id": a.model, "backend": a.backend, "quant": a.quant}], "judge_n": 3,
-               "judge_temp": 0.7}
+        if a.judge_n < 2:
+            raise SystemExit("--judge-n must be >= 2 (R4 needs two judgements)")
+        job = {"mode": a.mode, "models": [{"id": a.model, "backend": a.backend, "quant": a.quant}],
+               "judge_n": a.judge_n, "judge_temp": 0.7}
     reqs = [build_request(p, student.get(p["meta"]["row_id"]), kev.get(p["meta"]["row_id"])) for p in chosen]
     _stage(a, reqs, job)
 

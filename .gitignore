@@ -1,7 +1,7 @@
 # data and model artefacts (never committed)
-data/
-artifacts/
-checkpoints/
+/data/
+/artifacts/
+/checkpoints/
 *.onnx
 *.safetensors
 *.pt

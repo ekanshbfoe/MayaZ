@@ -1,0 +1,92 @@
+"""Stage the open-weight relabel job (V2.4): private dataset mayaz-relabel-input + kernel mayaz-relabel-<mode>.
+
+Usage:
+  python scripts/kaggle_stage_relabel.py pilot                       # 240 stratified rows, 3 candidate models
+  python scripts/kaggle_stage_relabel.py passA --model Qwen/Qwen3-32B-AWQ [--backend vllm]
+  python scripts/kaggle_stage_relabel.py passB --model ... --rows data/mayaz_v2_work/passB_rows.txt
+Then: kaggle datasets create|version -p data/kaggle/relabel_input ; kaggle kernels push -p data/kaggle/relabel_kernel
+passA rows = the relabel selection plus a 1,000-row stratified calibration sample of unselected training rows
+(the teacher-temperature fit; calib splits are never sent). Candidates use the out-of-fold student and Kev-4B.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+from pathlib import Path
+
+from mayaz.relabel.requests import build_request, stratified_sample
+
+ROOT = Path(__file__).resolve().parents[1]
+USER = "oceanhave"
+DS = "mayaz-relabel-input"
+PILOT_MODELS = [{"id": "Qwen/Qwen3-32B-AWQ", "backend": "vllm"}, {"id": "Qwen/Qwen3-14B-AWQ", "backend": "vllm"},
+                {"id": "Qwen/Qwen3-8B", "backend": "hf"}]
+CALIB_ROWS = 1000
+
+
+def _jsonl(p: Path) -> list[dict]:
+    return [json.loads(line) for line in open(p) if line.strip()]
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("mode", choices=["pilot", "passA", "passB"])
+    ap.add_argument("--work", default="data/mayaz_v2_work")
+    ap.add_argument("--oof", default="runs/oof")
+    ap.add_argument("--teacher", default="data/interim/teacher/full/teacher_full.jsonl")
+    ap.add_argument("--model", default=None)
+    ap.add_argument("--backend", default="vllm")
+    ap.add_argument("--rows", default=None, help="passB: text file of row ids to judge")
+    ap.add_argument("--out", default="data/kaggle")
+    a = ap.parse_args()
+    work = ROOT / a.work
+    probes = _jsonl(work / "oof_probe.jsonl")
+    kev = {t["row_id"]: t["probs"] for t in _jsonl(ROOT / a.teacher)}
+    student = {}
+    if (ROOT / a.oof / "oof_rows.jsonl").exists():
+        for r in _jsonl(ROOT / a.oof / "oof_rows.jsonl"):
+            student[r["row_id"]] = dict(zip(r["keys"], r["pred"], strict=True))
+    by_row = {p["meta"]["row_id"]: p for p in probes}
+
+    if a.mode == "pilot":
+        chosen = stratified_sample(probes, 240, seed=1)
+        job = {"mode": "pilot", "models": PILOT_MODELS, "judge_rows": 60, "judge_n": 3, "judge_temp": 0.7}
+    else:
+        if not a.model:
+            raise SystemExit("--model is required for passA/passB")
+        if a.mode == "passA":
+            sel = [json.loads(line)["row_id"] for line in open(work / "relabel_selection.jsonl")]
+            calib = stratified_sample(probes, CALIB_ROWS, seed=2, exclude=set(sel))
+            chosen = [by_row[r] for r in sel] + calib
+            (work / "passA_calibration_rows.txt").write_text("".join(p["meta"]["row_id"] + "\n" for p in calib))
+        else:
+            chosen = [by_row[r.strip()] for r in open(ROOT / a.rows) if r.strip()]
+        job = {"mode": a.mode, "models": [{"id": a.model, "backend": a.backend}], "judge_n": 3, "judge_temp": 0.7}
+    reqs = [build_request(p, student.get(p["meta"]["row_id"]), kev.get(p["meta"]["row_id"])) for p in chosen]
+
+    ds = ROOT / a.out / "relabel_input"
+    if ds.exists():
+        shutil.rmtree(ds)
+    ds.mkdir(parents=True)
+    with open(ds / "requests.jsonl", "w") as f:
+        for r in reqs:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    shutil.copy(ROOT / "src/mayaz/relabel/prompts.py", ds / "prompts.py")
+    (ds / "job.json").write_text(json.dumps(job))
+    (ds / "dataset-metadata.json").write_text(json.dumps(
+        {"title": "MayaZ relabel input", "id": f"{USER}/{DS}", "licenses": [{"name": "other"}], "isPrivate": True}))
+    k = ROOT / a.out / "relabel_kernel"
+    k.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ROOT / "kaggle/relabel/run_relabel.py", k)
+    slug = f"mayaz-relabel-{a.mode.lower()}"
+    (k / "kernel-metadata.json").write_text(json.dumps({
+        "id": f"{USER}/{slug}", "title": slug, "code_file": "run_relabel.py", "language": "python",
+        "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
+        "dataset_sources": [f"{USER}/{DS}"], "competition_sources": [], "kernel_sources": [], "model_sources": []},
+        indent=1))
+    print(f"staged {a.mode}: {len(reqs)} requests, job {job}")
+
+
+if __name__ == "__main__":
+    main()

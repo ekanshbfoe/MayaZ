@@ -31,3 +31,15 @@ def softmax(logits: np.ndarray, temperature: float = 1.0) -> np.ndarray:
     z = z - z.max(-1, keepdims=True)
     e = np.exp(z)
     return e / e.sum(-1, keepdims=True)
+
+
+def bucket(k: int) -> str:
+    """Cardinality bucket {2, 3-5, 6-20, 21+} (same as mayaz.eval.metrics.bucket_of)."""
+    if k < 2:
+        raise ValueError(f"need at least 2 options, got {k}")
+    return "2" if k == 2 else "3-5" if k <= 5 else "6-20" if k <= 20 else "21+"
+
+
+def temperature_for(temps: dict, qtype: str, k: int) -> float:
+    b = bucket(k)
+    return float(temps["by_key"].get(f"{qtype}|{b}", temps["by_bucket"].get(b, temps["global"])))

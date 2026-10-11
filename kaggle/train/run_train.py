@@ -6,7 +6,8 @@ Pre-flight: the repo's GPU test tier (fp16 autocast stability, fp16 training ste
 any failure aborts before training. Outputs (/kaggle/working): run/ (metrics.json, ckpt_*.pt, summary.json,
 failing_cases.json, val_predictions.jsonl, step_losses.json) or oof/ (oof_items.jsonl, oof_rows.jsonl, fold_*/,
 summary.json), heldout/ (heldout_metrics.json, predictions/), preflight.log, train.log | eval.log.
-Job script "evaluate_heldout" also attaches mayaz-v1-baseline (the frozen checkpoint).
+Job scripts "evaluate_heldout" and "run_experiments" also attach mayaz-v1-baseline (the frozen checkpoint);
+"run_experiments" reads mayaz-v2 (v1/ and v2/ folders) and writes exp/ (runs, soup, preds/).
 """
 import glob
 import json
@@ -44,8 +45,10 @@ code_src = os.path.dirname(glob.glob("/kaggle/input/**/job.json", recursive=True
 shutil.copytree(code_src, CODE, dirs_exist_ok=True)
 job = json.load(open(f"{CODE}/job.json"))
 script = job.get("script", "train")
-marker = "oof_probe.jsonl" if script == "train_oof" else "calib.jsonl"
+marker = {"train_oof": "oof_probe.jsonl", "run_experiments": "v2/train.jsonl"}.get(script, "calib.jsonl")
 data_dir = os.path.dirname(glob.glob(f"/kaggle/input/**/{marker}", recursive=True)[0])
+if script == "run_experiments":
+    data_dir = os.path.dirname(data_dir)  # the folder holding v1/ and v2/
 log("job", job, "data", data_dir)
 os.environ["PYTHONPATH"] = f"{CODE}/src:{CODE}"
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -74,7 +77,12 @@ backbone = snapshot_download(job.get("backbone", "jhu-clsp/ettin-encoder-32m"), 
                              allow_patterns=["config.json", "*.bin", "*.safetensors"])
 args = [f"--data {data_dir}", f"--backbone {backbone}", "--device cuda", f"--epochs {job.get('epochs', 3)}",
         f"--step-samples {job.get('step_samples', 64)}", f"--token-budget {job.get('token_budget', 16384)}"]
-if script == "train_oof":
+if script == "run_experiments":
+    json.dump(job["runs"], open(f"{WORK}/runs_spec.json", "w"))
+    ckpt = glob.glob("/kaggle/input/**/ckpt_*.pt", recursive=True)[0]
+    args = [f"--root {data_dir}", f"--backbone {backbone}", f"--out {WORK}/exp", f"--runs {WORK}/runs_spec.json",
+            f"--baseline {ckpt}", "--device cuda", f"--token-budget {job.get('token_budget', 16384)}"]
+elif script == "train_oof":
     args += [f"--out {WORK}/oof", f"--folds {job.get('folds', 5)}"]
 else:
     args += [f"--out {WORK}/run", f"--eval-every {job.get('eval_every', 20000)}"]

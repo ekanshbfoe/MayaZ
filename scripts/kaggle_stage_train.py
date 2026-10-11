@@ -1,11 +1,12 @@
 """Stage the private code dataset + kernel for a Kaggle training job.
 
-Usage: python scripts/kaggle_stage_train.py smoke|full|oof|heldout
+Usage: python scripts/kaggle_stage_train.py smoke|full|oof|heldout|exp
 Then:  kaggle datasets create|version -p data/kaggle/train_code -r zip
        kaggle kernels push -p data/kaggle/train_kernel
 smoke = 200 optimizer steps, validation at the end only (≤ 15 min); full = 3 epochs, validation every 20k samples;
 oof = 5-fold out-of-fold students on mayaz-v2-work (scripts/build_oof_probe.py), ~1 GPU-h;
-heldout = M3.6, the frozen v1 checkpoint on test + eval sets (user-approved), ~15 min.
+heldout = M3.6, the frozen v1 checkpoint on test + eval sets (user-approved), ~15 min;
+exp = V2.8 runs E0/E3/E5/E7 + greedy soup + calib predictions on mayaz-v2 (scripts/stage_v2_data.py), ~2 h.
 """
 from __future__ import annotations
 
@@ -20,9 +21,16 @@ CODE_DS = "mayaz-code"
 JOBS = {"smoke": {"epochs": 1, "max_steps": 200, "eval_every": 10**9},
         "full": {"epochs": 3, "eval_every": 20_000},
         "oof": {"script": "train_oof", "epochs": 3, "folds": 5},
-        "heldout": {"script": "evaluate_heldout"}}
-DATA_DS = {"smoke": "mayaz-v1", "full": "mayaz-v1", "oof": "mayaz-v2-work", "heldout": "mayaz-v1"}
-EXTRA_DS = {"heldout": ["mayaz-v1-baseline"]}
+        "heldout": {"script": "evaluate_heldout"},
+        "exp": {"script": "run_experiments", "runs": [
+            {"name": "E0_s1", "data": "v1", "seed": 1}, {"name": "E0_s2", "data": "v1", "seed": 2},
+            {"name": "E3_s0", "data": "v2", "seed": 0}, {"name": "E3_s1", "data": "v2", "seed": 1},
+            {"name": "E3_s2", "data": "v2", "seed": 2},
+            {"name": "E5_s0", "data": "v2", "seed": 0, "extra": ["train_gen.jsonl"]},
+            {"name": "E5_s1", "data": "v2", "seed": 1, "extra": ["train_gen.jsonl"]},
+            {"name": "E7_s0", "data": "v2", "seed": 0, "epochs": 5}]}}
+DATA_DS = {"smoke": "mayaz-v1", "full": "mayaz-v1", "oof": "mayaz-v2-work", "heldout": "mayaz-v1", "exp": "mayaz-v2"}
+EXTRA_DS = {"heldout": ["mayaz-v1-baseline"], "exp": ["mayaz-v1-baseline"]}
 
 
 def main(mode: str) -> None:
@@ -33,7 +41,7 @@ def main(mode: str) -> None:
     for d in ("src", "tests"):
         shutil.copytree(ROOT / d, ds / d, ignore=ignore)
     (ds / "scripts").mkdir()
-    for script in ("train.py", "train_oof.py", "evaluate_heldout.py"):
+    for script in ("train.py", "train_oof.py", "evaluate_heldout.py", "run_experiments.py", "soup.py"):
         shutil.copy(ROOT / "scripts" / script, ds / "scripts")
     shutil.copy(ROOT / "pyproject.toml", ds)
     (ds / "job.json").write_text(json.dumps({"mode": mode, **JOBS[mode]}))

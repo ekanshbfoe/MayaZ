@@ -1,0 +1,92 @@
+"""M3.1/M3.2: train loop on CPU with the tiny config — overfit, checkpoints by samples seen, edge-case rule."""
+import json
+
+import numpy as np
+import pytest
+import torch
+
+from mayaz.model.decision import MayaZ
+from mayaz.model.encoder import tiny_config
+from mayaz.model.render import TextEncoder
+from mayaz.train.data import make_examples
+from mayaz.train.evaluate import evaluate, failing_cases, predict
+from mayaz.train.loop import TrainConfig, train
+from tests.conftest import load_jsonl
+
+
+@pytest.fixture(scope="module")
+def examples():
+    from pathlib import Path
+    items = load_jsonl(Path(__file__).resolve().parents[1] / "fixtures" / "items.jsonl")
+    return make_examples(items, TextEncoder())
+
+
+def test_overfit_16_items(examples):
+    torch.manual_seed(0)
+    exs = sorted(examples, key=lambda e: len(e.rendered.input_ids))[:16]  # 16 shortest: keeps the fast tier fast
+    ent = np.mean([-(e.target * np.log(e.target)).sum() for e in exs])
+    model = MayaZ(tiny_config())
+    cfg = TrainConfig(epochs=300, step_samples=16, token_budget=1024, lr_encoder=1e-3, lr_head=3e-3,
+                      warmup_frac=0.0, weight_decay=0.0, eval_every_samples=10**9, fp16=False, schedule="constant")
+    hist = train(model, exs, [], cfg, out_dir=None, device="cpu", max_steps=300,
+                 should_stop=lambda loss: loss - ent < 0.02)
+    assert hist[-1]["step"] <= 300
+    probs = predict(model, exs, device="cpu")
+    ce = np.mean([-(e.target * np.log(p)).sum() for e, p in zip(exs, probs, strict=True)])
+    assert ce - ent < 0.05, (ce, ent)
+
+
+def test_checkpoints_at_sample_thresholds(examples, tmp_path):
+    torch.manual_seed(0)
+    model = MayaZ(tiny_config())
+    cfg = TrainConfig(epochs=2, step_samples=4, token_budget=4096, eval_every_samples=10, fp16=False)
+    hist = train(model, examples, examples[:6], cfg, out_dir=tmp_path, device="cpu")
+    seen = [h["samples"] for h in hist]
+    # 21 fixtures, steps of 4 (last step of an epoch holds 1): boundaries 4..20, 21, 25..41, 42.
+    # Validation runs at the first step boundary at or past each multiple of 10, plus at the end.
+    assert seen == [12, 20, 33, 41, 42]
+    assert [h["epoch"] for h in hist][-1] == 2
+    for h in hist:
+        assert {"accuracy", "soft_ce", "brier", "kl", "ece"} <= set(h["val"]["overall"]) and "train_loss" in h
+        assert (tmp_path / f"ckpt_{h['samples']}.pt").exists()
+    saved = json.loads((tmp_path / "metrics.json").read_text())
+    assert [h["samples"] for h in saved["history"]] == seen
+    assert saved["config"]["step_samples"] == 4
+
+
+def test_failing_cases_rule(examples):
+    exs = examples[:3]
+    probs = []
+    for i, e in enumerate(exs):
+        p = e.target.copy()
+        if i == 0:  # wrong argmax
+            p = np.roll(p, 1) if np.argmax(np.roll(p, 1)) != e.gold else np.ones_like(p) / len(p)
+        if i == 1:  # right argmax but severe under-confidence: p(gold) < 0.5 * t(gold)
+            p = np.full(len(p), (1 - 0.49 * e.target[e.gold]) / (len(p) - 1))
+            p[e.gold] = 0.49 * e.target[e.gold]
+        probs.append(p / p.sum())
+    rows = failing_cases(exs, probs)
+    reasons = {r["id"]: r["reasons"] for r in rows}
+    assert exs[2].item["id"] not in reasons
+    assert "wrong_argmax" in reasons[exs[0].item["id"]]
+    assert "under_confident" in reasons[exs[1].item["id"]]
+    r = rows[0]
+    assert {"id", "source", "type", "bucket", "gold", "target", "pred", "p_gold", "t_gold", "reasons"} <= set(r)
+
+
+def test_evaluate_blocks(examples):
+    probs = [e.target for e in examples]
+    m = evaluate(examples, probs)
+    assert m["overall"]["n"] == len(examples)
+    assert m["overall"]["brier"] < 1e-9
+    assert abs(m["overall"]["soft_ce"] - np.mean([-(e.target * np.log(e.target)).sum() for e in examples])) < 1e-9
+    assert set(m["by_bucket"]) <= {"2", "3-5", "6-20", "21+"}
+
+
+@pytest.mark.gpu
+def test_gpu_fp16_training_steps_are_finite(examples, tmp_path):
+    torch.manual_seed(0)
+    model = MayaZ(tiny_config())
+    cfg = TrainConfig(epochs=1, step_samples=8, eval_every_samples=10**9, fp16=True)
+    hist = train(model, examples, examples[:4], cfg, out_dir=tmp_path, device="cuda")
+    assert np.isfinite(hist[-1]["train_loss"]) and np.isfinite(hist[-1]["val"]["overall"]["soft_ce"])

@@ -1,0 +1,72 @@
+"""Training examples and batch planning.
+
+Option order is kept as stored: the model is permutation-equivariant by construction (tests/model), so
+re-shuffling options would not change a single gradient.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from mayaz.model.render import DEFAULT_RENDER, RenderConfig, Rendered, TextEncoder, collate, render_item
+
+
+@dataclass
+class Example:
+    item: dict
+    rendered: Rendered
+    keys: list[str]
+    target: np.ndarray  # float64 [K], option order
+    gold: int
+
+
+def make_examples(items: list[dict], tok: TextEncoder, cfg: RenderConfig = DEFAULT_RENDER) -> list[Example]:
+    out = []
+    for it in items:
+        keys = [o["key"] for o in it["options"]]
+        t = np.array([it["target"][k] for k in keys], dtype=np.float64)
+        out.append(Example(it, render_item(it, tok, cfg), keys, t / t.sum(), keys.index(it["gold"])))
+    return out
+
+
+def load_items(path: str | Path) -> list[dict]:
+    with open(path) as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def micro_batches(idx: list[int], lengths: list[int], token_budget: int) -> list[list[int]]:
+    """Split indices (sorted by length here) into micro-batches with batch * max_len <= token_budget."""
+    order = sorted(idx, key=lambda i: lengths[i])
+    out, cur, longest = [], [], 0
+    for i in order:
+        n = max(longest, lengths[i])
+        if cur and n * (len(cur) + 1) > token_budget:
+            out.append(cur)
+            cur, n = [], lengths[i]
+        cur.append(i)
+        longest = n
+    if cur:
+        out.append(cur)
+    return out
+
+
+def plan_epoch(lengths: list[int], step_samples: int, token_budget: int, seed: int, epoch: int
+               ) -> list[list[list[int]]]:
+    """One epoch = a seeded permutation cut into optimizer steps of `step_samples` items; each step is split into
+    length-sorted micro-batches under the padded-token budget (gradient accumulation)."""
+    perm = np.random.default_rng([seed, epoch]).permutation(len(lengths)).tolist()
+    return [micro_batches(perm[s:s + step_samples], lengths, token_budget)
+            for s in range(0, len(perm), step_samples)]
+
+
+def to_batch(examples: list[Example]) -> dict[str, torch.Tensor]:
+    b = {k: torch.from_numpy(v) for k, v in collate([e.rendered for e in examples]).items()}
+    t = torch.zeros(b["opt_mask"].shape, dtype=torch.float32)
+    for i, e in enumerate(examples):
+        t[i, : len(e.keys)] = torch.from_numpy(e.target)
+    b["target"] = t
+    return b

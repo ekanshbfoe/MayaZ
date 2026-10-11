@@ -1,0 +1,137 @@
+"""Training loop: soft-CE, AdamW with separate encoder/head learning rates, warmup + cosine, fp16 autocast on CUDA,
+gradient accumulation under a padded-token budget, and validation every `eval_every_samples` training samples."""
+from __future__ import annotations
+
+import json
+import math
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import torch
+
+from mayaz.train.data import Example, plan_epoch, to_batch
+from mayaz.train.evaluate import MODEL_KEYS, evaluate, predict
+from mayaz.train.loss import soft_cross_entropy
+
+
+@dataclass
+class TrainConfig:
+    epochs: int = 3
+    step_samples: int = 64  # effective batch (items per optimizer step)
+    token_budget: int = 16384  # padded tokens per micro-batch
+    lr_encoder: float = 5e-5
+    lr_head: float = 3e-4
+    weight_decay: float = 0.01
+    warmup_frac: float = 0.05
+    schedule: str = "cosine"  # or "constant"
+    grad_clip: float = 1.0
+    eval_every_samples: int = 20_000
+    fp16: bool = True  # CUDA only; T4 has no bf16
+    seed: int = 0
+
+
+def _lr_lambda(cfg: TrainConfig, total: int):
+    warm = max(1, int(cfg.warmup_frac * total)) if cfg.warmup_frac > 0 else 0
+
+    def f(step: int) -> float:
+        if step < warm:
+            return (step + 1) / warm
+        if cfg.schedule == "constant":
+            return 1.0
+        return 0.5 * (1 + math.cos(math.pi * min(1.0, (step - warm) / max(1, total - warm))))
+    return f
+
+
+def _optimizer(model, cfg: TrainConfig) -> torch.optim.Optimizer:
+    groups = {}
+    for name, p in model.named_parameters():
+        if not p.requires_grad:
+            continue
+        lr = cfg.lr_encoder if name.startswith("encoder.") else cfg.lr_head
+        wd = cfg.weight_decay if p.ndim >= 2 and "embeddings" not in name else 0.0
+        groups.setdefault((lr, wd), []).append(p)
+    return torch.optim.AdamW([{"params": ps, "lr": lr, "weight_decay": wd} for (lr, wd), ps in groups.items()])
+
+
+def save_checkpoint(model, path: Path, **extra) -> None:
+    torch.save({"model": model.state_dict(), "enc_cfg": asdict(model.enc_cfg), "head_cfg": asdict(model.head_cfg),
+                **extra}, path)
+
+
+def train(model, train_ex: list[Example], val_ex: list[Example], cfg: TrainConfig, out_dir: Path | None,
+          device: str = "cpu", max_steps: int | None = None, log=print, should_stop=None) -> list[dict]:
+    """should_stop(step_loss) -> bool ends training early (used by the overfit test)."""
+    out_dir = Path(out_dir) if out_dir is not None else None
+    if out_dir is not None:
+        out_dir.mkdir(parents=True, exist_ok=True)
+    fp16 = cfg.fp16 and device.startswith("cuda")
+    model.to(device).train()
+    lengths = [len(e.rendered.input_ids) for e in train_ex]
+    plans = [plan_epoch(lengths, cfg.step_samples, cfg.token_budget, cfg.seed, ep) for ep in range(cfg.epochs)]
+    total = sum(len(p) for p in plans)
+    if max_steps is not None:
+        total = min(total, max_steps)
+    opt = _optimizer(model, cfg)
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, _lr_lambda(cfg, total))
+    scaler = torch.amp.GradScaler("cuda", enabled=fp16)
+    history: list[dict] = []
+    samples = step = 0
+    next_eval = cfg.eval_every_samples
+    losses: list[float] = []
+    t0 = time.time()
+
+    def checkpoint(epoch: int) -> None:
+        val = None
+        if val_ex:
+            val = evaluate(val_ex, predict(model, val_ex, device, fp16=fp16))
+        rec = {"samples": samples, "step": step, "epoch": epoch,
+               "train_loss": sum(losses) / max(1, len(losses)), "lr_head": sched.get_last_lr()[-1],
+               "elapsed_s": round(time.time() - t0, 1), "val": val}
+        history.append(rec)
+        losses.clear()
+        v = val["overall"] if val else {}
+        log(f"[ckpt] samples={samples} step={step}/{total} epoch={epoch} train_loss={rec['train_loss']:.4f} "
+            + " ".join(f"val_{k}={v[k]:.4f}" for k in ("accuracy", "soft_ce", "brier") if k in v))
+        if out_dir is not None:
+            save_checkpoint(model, out_dir / f"ckpt_{samples}.pt", samples=samples, step=step)
+            (out_dir / "metrics.json").write_text(json.dumps({"config": asdict(cfg), "history": history}, indent=1))
+
+    epoch = 0
+    for epoch, plan in enumerate(plans, start=1):
+        for mbs in plan:
+            if max_steps is not None and step >= max_steps:
+                break
+            n = sum(len(mb) for mb in mbs)
+            opt.zero_grad(set_to_none=True)
+            step_loss = 0.0
+            for mb in mbs:
+                b = to_batch([train_ex[i] for i in mb])
+                with torch.autocast("cuda", dtype=torch.float16, enabled=fp16):
+                    logits = model(**{k: b[k].to(device) for k in MODEL_KEYS})
+                loss = soft_cross_entropy(logits, b["target"].to(device), b["opt_mask"].to(device)).sum() / n
+                scaler.scale(loss).backward()
+                step_loss += loss.item()
+            if not math.isfinite(step_loss):
+                raise FloatingPointError(f"non-finite loss {step_loss} at step {step}")
+            scaler.unscale_(opt)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip)
+            scaler.step(opt)
+            scaler.update()
+            sched.step()
+            samples += n
+            step += 1
+            losses.append(step_loss)
+            if step % 50 == 0:
+                log(f"step {step}/{total} samples={samples} loss={step_loss:.4f} ({time.time() - t0:.0f}s)")
+            if should_stop is not None and should_stop(step_loss):
+                max_steps = step
+            if samples >= next_eval:
+                checkpoint(epoch)
+                while next_eval <= samples:
+                    next_eval += cfg.eval_every_samples
+        if max_steps is not None and step >= max_steps:
+            break
+    if not history or history[-1]["samples"] != samples:
+        checkpoint(epoch)
+    return history

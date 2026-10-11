@@ -6,7 +6,8 @@ Then:  kaggle datasets create|version -p data/kaggle/train_code -r zip
 smoke = 200 optimizer steps, validation at the end only (≤ 15 min); full = 3 epochs, validation every 20k samples;
 oof = 5-fold out-of-fold students on mayaz-v2-work (scripts/build_oof_probe.py), ~1 GPU-h;
 heldout = M3.6, the frozen v1 checkpoint on test + eval sets (user-approved), ~15 min;
-exp = V2.8 runs E0/E3/E5/E7 + greedy soup + calib predictions on mayaz-v2 (scripts/stage_v2_data.py), ~2 h.
+exp = V2.8 runs E0/E3/E5/E7 + 68m fallback (F68) + greedy soup + calib predictions on mayaz-v2
+(scripts/stage_v2_data.py), ~2.5 h.
 """
 from __future__ import annotations
 
@@ -28,7 +29,9 @@ JOBS = {"smoke": {"epochs": 1, "max_steps": 200, "eval_every": 10**9},
             {"name": "E3_s2", "data": "v2", "seed": 2},
             {"name": "E5_s0", "data": "v2", "seed": 0, "extra": ["train_gen.jsonl"]},
             {"name": "E5_s1", "data": "v2", "seed": 1, "extra": ["train_gen.jsonl"]},
-            {"name": "E7_s0", "data": "v2", "seed": 0, "epochs": 5}]}}
+            {"name": "E7_s0", "data": "v2", "seed": 0, "epochs": 5},
+            {"name": "F68_v1", "data": "v1", "seed": 0, "backbone": "jhu-clsp/ettin-encoder-68m"},
+            {"name": "F68_v2", "data": "v2", "seed": 0, "backbone": "jhu-clsp/ettin-encoder-68m"}]}}
 DATA_DS = {"smoke": "mayaz-v1", "full": "mayaz-v1", "oof": "mayaz-v2-work", "heldout": "mayaz-v1", "exp": "mayaz-v2"}
 EXTRA_DS = {"heldout": ["mayaz-v1-baseline"], "exp": ["mayaz-v1-baseline"]}
 

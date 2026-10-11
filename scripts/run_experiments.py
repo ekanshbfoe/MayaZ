@@ -2,8 +2,9 @@
 
 Usage: python scripts/run_experiments.py --root DATA --backbone B --out OUT --runs RUNS.json [--baseline ckpt.pt]
 DATA holds v1/ and v2/ folders (train*.jsonl, calib_dev.jsonl, calib_holdout.jsonl). RUNS = [{"name", "data": "v1" |
-"v2", "seed", "epochs", "extra": ["train_gen.jsonl"]}]. Each run validates on calib_dev only; only its final
-checkpoint is kept. The greedy soup (scripts/soup.py, calib_dev) uses every final checkpoint plus --baseline.
+"v2", "seed", "epochs", "extra": ["train_gen.jsonl"], "backbone": HF id (default: --backbone)}]. Each run
+validates on calib_dev only; only its final checkpoint is kept. The greedy soup (scripts/soup.py, calib_dev) uses
+the final checkpoints on the default backbone plus --baseline (a soup needs identical shapes).
 Every candidate also gets calib_holdout predictions, written aside: selection (scripts/select_v2.py) reads calib_dev
 only and opens the holdout file of the single winner.
 """
@@ -61,7 +62,12 @@ def main() -> None:
             print(f"skip {r['name']}: missing {r['extra']}", flush=True)
             continue
         t = time.time()
-        cmd = [sys.executable, str(HERE / "train.py"), "--data", str(data), "--backbone", a.backbone, "--out", str(d),
+        bb = a.backbone
+        if r.get("backbone"):
+            from huggingface_hub import snapshot_download
+            bb = snapshot_download(r["backbone"], local_dir=str(out / "_bb" / r["backbone"].split("/")[-1]),
+                                   allow_patterns=["config.json", "*.bin", "*.safetensors"])
+        cmd = [sys.executable, str(HERE / "train.py"), "--data", str(data), "--backbone", bb, "--out", str(d),
                "--device", a.device, "--epochs", str(r.get("epochs", 3)), "--seed", str(r["seed"]),
                "--val-file", "calib_dev.jsonl", "--token-budget", str(a.token_budget)]
         if extra:
@@ -74,7 +80,8 @@ def main() -> None:
         finals[r["name"]] = cks[-1]
         log.append({**r, "ckpt": str(cks[-1]), "seconds": round(time.time() - t)})
         (out / "runs.json").write_text(json.dumps(log, indent=1))
-    ingredients = [str(p) for p in finals.values()] + ([a.baseline] if a.baseline else [])
+    same = {r["name"] for r in log if not r.get("backbone")}
+    ingredients = [str(p) for n, p in finals.items() if n in same] + ([a.baseline] if a.baseline else [])
     subprocess.run([sys.executable, str(HERE / "soup.py"), *ingredients, "--data", str(root / "v2"), "--out",
                     str(out / "soup"), "--device", a.device], check=True)
     cands = {**finals, "soup": out / "soup" / "soup.pt"}

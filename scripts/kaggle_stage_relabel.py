@@ -4,6 +4,8 @@ Usage:
   python scripts/kaggle_stage_relabel.py pilot                       # 240 stratified rows, 2 candidate models
   python scripts/kaggle_stage_relabel.py passA --model Qwen/Qwen3-14B [--quant nf4]
   python scripts/kaggle_stage_relabel.py passB --model ... --rows data/mayaz_v2_work/passB_rows.txt
+  python scripts/kaggle_stage_relabel.py generate --model ...   # data/mayaz_v2_work/gen/requests.jsonl
+  python scripts/kaggle_stage_relabel.py verify --model ...     # blind pass A on gen/verify_requests.jsonl
 Then: kaggle datasets create|version -p data/kaggle/relabel_input ; kaggle kernels push -p data/kaggle/relabel_kernel
 passA rows = the relabel selection plus a 1,000-row stratified calibration sample of unselected training rows
 (the teacher-temperature fit; calib splits are never sent). Candidates use the out-of-fold student and Kev-4B.
@@ -30,7 +32,7 @@ def _jsonl(p: Path) -> list[dict]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["pilot", "passA", "passB"])
+    ap.add_argument("mode", choices=["pilot", "passA", "passB", "generate", "verify"])
     ap.add_argument("--work", default="data/mayaz_v2_work")
     ap.add_argument("--oof", default="runs/oof")
     ap.add_argument("--teacher", default="data/interim/teacher/full/teacher_full.jsonl")
@@ -41,6 +43,15 @@ def main() -> None:
     ap.add_argument("--out", default="data/kaggle")
     a = ap.parse_args()
     work = ROOT / a.work
+    if a.mode in ("generate", "verify"):
+        if not a.model:
+            raise SystemExit("--model is required")
+        src = work / "gen" / ("requests.jsonl" if a.mode == "generate" else "verify_requests.jsonl")
+        reqs = _jsonl(src)
+        job = {"mode": "generate" if a.mode == "generate" else "passA",
+               "models": [{"id": a.model, "backend": a.backend, "quant": a.quant}], "gen_temp": 0.9}
+        _stage(a, reqs, job)
+        return
     probes = _jsonl(work / "oof_probe.jsonl")
     kev = {t["row_id"]: t["probs"] for t in _jsonl(ROOT / a.teacher)}
     student = {}
@@ -65,7 +76,10 @@ def main() -> None:
         job = {"mode": a.mode, "models": [{"id": a.model, "backend": a.backend, "quant": a.quant}], "judge_n": 3,
                "judge_temp": 0.7}
     reqs = [build_request(p, student.get(p["meta"]["row_id"]), kev.get(p["meta"]["row_id"])) for p in chosen]
+    _stage(a, reqs, job)
 
+
+def _stage(a, reqs: list[dict], job: dict) -> None:
     ds = ROOT / a.out / "relabel_input"
     if ds.exists():
         shutil.rmtree(ds)

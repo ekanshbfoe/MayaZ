@@ -32,7 +32,7 @@ Use subagents only for independent work: research, writing the tests for a separ
 
 | Gate | What to show the user |
 |---|---|
-| Anthropic API spend beyond the 100-request pilot | Measured cost per item × count, model, effort setting |
+| Any paid API spend (the approved plan is $0) | What it buys and the cost |
 | A Kaggle GPU run over 3 h, or one taking weekly usage past 20 h of the 30 h quota | `get_accelerator_quota` output, the expected hours, the config |
 | Anything made public (GitHub, HF Hub, Kaggle visibility) | What becomes public, licence |
 | Render deploy | `DEPLOY_REPORT.md` numbers |
@@ -49,19 +49,20 @@ Use subagents only for independent work: research, writing the tests for a separ
 
 **P0 exit:** all of the above are green and committed.
 
-### P1: Synthetic data (`mayaz-synthetic-data`)
+### P1: Data, $0 plan (`mayaz-synthetic-data`)
 | ID | Milestone | Validation |
 |---|---|---|
-| M1.1 | Item schema, plus validator tests written against fixtures first | `pytest tests/data -q` is green; deliberately bad fixtures are rejected |
-| M1.2 | Seed matrix: domain × type × cardinality bucket {2, 3–5, 6–20, 21+} × target style {balanced, hard-negative} | unit test: bucket proportions within ±2% of the target, deterministic for a given seed |
-| M1.3 | Generator and labeller request builders (Batches API + structured outputs) | tests build valid `Request` objects offline; no network calls in tests |
-| M1.4 | 100-request pilot (gen + label) | ≥ 95% of results parse; hard-negative disagreement rate < 15%; measured cost per item recorded |
-| **GATE** | Full-run cost approval | — |
-| M1.5 | Full generation + labelling, raw results saved before parsing | 50,000 ± 5% items pass validation; every bucket has ≥ 2,000 items |
-| M1.6 | Dedupe + group split (train 90 / calib 5 / test 5) + `REPORT.md` | no near-duplicates across splits (test); each bucket has ≥ 100 calib items |
-| M1.7 | Upload as a **private** Kaggle dataset | `get_dataset_status` is ready; the file list matches |
+| M1.0 | Eval harness (accuracy, KL, Brier, ECE, buckets) + baseline table | metrics reproduce the typed-decisions Uniform row (KL 0.444, Brier 0.238) |
+| M1.1 | Item schema + validator, tests against fixtures first | `pytest tests/data -q` green; deliberately bad items rejected |
+| M1.2 | Source registry (licence gate), row converters, bucket matrix, raw fetch, row building | bucket assignment within ±2% of target and deterministic; decontamination tests |
+| M1.3 | Kaggle teacher job (Kev-4B) + request/response code | parser tests offline; job staged |
+| M1.4 | 500-row teacher pilot on Kaggle | ≥ 95% parse; Tier-B teacher/gold disagreement < 15%; throughput measured |
+| **GATE** | Full teacher run if > 3 h or weekly GPU past 20 h | — |
+| M1.5 | Full teacher labelling | ≥ 99% of requests labelled; failures listed |
+| M1.6 | Items, dedupe, group split (90/5/5) + `REPORT.md` | 50,000 ± 5% valid items; ≥ 2,000 per bucket; ≥ 100 calib per bucket |
+| M1.7 | Upload as a **private** Kaggle dataset | dataset status ready; file list matches |
 
-**P1 exit:** M1.1–M1.7 done and the report committed.
+**P1 exit:** M1.0–M1.7 done and the report committed.
 
 ### P2: Model architecture (`mayaz-tdd` §Architecture)
 | ID | Milestone | Validation |
@@ -83,7 +84,7 @@ Use subagents only for independent work: research, writing the tests for a separ
 | M3.2 | Kaggle runner: notebook installs the repo (attached as a private Kaggle dataset) and runs `pytest -m gpu` first, then trains; saves checkpoint + `metrics.json` | runs locally on CPU for 5 steps with the tiny config |
 | M3.3 | **Smoke run** on Kaggle GPU, ≤ 15 min: `save_notebook` → `create_notebook_session` (GPU) → poll `get_notebook_session_status` → `download_notebook_output` | loss at step 200 < 0.9 × loss at step 10; no NaN; GPU tests pass |
 | **GATE** | If the full run is over 3 h or the quota check fails | — |
-| M3.4 | Full training run (Ettin-32m published hyperparameters as the starting point, e.g. LR 1.2e-4) | checkpoint downloaded; test-set accuracy, soft-CE and Brier score logged |
+| M3.4 | Full training run; eval at 20k / 40k / 60k steps — if accuracy still climbs at 60k, stop and ask the user about more data | checkpoint downloaded; accuracy, KL, Brier per checkpoint logged |
 | M3.5 | Post-hoc temperature scaling, one temperature per cardinality bucket {2, 3–5, 6–20, 21+}, fitted on the calib split only, clamped to [0.5, 5.0] | bucket-mapping test; **ECE ≤ 0.05 in every bucket** on the test split |
 | M3.6 | Evaluation report: accuracy by gold position (position bias), by bucket, balanced vs hard-negative | position-bias spread ≤ 2 points; report committed |
 

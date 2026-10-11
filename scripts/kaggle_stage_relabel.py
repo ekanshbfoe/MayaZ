@@ -1,8 +1,8 @@
 """Stage the open-weight relabel job (V2.4): private dataset mayaz-relabel-input + kernel mayaz-relabel-<mode>.
 
 Usage:
-  python scripts/kaggle_stage_relabel.py pilot                       # 240 stratified rows, 3 candidate models
-  python scripts/kaggle_stage_relabel.py passA --model Qwen/Qwen3-32B-AWQ [--backend vllm]
+  python scripts/kaggle_stage_relabel.py pilot                       # 240 stratified rows, 2 candidate models
+  python scripts/kaggle_stage_relabel.py passA --model Qwen/Qwen3-14B [--quant nf4]
   python scripts/kaggle_stage_relabel.py passB --model ... --rows data/mayaz_v2_work/passB_rows.txt
 Then: kaggle datasets create|version -p data/kaggle/relabel_input ; kaggle kernels push -p data/kaggle/relabel_kernel
 passA rows = the relabel selection plus a 1,000-row stratified calibration sample of unselected training rows
@@ -20,8 +20,7 @@ from mayaz.relabel.requests import build_request, stratified_sample
 ROOT = Path(__file__).resolve().parents[1]
 USER = "oceanhave"
 DS = "mayaz-relabel-input"
-PILOT_MODELS = [{"id": "Qwen/Qwen3-32B-AWQ", "backend": "vllm"}, {"id": "Qwen/Qwen3-14B-AWQ", "backend": "vllm"},
-                {"id": "Qwen/Qwen3-8B", "backend": "hf"}]
+PILOT_MODELS = [{"id": "Qwen/Qwen3-8B", "backend": "hf"}, {"id": "Qwen/Qwen3-14B", "backend": "hf", "quant": "nf4"}]
 CALIB_ROWS = 1000
 
 
@@ -36,7 +35,8 @@ def main() -> None:
     ap.add_argument("--oof", default="runs/oof")
     ap.add_argument("--teacher", default="data/interim/teacher/full/teacher_full.jsonl")
     ap.add_argument("--model", default=None)
-    ap.add_argument("--backend", default="vllm")
+    ap.add_argument("--backend", default="hf")
+    ap.add_argument("--quant", default=None, choices=[None, "nf4", "int8"])
     ap.add_argument("--rows", default=None, help="passB: text file of row ids to judge")
     ap.add_argument("--out", default="data/kaggle")
     a = ap.parse_args()
@@ -62,7 +62,8 @@ def main() -> None:
             (work / "passA_calibration_rows.txt").write_text("".join(p["meta"]["row_id"] + "\n" for p in calib))
         else:
             chosen = [by_row[r.strip()] for r in open(ROOT / a.rows) if r.strip()]
-        job = {"mode": a.mode, "models": [{"id": a.model, "backend": a.backend}], "judge_n": 3, "judge_temp": 0.7}
+        job = {"mode": a.mode, "models": [{"id": a.model, "backend": a.backend, "quant": a.quant}], "judge_n": 3,
+               "judge_temp": 0.7}
     reqs = [build_request(p, student.get(p["meta"]["row_id"]), kev.get(p["meta"]["row_id"])) for p in chosen]
 
     ds = ROOT / a.out / "relabel_input"

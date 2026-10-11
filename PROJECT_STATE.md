@@ -1,5 +1,5 @@
 # MayaZ — project state
-Updated: 2026-10-11 · Phase: P3 (gate parked) → v2 data experiments · Next: V2.4 open-weight relabel (teacher pilot)
+Updated: 2026-10-11 · Phase: P3 (gate parked) → v2 data experiments · Next: V2.4 pass A running (Qwen3-14B nf4), then pass B
 
 Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, P2 approved 2026-10-11; >3 h Kaggle override granted for P3).
 
@@ -177,3 +177,10 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   Pilot 2 (exact full-vocabulary letter logprobs): Qwen3-8B OOM (full-sequence logits); Qwen3-14B nf4 coverage 1.0
   but gold match 0.708 with a strong letter-A preference (e.g. racehorse → Company 0.99 in forward order,
   WrittenWork 0.87 reversed: both letter A). Under investigation before any full pass.
+- V2.4 diagnosis (Kaggle diagnose runs): not padding, batching or fp16 (batch-1, batched and explicit position ids
+  all equal; fp32 compute no better). Cause: prompt layout. With thinking off, Qwen3 anchored on letter A when the
+  instructions sat in a system turn and the options came before the input. Fix: one user turn, input before options.
+- V2.4 pilot 3 (Qwen3-14B nf4, same 240 rows): gold match 0.746 vs Kev-4B 0.796, coverage 1.0, forward/reverse
+  argmax agreement 0.846, judge JSON parse 180/180 (gold_defensible yes 142 / no 32 / borderline 6), 0.91 rows/s.
+  Weakest: go_emotions .30, amazon .50, aegis .60, banking77 .65 (20-candidate cap). Full pass A (8,996 rows)
+  launched as kernel `oceanhave/mayaz-relabel-passa`.

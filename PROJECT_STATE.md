@@ -1,7 +1,7 @@
 # MayaZ — project state
-Updated: 2026-10-11 · Phase: P2 complete · Next: P3 (awaiting user clearance)
+Updated: 2026-10-11 · Phase: P3 · Next: M3.4 full run (running on Kaggle)
 
-Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0, P1 and P2 (P1 approved 2026-10-11).
+Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, P2 approved 2026-10-11; >3 h Kaggle override granted for P3).
 
 ## Locked decisions (change only with user approval)
 - Backbone `jhu-clsp/ettin-encoder-32m`; parallel option layout; reserved `<OPT>`/`</OPT>` boundary tokens;
@@ -48,9 +48,9 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0, P1 and P2
 - [x] M2.5 Permutation equivariance incl. past the 128 window (with negative controls)
 - [x] M2.6 Real-weights smoke check (fp16-autocast gpu test runs on Kaggle in P3)
 ### P3 Training
-- [ ] M3.1 Soft-CE loss + train loop
-- [ ] M3.2 Kaggle runner
-- [ ] M3.3 Smoke run ≤ 15 min
+- [x] M3.1 Soft-CE loss + train loop (overfit-16 test, no-RL test)
+- [x] M3.2 Kaggle runner (GPU-tier pre-flight, calib-only validation)
+- [x] M3.3 Smoke run ≤ 15 min (148 s; loss 1.48 → 1.05)
 - [ ] M3.4 Full 3-epoch run, validation every 20k samples (accuracy, soft-CE, Brier logged here)
 - [ ] M3.6 Eval report (position bias, buckets)
 - [ ] M3.7 Failing edge cases → `data/v1_failing_edge_cases.json`
@@ -68,6 +68,12 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0, P1 and P2
 - GitHub push: this machine has no GitHub credentials (no gh CLI, SSH key rejected). Commits are local until
   auth is set up; the remote `origin` is already https://github.com/ekanshbfoe/MayaZ.git.
 ## Decisions log
+- 2026-10-11 User approved P2 (512-position / 1,536-token dual limit; fp16 test as Kaggle pre-flight), pushed
+  main to the private repo, cleared P3 with a >3 h Kaggle override. Checkpoints stay at every 20k training
+  *samples* (the user's earlier clarification: 20k … 120k, final ≈ 134k). Test split and typed-decisions
+  benchmark are not evaluated until the user has seen the validation curve.
+- 2026-10-11 Options are not re-shuffled per epoch: the model is permutation-equivariant (P2), so it cannot
+  change any gradient.
 - 2026-10-11 P2 design details: (a) own ModernBERT-compatible encoder (`mayaz.model.encoder`, HF parameter
   names) so position ids and both attention masks are explicit and the window is measured in position ids —
   matches transformers 5.19 to 1e-5 on sequential input; (b) option boundaries are the tokenizer's existing
@@ -122,3 +128,6 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0, P1 and P2
   weight-only INT8 est. 91.9 MB; real-weights parity vs transformers max |Δ| 6.3e-4 at scale 46 (rel 1.4e-5)
 - M2.6 control: option reversal moves probabilities by 3.6e-2 with sequential positions vs 2.1e-7 with the
   parallel layout (Ettin weights, ~450-token state, K = 5)
+- M3.3 smoke (Kaggle T4, torch 2.11.0+cu128, tokenizers 0.23.3): pre-flight `-m gpu` 2 passed, renderer/loss/
+  data 22 passed; 200 steps × 64 = 12,800 samples in 62 s; loss (10-step mean) 1.482 @10 → 1.048 @200
+  (0.71×); no NaN; calib after 12.8k samples: acc 0.649, soft-CE 1.032, Brier 0.210, ECE 0.064

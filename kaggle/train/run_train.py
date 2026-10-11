@@ -1,0 +1,69 @@
+"""Kaggle job: MayaZ training on a free GPU.
+
+Inputs (attached private datasets): mayaz-code (src/, tests/, scripts/, pyproject.toml, job.json) and mayaz-v1.
+Pre-flight: the repo's GPU test tier (fp16 autocast stability, fp16 training steps) plus the renderer/loss tests;
+any failure aborts before training. Outputs (/kaggle/working): run/ (metrics.json, ckpt_*.pt, summary.json,
+failing_cases.json, val_predictions.jsonl, step_losses.json), preflight.log, train.log.
+"""
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+T0 = time.time()
+WORK = "/kaggle/working"
+CODE = "/kaggle/temp/mayaz"
+
+
+def log(*a):
+    print(f"[{time.time() - T0:7.0f}s]", *a, flush=True)
+
+
+def sh(cmd, logfile=None, check=True):
+    log("$", cmd)
+    if logfile is None:
+        return subprocess.run(cmd, shell=True, check=check)
+    with open(logfile, "a") as f:
+        p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        for line in p.stdout:
+            print(line, end="", flush=True)
+            f.write(line)
+        p.wait()
+    if check and p.returncode:
+        raise SystemExit(f"command failed ({p.returncode}): {cmd}")
+    return p
+
+
+code_src = os.path.dirname(glob.glob("/kaggle/input/**/job.json", recursive=True)[0])
+data_dir = os.path.dirname(glob.glob("/kaggle/input/**/calib.jsonl", recursive=True)[0])
+shutil.copytree(code_src, CODE, dirs_exist_ok=True)
+job = json.load(open(f"{CODE}/job.json"))
+log("job", job, "data", data_dir)
+os.environ["PYTHONPATH"] = f"{CODE}/src:{CODE}"
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+
+sh("nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv")
+sh(f"{sys.executable} -m pip install -q tokenizers==0.23.3 pytest==9.1.1")  # token ids must match the repo pin
+sh(f"{sys.executable} -c 'import torch, tokenizers, numpy; print(torch.__version__, torch.version.cuda, "
+   f"tokenizers.__version__, numpy.__version__)'")
+
+pre = f"{WORK}/preflight.log"
+sh(f"cd {CODE} && {sys.executable} -m pytest -q -p no:cacheprovider -m gpu tests/model tests/train", pre)
+sh(f"cd {CODE} && {sys.executable} -m pytest -q -p no:cacheprovider tests/model/test_render.py "
+   f"tests/train/test_loss.py tests/train/test_data.py", pre)
+log("pre-flight passed")
+
+from huggingface_hub import snapshot_download  # noqa: E402
+
+backbone = snapshot_download(job.get("backbone", "jhu-clsp/ettin-encoder-32m"), local_dir="/kaggle/temp/backbone",
+                             allow_patterns=["config.json", "*.bin", "*.safetensors"])
+args = [f"--data {data_dir}", f"--backbone {backbone}", f"--out {WORK}/run", "--device cuda",
+        f"--epochs {job.get('epochs', 3)}", f"--eval-every {job.get('eval_every', 20000)}",
+        f"--step-samples {job.get('step_samples', 64)}", f"--token-budget {job.get('token_budget', 16384)}"]
+if job.get("max_steps"):
+    args.append(f"--max-steps {job['max_steps']}")
+sh(f"cd {CODE} && {sys.executable} scripts/train.py " + " ".join(args), f"{WORK}/train.log")
+log("done")

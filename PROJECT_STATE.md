@@ -194,3 +194,9 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   added to the V2.8 job. Full table in `doc/EVAL_REPORT_v1.md`.
 - M4.1–M4.5: fp32/INT8 gates pass (99.1% INT8 vs PyTorch); constrained server bench fp32 p50 1.50 s / p95 5.31 s,
   peak 353 MB, INT8 p50 2.25 s, peak 304 MB → fp32 ships. Private release `v1-onnx` holds both models.
+- 2026-10-12 01:40 V2.4 pass A done: 8,996/8,996 rows, 0 errors, 8,215 s. Teacher argmax = gold on the 8,000
+  selected rows: boolq .80, snli .64, clinc150 .60, aegis .52, massive .47, cfpb .41, amazon .35, banking77 .34,
+  go_emotions .22 (these are the hardest rows by design). Contested (flagged or teacher ≠ gold) = 6,527.
+  Pass B narrowed to the 4,109 teacher ≠ gold rows (the judge only changes R3/R4/R5 there; for teacher = gold rows
+  it could only demote R1/R2 to R3). Reason: GPU budget (7.9 h used of 30 h; 20 h gate). Kernel
+  `oceanhave/mayaz-relabel-passb`, judge_n 2.

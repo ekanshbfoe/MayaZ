@@ -105,3 +105,24 @@ def arbitrate(row: dict, p_f: dict[str, float] | None, p_k: dict[str, float] | N
     if ak == g:
         return done(0.7 * anchor + 0.3 * F, 1.0, "R2K")
     return done(0.7 * anchor + 0.3 * F, 0.5, "R5")
+
+
+def retarget_items(items: list[dict], results: dict[str, dict]) -> list[dict]:
+    """v2 items keep v1's option subsets; only targets and weights change. Rows without a result keep their v1
+    item unchanged; pruned rows (weight 0) are dropped."""
+    from mayaz.data.items import _floor
+
+    out = []
+    for it in items:
+        r = results.get(it["meta"]["row_id"])
+        if r is None:
+            out.append(it)
+            continue
+        if r["weight"] <= 0:
+            continue
+        keys = [o["key"] for o in it["options"]]
+        p = np.array(list(restrict(r["dist"], keys).values()))
+        p = enforce_margin(_floor(p), keys.index(it["gold"]))
+        out.append({**it, "target": dict(zip(keys, p.tolist(), strict=True)),
+                    "meta": {**it["meta"], "weight": r["weight"], "rule": r["rule"]}})
+    return out

@@ -111,3 +111,29 @@ def test_temperature_fit_and_restrict():
     assert q["x"] < 0.99 and abs(sum(q.values()) - 1) < 1e-9
     r = restrict({"a": .5, "b": .3, "c": .2}, ["c", "a"])
     assert list(r) == ["c", "a"] and r["a"] == pytest.approx(.5 / .7, abs=1e-3)
+
+
+def test_retarget_items_keeps_subsets_drops_pruned_and_sets_weights():
+    from mayaz.data.arbitrate import retarget_items
+    from mayaz.data.schema import validate_item
+    base = {"source": "s", "type": "choice", "state": "x", "question": "q", "gold": "a", "hard_negatives": []}
+    items = [
+        {**base, "id": "r1#2", "group": "r1", "options": [{"key": "a", "text": "A"}, {"key": "b", "text": "B"}],
+         "target": {"a": .55, "b": .45}, "meta": {"row_id": "r1", "n_options": 2, "bucket": "2", "disputed": True,
+                                                  "label_source": "teacher_gold_mix"}},
+        {**base, "id": "r2#2", "group": "r2", "options": [{"key": "a", "text": "A"}, {"key": "c", "text": "C"}],
+         "target": {"a": .9, "c": .1}, "meta": {"row_id": "r2", "n_options": 2, "bucket": "2", "disputed": False,
+                                                "label_source": "teacher"}},
+        {**base, "id": "r3#2", "group": "r3", "options": [{"key": "a", "text": "A"}, {"key": "d", "text": "D"}],
+         "target": {"a": .9, "d": .1}, "meta": {"row_id": "r3", "n_options": 2, "bucket": "2", "disputed": False,
+                                                "label_source": "teacher"}},
+    ]
+    results = {"r1": {"dist": {"a": .5, "b": .2, "c": .2, "d": .1}, "weight": 0.7, "rule": "R3"},
+               "r2": {"dist": {"a": .5, "b": .2, "c": .2, "d": .1}, "weight": 0.0, "rule": "R4"}}
+    out = retarget_items(items, results)
+    assert [x["id"] for x in out] == ["r1#2", "r3#2"]  # r2 pruned, r3 (no result) unchanged
+    assert [o["key"] for o in out[0]["options"]] == ["a", "b"]
+    assert out[0]["target"]["a"] == pytest.approx(.5 / .7, abs=2e-3)
+    assert out[0]["meta"]["weight"] == 0.7 and out[0]["meta"]["rule"] == "R3"
+    assert out[1] == items[2]
+    assert all(validate_item(x) == [] for x in out)

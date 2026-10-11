@@ -13,7 +13,7 @@ mayaz = ["assets/*.json", "data/labels/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "server"]
 addopts = "-m 'not slow and not gpu' --strict-markers"
 markers = [
   "slow: real weights, real data or real ONNX files; run before closing a phase",

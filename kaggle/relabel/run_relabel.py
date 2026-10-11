@@ -248,9 +248,38 @@ def diagnose(m, rs, out_path):
             rec[name] = {"top": max(d["probs"], key=d["probs"].get), "p_top": round(max(d["probs"].values()), 3)}
         res.append(rec)
         log(json.dumps({k: rec[k] for k in ("row_id", "gold", "gold_letter", "raw", "top_tokens")}))
+    # plain prompt: one user turn, input first, options after, letter only
+    plain_texts, plain_maps = [], []
+    for r in rs:
+        msgs, mp = prompts.score_messages(r, r["cand"], False)
+        body = msgs[1]["content"]
+        q, rest = body.split("\n\nOPTIONS:\n", 1)
+        opts, rest = rest.split("\n\nINPUT:\n", 1)
+        inp_text = rest.split("\n\nReply with", 1)[0]
+        user = (f"{msgs[0]['content']}\n\nINPUT:\n{inp_text}\n\n{q}\n\nOPTIONS:\n{opts}\n\n"
+                "Answer with the letter of the correct option only.")
+        plain_texts.append(m.chat([{"role": "user", "content": user}]))
+        plain_maps.append(mp)
+    plain = m.score(plain_texts, budget=1, positions=False)
+    for i, x in enumerate(res):
+        d = prompts.dist_from_logprobs(plain[i], plain_maps[i])
+        x["plain"] = {"top": max(d["probs"], key=d["probs"].get), "p_top": round(max(d["probs"].values()), 3)}
+    variants["plain"] = plain
+    # thinking enabled on a few rows: the reasoning shows which options the model believes it was given
+    think = []
+    for r in rs[-6:]:
+        msgs, _ = prompts.score_messages(r, r["cand"], False)
+        t = m.tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, enable_thinking=True)
+        enc = m.tok(t, return_tensors="pt").to(m.model.device)
+        with torch.no_grad():
+            g = m.model.generate(**enc, do_sample=False, max_new_tokens=700, pad_token_id=m.tok.pad_token_id)
+        think.append({"row_id": r["row_id"], "gold": r["gold"], "text": m.tok.decode(g[0, enc.input_ids.shape[1]:])})
+        log("THINK", json.dumps(think[-1])[:3000])
+    log("FULL PROMPT", json.dumps(texts[-1]))
     summ = {name: sum(x[name]["top"] == x["gold"] for x in res) / len(res) for name in variants}
     summ["raw_starts_with_gold_letter"] = sum(x["raw"].strip().startswith(x["gold_letter"]) for x in res) / len(res)
-    json.dump({"summary": summ, "rows": res}, open(out_path, "w"), indent=1)
+    json.dump({"summary": summ, "rows": res, "think": think, "full_prompt": texts[-1],
+               "plain_prompt": plain_texts[-1]}, open(out_path, "w"), indent=1)
     log("diagnose summary", json.dumps(summ))
     return summ
 

@@ -65,10 +65,7 @@ def main() -> None:
         pilot = stratified_sample(probes, 240, seed=1)
         chosen = [p for s in sorted({p["source"] for p in pilot}) for p in [x for x in pilot if x["source"] == s][:2]]
         chosen += [p for p in pilot if p["state"].startswith(("Tabasco Cat", "Elysia maoria"))]
-        job = {"mode": "diagnose", "models": [
-            {"id": "Qwen/Qwen3-14B", "backend": "hf", "quant": "nf4", "compute": "fp32"},
-            {"id": "Qwen/Qwen3-8B", "backend": "hf"},
-            {"id": "Qwen/Qwen3-4B", "backend": "hf", "compute": "fp32"}]}
+        job = {"mode": "diagnose", "models": [{"id": "Qwen/Qwen3-8B", "backend": "hf"}]}
     elif a.mode == "pilot":
         chosen = stratified_sample(probes, 240, seed=1)
         job = {"mode": "pilot", "models": PILOT_MODELS, "judge_rows": 60, "judge_n": 3, "judge_temp": 0.7}

@@ -2,6 +2,7 @@
 
 Usage:
   python scripts/kaggle_stage_relabel.py pilot                       # 240 stratified rows, 2 candidate models
+  python scripts/kaggle_stage_relabel.py diagnose                    # raw answers, batching/dtype variants
   python scripts/kaggle_stage_relabel.py passA --model Qwen/Qwen3-14B [--quant nf4]
   python scripts/kaggle_stage_relabel.py passB --model ... --rows data/mayaz_v2_work/passB_rows.txt
   python scripts/kaggle_stage_relabel.py generate --model ...   # data/mayaz_v2_work/gen/requests.jsonl
@@ -32,7 +33,7 @@ def _jsonl(p: Path) -> list[dict]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["pilot", "passA", "passB", "generate", "verify"])
+    ap.add_argument("mode", choices=["pilot", "diagnose", "passA", "passB", "generate", "verify"])
     ap.add_argument("--work", default="data/mayaz_v2_work")
     ap.add_argument("--oof", default="runs/oof")
     ap.add_argument("--teacher", default="data/interim/teacher/full/teacher_full.jsonl")
@@ -60,7 +61,13 @@ def main() -> None:
             student[r["row_id"]] = dict(zip(r["keys"], r["pred"], strict=True))
     by_row = {p["meta"]["row_id"]: p for p in probes}
 
-    if a.mode == "pilot":
+    if a.mode == "diagnose":  # 2 rows per source from the pilot sample, incl. the misread dbpedia rows
+        pilot = stratified_sample(probes, 240, seed=1)
+        chosen = [p for s in sorted({p["source"] for p in pilot}) for p in [x for x in pilot if x["source"] == s][:2]]
+        chosen += [p for p in pilot if p["state"].startswith(("Tabasco Cat", "Elysia maoria"))]
+        q14 = {"id": "Qwen/Qwen3-14B", "backend": "hf", "quant": "nf4"}
+        job = {"mode": "diagnose", "models": [q14, {**q14, "compute": "fp32"}]}
+    elif a.mode == "pilot":
         chosen = stratified_sample(probes, 240, seed=1)
         job = {"mode": "pilot", "models": PILOT_MODELS, "judge_rows": 60, "judge_n": 3, "judge_temp": 0.7}
     else:

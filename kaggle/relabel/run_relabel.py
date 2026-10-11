@@ -2,10 +2,11 @@
 
 Inputs (attached private dataset mayaz-relabel-input): requests.jsonl, prompts.py (stdlib only, from
 src/mayaz/relabel) and job.json:
-  {"mode": "pilot" | "passA" | "passB" | "generate",
-   "models": [{"id": HF repo, "backend": "hf" | "fake", "quant": null | "nf4" | "int8"}, ...],
+  {"mode": "pilot" | "passA" | "passB" | "generate" | "diagnose",
+   "models": [{"id": HF repo, "backend": "hf" | "fake", "quant": null | "nf4" | "int8", "compute": "fp16" | "fp32"}],
    "judge_n": 3, "judge_temp": 0.7, "judge_rows": <int, pilot only>, "gen_temp": 0.9}
 Request lines: pass A/B {row_id, source, type, state, question, options, gold, cand}; generate {row_id, messages}.
+diagnose: raw greedy answers + letter distributions at batch 1, batched, and batched with explicit position ids.
 pilot: every listed model scores all rows (pass A) and judges the first `judge_rows` rows (pass B), with timings.
 passA / passB / generate: the first model that loads runs the whole file.
 Backend: transformers, weights split across both T4s (device_map="auto"), optional bitsandbytes 4/8-bit. Pass A
@@ -48,6 +49,11 @@ rows = [json.loads(line) for line in open(os.path.join(inp, "requests.jsonl"))]
 mode = job["mode"]
 
 
+def _slug(spec):
+    return (spec["id"].split("/")[-1] + (f"-{spec['quant']}" if spec.get("quant") else "")
+            + ("-fp32" if spec.get("compute") == "fp32" else ""))
+
+
 class HFTeacher:
     def __init__(self, spec):
         import torch
@@ -55,10 +61,11 @@ class HFTeacher:
         self.torch = torch
         self.tok = AutoTokenizer.from_pretrained(spec["id"], cache_dir="/kaggle/temp/hf")
         self.tok.padding_side = "left"
-        kw = {"torch_dtype": torch.float16, "device_map": "auto", "cache_dir": "/kaggle/temp/hf"}
+        dt = torch.float32 if spec.get("compute") == "fp32" else torch.float16
+        kw = {"torch_dtype": dt, "device_map": "auto", "cache_dir": "/kaggle/temp/hf"}
         if spec.get("quant") == "nf4":
             kw["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
-                                                           bnb_4bit_compute_dtype=torch.float16)
+                                                           bnb_4bit_compute_dtype=dt)
         elif spec.get("quant") == "int8":
             kw["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
         self.model = AutoModelForCausalLM.from_pretrained(spec["id"], **kw).eval()
@@ -87,13 +94,18 @@ class HFTeacher:
         if cur:
             yield cur
 
-    def score(self, texts):
-        """{letter: logprob of the most likely spelling} at the first answer token, from the full vocabulary."""
+    def score(self, texts, budget=12000, positions=True):
+        """{letter: logprob of the most likely spelling} at the first answer token, from the full vocabulary.
+        Left padding (set in __init__) keeps every row's last prompt token at index -1; positions=True also passes
+        position ids counted from each row's first real token. Only the last position's logits are computed."""
         torch, out = self.torch, [None] * len(texts)
-        for b in self._batches(texts, 12000):
+        for b in self._batches(texts, budget):
             enc = self.tok([texts[i] for i in b], return_tensors="pt", padding=True).to(self.model.device)
+            kw = {"logits_to_keep": 1}
+            if positions:
+                kw["position_ids"] = (enc.attention_mask.long().cumsum(-1) - 1).clamp(min=0)
             with torch.no_grad():
-                lp = torch.log_softmax(self.model(**enc).logits[:, -1].float(), -1).cpu()
+                lp = torch.log_softmax(self.model(**enc, **kw).logits[:, -1].float(), -1).cpu()
             for r, i in enumerate(b):
                 out[i] = {L: max(float(lp[r, t]) for t in ids) for L, ids in self.letter_ids.items() if ids}
         return out
@@ -205,9 +217,45 @@ def pass_gen(m, rs, out_path, temp, chunk=64):
     return {"rows": n, "seconds": round(time.time() - t, 1)}
 
 
+def diagnose(m, rs, out_path):
+    """Raw answers and letter distributions under batching / position-id variants (and compute dtype per spec)."""
+    torch = m.torch
+    res = []
+    texts, maps = [], []
+    for r in rs:
+        msgs, mp = prompts.score_messages(r, r["cand"], False)
+        texts.append(m.chat(msgs))
+        maps.append(mp)
+    variants = {"b1": m.score(texts, budget=1, positions=False),
+                "batched": m.score(texts, budget=12000, positions=False),
+                "batched_pos": m.score(texts, budget=12000, positions=True)}
+    for i, (r, t, mp) in enumerate(zip(rs, texts, maps, strict=True)):
+        enc = m.tok(t, return_tensors="pt").to(m.model.device)
+        with torch.no_grad():
+            g = m.model.generate(**enc, do_sample=False, max_new_tokens=12, pad_token_id=m.tok.pad_token_id)
+            lp = torch.log_softmax(m.model(**enc).logits[0, -1].float(), -1)
+        top = lp.topk(8)
+        rec = {"row_id": r["row_id"], "source": r["source"], "gold": r["gold"],
+               "gold_letter": next(L for L, k in mp.items() if k == r["gold"]),
+               "raw": m.tok.decode(g[0, enc.input_ids.shape[1]:]),
+               "top_tokens": [(m.tok.decode([int(j)]), round(float(v), 3))
+                              for v, j in zip(top.values, top.indices, strict=True)],
+               "nan": bool(torch.isnan(lp).any()), "prompt_tail": t[-160:]}
+        for name, sc in variants.items():
+            d = prompts.dist_from_logprobs(sc[i], mp)
+            rec[name] = {"top": max(d["probs"], key=d["probs"].get), "p_top": round(max(d["probs"].values()), 3)}
+        res.append(rec)
+        log(json.dumps({k: rec[k] for k in ("row_id", "gold", "gold_letter", "raw", "top_tokens")}))
+    summ = {name: sum(x[name]["top"] == x["gold"] for x in res) / len(res) for name in variants}
+    summ["raw_starts_with_gold_letter"] = sum(x["raw"].strip().startswith(x["gold_letter"]) for x in res) / len(res)
+    json.dump({"summary": summ, "rows": res}, open(out_path, "w"), indent=1)
+    log("diagnose summary", json.dumps(summ))
+    return summ
+
+
 def run_child(spec):
-    slug = spec["id"].split("/")[-1] + (f"-{spec['quant']}" if spec.get("quant") else "")
-    rec = {"id": spec["id"], "quant": spec.get("quant")}
+    slug = _slug(spec)
+    rec = {"id": spec["id"], "quant": spec.get("quant"), "compute": spec.get("compute", "fp16")}
     try:
         m = load(spec)
     except Exception as e:
@@ -216,6 +264,8 @@ def run_child(spec):
         m = None
     if m is not None:
         with open(f"{WORK}/errors_{slug}.jsonl", "w") as errf:
+            if mode == "diagnose":
+                rec["diagnose"] = diagnose(m, rows, f"{WORK}/{slug}_D.json")
             if mode in ("pilot", "passA"):
                 rec["passA"] = pass_a(m, rows, f"{WORK}/{slug}_A.jsonl", errf)
             if mode == "generate":
@@ -241,12 +291,12 @@ sh(f"{sys.executable} -c 'import torch, transformers; print(torch.__version__, t
 summary = {"mode": mode, "models": []}
 for i, spec in enumerate(job["models"]):
     p = subprocess.run([sys.executable, os.path.abspath(__file__)], env=dict(os.environ, MAYAZ_CHILD=str(i)))
-    slug = spec["id"].split("/")[-1] + (f"-{spec['quant']}" if spec.get("quant") else "")
+    slug = _slug(spec)
     rec_path = f"{WORK}/rec_{slug}.json"
     rec = json.load(open(rec_path)) if os.path.exists(rec_path) else {"id": spec["id"], "exit": p.returncode}
     summary["models"].append(rec)
     json.dump(summary, open(f"{WORK}/summary.json", "w"), indent=1)
     shutil.rmtree("/kaggle/temp/hf", ignore_errors=True)  # free disk before the next model
-    if mode != "pilot" and "load_error" not in rec and rec.get("exit") is None:
+    if mode not in ("pilot", "diagnose") and "load_error" not in rec and rec.get("exit") is None:
         break
 log("done", json.dumps(summary))

@@ -1,0 +1,16 @@
+# Render Blueprint. Deploying needs the user's go-ahead (DEPLOY_REPORT.md first).
+services:
+  - type: web
+    name: mayaz-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: MAYAZ_MIN_CONFIDENCE
+        value: "0.5"
+      - key: MAYAZ_MODEL_URL
+        sync: false
+      - key: MAYAZ_MODEL_TOKEN
+        sync: false  # set in the dashboard, never committed

@@ -110,3 +110,27 @@ def test_zero_weight_items_do_not_move_the_model(examples):
                       eval_every_samples=10**9, fp16=False)
     train(model, zero, [], cfg, out_dir=None, device="cpu", max_steps=1)
     assert all(torch.equal(before[k], v) for k, v in model.state_dict().items())
+
+
+def test_evaluate_adds_ci_macro_mae_and_under_confidence(examples):
+    from mayaz.train.evaluate import wilson
+    lo, hi = wilson(80, 100)
+    assert 0.70 < lo < 0.80 < hi < 0.88
+    probs = [e.target for e in examples]
+    m = evaluate(examples, probs)
+    o = m["overall"]
+    assert o["acc_lo"] <= o["accuracy"] <= o["acc_hi"]
+    assert o["under_conf"] == 0.0
+    accs = [b["accuracy"] for b in m["by_source"].values()]
+    assert abs(m["macro_source_acc"] - np.mean(accs)) < 1e-12
+    assert m["by_type"]["score"]["mae"] >= 0 and "mae" not in m["by_type"].get("noul", {})
+
+
+def test_soup_averages_weights_and_keeps_shape():
+    from mayaz.train.soup import average_states
+    a = MayaZ(tiny_config()).state_dict()
+    b = {k: v + 2 if v.is_floating_point() else v for k, v in a.items()}
+    avg = average_states([a, b])
+    k = next(k for k, v in a.items() if v.is_floating_point())
+    assert torch.allclose(avg[k], a[k] + 1) and avg.keys() == a.keys()
+    assert all(avg[k].shape == a[k].shape for k in a)

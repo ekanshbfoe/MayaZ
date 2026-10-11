@@ -1,5 +1,5 @@
 # MayaZ — project state
-Updated: 2026-10-11 · Phase: P0 · Next: M1.0
+Updated: 2026-10-11 · Phase: P1 · Next: M1.4 (pilot 2 running)
 
 Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 
@@ -25,10 +25,10 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 - [x] M0.2 venv, pinned requirements-dev.txt, pyproject (slow/gpu markers), ruff
 - [x] M0.3 PROJECT_STATE.md, tests/ layout, fixtures folder
 ### P1 Data ($0)
-- [ ] M1.0 Eval harness + baseline table (Laya 0.766, Jev published numbers)
-- [ ] M1.1 Item schema + validator, tests against fixtures first
-- [ ] M1.2 Bucket matrix + dataset→decision renderers + label descriptions
-- [ ] M1.3 Kaggle teacher-labelling notebook
+- [x] M1.0 Eval harness + baseline table (Laya 0.766, Jev published numbers)
+- [x] M1.1 Item schema + validator, tests against fixtures first
+- [x] M1.2 Bucket matrix + dataset→decision renderers + label descriptions
+- [x] M1.3 Kaggle teacher-labelling notebook
 - [ ] M1.4 Pilot (500 items), teacher/gold disagreement < 15%
 - [ ] M1.5 Full labelling run
 - [ ] M1.6 Dedupe + group split (90/5/5) + REPORT.md
@@ -56,7 +56,26 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 - [ ] M4.6 Render deploy (gate)
 
 ## Open questions for the user
+- "Accuracy tests at 20k / 40k / 60k training steps": recorded literally as optimiser steps. At effective batch 64
+  and ~45k train items, 60k steps is ~85 epochs, far past where an encoder this size usually stops improving.
+  If you meant 20k / 40k / 60k *training items* (a data-scaling curve), say so before P3.
+- GitHub push: this machine has no GitHub credentials (no gh CLI, SSH key rejected). Commits are local until
+  auth is set up; the remote `origin` is already https://github.com/ekanshbfoe/MayaZ.git.
 ## Decisions log
+- 2026-10-11 Licence gate: train only on apache/mit/cc-by/cc-by-sa sources. toxic-chat (CC-BY-NC), DAIR Emotion
+  (research-only), AG News / SST-5 / RAGTruth (no stated licence) are eval-only or excluded.
+- 2026-10-11 Teacher = jaredpalmer/kev-4b (Apache-2.0); Kev-9B needs ~22 GB, more than one T4.
+- 2026-10-11 Disputed teacher labels: target = 0.5·teacher + 0.5·one-hot(gold) instead of uniform smoothing,
+  which keeps the teacher's confusions and guarantees gold is the argmax.
+- 2026-10-11 Subset targets = teacher distribution over the full option set, restricted and renormalised. One
+  teacher pass per row then serves every bucket.
+- 2026-10-11 Option text for large intent sets = humanised label name (how Jev was benchmarked on Banking77).
+- 2026-10-11 Metrics: KL and Brier match the typed-decisions card exactly; accuracy splits ties (card's tie rule
+  is undocumented), so card-comparable only for tie-free models.
 - 2026-10-11 Blueprint v1 approved; $0 data plan; MIT; private repo; 32m + single-model tournament.
 ## Run log (validation output, pasted)
 - M0.2: `pytest -q` → 1 passed; `ruff check .` → All checks passed
+- M1.0: Uniform on typed-decisions test → KL 0.4445, Brier 0.2382 (card 0.444 / 0.238)
+- M1.2 rows: 35,825 train rows (29,825 need teacher), 27,382 eval rows; boolq lost 520 rows to eval passage overlap
+- M1.4 pilot 1 (Kaggle 2×T4, fp16, 1 server, concurrency 8): 152/500 labelled, 348 HTTP 500 from 402 CUDA OOMs.
+  On the 152: disagreement 23% (amazon_reviews 14/40, aegis 7/42). p50 1.57 s/request. Fixed in run_teacher.py.

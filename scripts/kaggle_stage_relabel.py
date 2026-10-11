@@ -5,6 +5,7 @@ Usage:
   python scripts/kaggle_stage_relabel.py diagnose                    # raw answers, batching/dtype variants
   python scripts/kaggle_stage_relabel.py passA --model Qwen/Qwen3-14B [--quant nf4]
   python scripts/kaggle_stage_relabel.py passB --model ... --rows data/mayaz_v2_work/passB_rows.txt
+  python scripts/kaggle_stage_relabel.py passB --model ... --pass-a RUN/<slug>_A.jsonl   # contested rows only
   python scripts/kaggle_stage_relabel.py generate --model ...   # data/mayaz_v2_work/gen/requests.jsonl
   python scripts/kaggle_stage_relabel.py verify --model ...     # blind pass A on gen/verify_requests.jsonl
 Then: kaggle datasets create|version -p data/kaggle/relabel_input ; kaggle kernels push -p data/kaggle/relabel_kernel
@@ -41,6 +42,7 @@ def main() -> None:
     ap.add_argument("--backend", default="hf")
     ap.add_argument("--quant", default=None, choices=[None, "nf4", "int8"])
     ap.add_argument("--rows", default=None, help="passB: text file of row ids to judge")
+    ap.add_argument("--pass-a", default=None, help="passB: judge the contested selected rows of this pass A")
     ap.add_argument("--out", default="data/kaggle")
     a = ap.parse_args()
     work = ROOT / a.work
@@ -78,11 +80,28 @@ def main() -> None:
             chosen = [by_row[r] for r in sel] + calib
             (work / "passA_calibration_rows.txt").write_text("".join(p["meta"]["row_id"] + "\n" for p in calib))
         else:
+            if a.pass_a:
+                a.rows = str(work / "passB_rows.txt")
+                Path(a.rows).write_text("".join(r + "\n" for r in contested(work, ROOT / a.pass_a)))
             chosen = [by_row[r.strip()] for r in open(ROOT / a.rows) if r.strip()]
         job = {"mode": a.mode, "models": [{"id": a.model, "backend": a.backend, "quant": a.quant}], "judge_n": 3,
                "judge_temp": 0.7}
     reqs = [build_request(p, student.get(p["meta"]["row_id"]), kev.get(p["meta"]["row_id"])) for p in chosen]
     _stage(a, reqs, job)
+
+
+def contested(work: Path, pass_a: Path) -> list[str]:
+    """Selected rows whose pass A argmax differs from gold, or that Cleanlab flagged (the judge is needed there)."""
+    sel = {json.loads(line)["row_id"] for line in open(work / "relabel_selection.jsonl")}
+    issues = {r["row_id"]: (r["issue"], r["gold"]) for r in _jsonl(work / "label_issues.jsonl")}
+    out = []
+    for r in _jsonl(pass_a):
+        rid = r["row_id"]
+        if rid in sel and rid in issues:
+            issue, gold = issues[rid]
+            if issue or max(r["probs"], key=r["probs"].get) != gold:
+                out.append(rid)
+    return sorted(out)
 
 
 def _stage(a, reqs: list[dict], job: dict) -> None:

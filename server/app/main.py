@@ -37,7 +37,7 @@ def _rss_mb() -> float:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     t0 = time.time()
-    app.state.model = Model(os.environ.get("MAYAZ_MODEL", ART / "mayaz_int8.onnx"),
+    app.state.model = Model(os.environ.get("MAYAZ_MODEL", ART / "model.onnx"),
                             os.environ.get("MAYAZ_TOKENIZER", ART / "tokenizer.json"),
                             os.environ.get("MAYAZ_TEMPERATURES", ART / "temperatures.json"))
     app.state.min_conf = float(os.environ.get("MAYAZ_MIN_CONFIDENCE", "0.5"))

@@ -13,7 +13,9 @@ COPY src/mayaz/assets/tokenizer.json mayaz/assets/
 COPY server/app app
 COPY server/artifacts/temperatures.json server/artifacts/MODEL_SHA256 artifacts/
 COPY server/scripts/fetch_model.sh /tmp/
+# Render passes service environment variables to the build as build args.
 ARG MAYAZ_MODEL_URL
+ARG MAYAZ_MODEL_TOKEN
 RUN --mount=type=secret,id=MAYAZ_MODEL_TOKEN,required=false sh /tmp/fetch_model.sh artifacts \
  && cp mayaz/assets/tokenizer.json artifacts/tokenizer.json
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --no-access-log"]

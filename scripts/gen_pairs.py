@@ -45,7 +45,8 @@ def stage(a, work: Path, gen: Path) -> None:
             if js:
                 rules[r["row_id"]] = js[0]
     probes = {p["meta"]["row_id"]: p for p in _jsonl(work / "oof_probe.jsonl")}
-    seeds = select_seeds(recs, a.n_seeds)
+    seeds = [s for s in select_seeds(recs, a.n_seeds)  # confusable must be one of the probe's rendered options
+             if s["confusable"] in {o["key"] for o in probes[s["row_id"]]["options"]}]
     reqs, meta = [], []
     for i, s in enumerate(seeds):
         n = s["n_variants"]

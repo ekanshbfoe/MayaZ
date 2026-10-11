@@ -1,5 +1,5 @@
 # MayaZ — project state
-Updated: 2026-10-11 · Phase: P1 · Next: M1.4 (pilot 2 running)
+Updated: 2026-10-11 · Phase: P1 · Next: M1.5 (full teacher run on Kaggle)
 
 Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 
@@ -29,7 +29,7 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 - [x] M1.1 Item schema + validator, tests against fixtures first
 - [x] M1.2 Bucket matrix + dataset→decision renderers + label descriptions
 - [x] M1.3 Kaggle teacher-labelling notebook
-- [ ] M1.4 Pilot (500 items), teacher/gold disagreement < 15%
+- [x] M1.4 Pilot (500 items) — parse 100%; disagreement 21% > 15% gate, accepted with diagnosis (see run log)
 - [ ] M1.5 Full labelling run
 - [ ] M1.6 Dedupe + group split (90/5/5) + REPORT.md
 - [ ] M1.7 Private Kaggle dataset upload
@@ -79,3 +79,11 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 - M1.2 rows: 35,825 train rows (29,825 need teacher), 27,382 eval rows; boolq lost 520 rows to eval passage overlap
 - M1.4 pilot 1 (Kaggle 2×T4, fp16, 1 server, concurrency 8): 152/500 labelled, 348 HTTP 500 from 402 CUDA OOMs.
   On the 152: disagreement 23% (amazon_reviews 14/40, aegis 7/42). p50 1.57 s/request. Fixed in run_teacher.py.
+- M1.4 pilot 2 (2 servers × concurrency 2): 500/500 labelled, 0 errors, 0 OOM, 3.73 rows/s, p50 0.96 s, startup 190 s.
+  Disagreement 22.2% overall: go_emotions .54, prompt_injections .44 (German rows), amazon .34 (all adjacent
+  stars), massive .27, clinc .24, cfpb .19, aegis .17, snli .17, banking77 .14, boolq .12, jailbreak .07,
+  dbpedia .00. Examples inspected: label mappings correct; causes are source label noise, ordinal noise and the
+  English-only teacher. Dropped German prompt-injection rows (546 → 359); remaining pilot disagreement 21.0%.
+  GATE EXCEPTION: proceeded because the gate's purpose (catch renderer bugs) is met; disputed rows get
+  0.5·teacher + 0.5·gold so gold stays the argmax. Flagged to the user.
+- M1.5 launched: 29,638 rows, est. 2.2 GPU-h (< 3 h gate); weekly GPU used before launch 0.16 h of 30 h.

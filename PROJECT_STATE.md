@@ -1,7 +1,7 @@
 # MayaZ — project state
-Updated: 2026-10-11 · Phase: P1 complete · Next: P2 (awaiting user clearance)
+Updated: 2026-10-11 · Phase: P2 · Next: M2.1 render_item()
 
-Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
+Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0, P1 and P2 (P1 approved 2026-10-11).
 
 ## Locked decisions (change only with user approval)
 - Backbone `jhu-clsp/ettin-encoder-32m`; parallel option layout; reserved `<OPT>`/`</OPT>` boundary tokens;
@@ -65,12 +65,13 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 - [ ] M4.6 Render deploy (gate)
 
 ## Open questions for the user
-- Teacher/gold disagreement 22.6% on the full run (gate < 15%), driven by go_emotions .67, amazon .44,
-  massive .28 and prompt_injections .26. Accepted as a gate exception: disputed items train on
-  0.5·teacher + 0.5·one-hot(gold), so gold stays the argmax. Needs user sign-off.
 - GitHub push: this machine has no GitHub credentials (no gh CLI, SSH key rejected). Commits are local until
   auth is set up; the remote `origin` is already https://github.com/ekanshbfoe/MayaZ.git.
 ## Decisions log
+- 2026-10-11 User approved P1: 22.6% disagreement gate exception (label noise in subjective tasks; blended
+  target keeps gold dominant); 512-token context truncation with option text kept intact; NC/unlicensed
+  eval-only sets stay private and are excluded from every Phase 7 public artifact; push to GitHub once the
+  P2 architecture tests pass.
 - 2026-10-11 User: validation curve on the 5% calib split, headline gate on typed-decisions test; 3 full epochs
   with checkpoints every 20k samples; plateau judged after epoch 3; under-confidence rule approved; no
   co-author trailers on commits (pre-existing ones stripped before first push).

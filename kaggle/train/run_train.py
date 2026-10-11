@@ -1,9 +1,11 @@
 """Kaggle job: MayaZ training on a free GPU.
 
-Inputs (attached private datasets): mayaz-code (src/, tests/, scripts/, pyproject.toml, job.json) and mayaz-v1.
+Inputs (attached private datasets): mayaz-code (src/, tests/, scripts/, pyproject.toml, job.json) and the data
+dataset: mayaz-v1 for job script "train", mayaz-v2-work (train, oof_probe, calib_dev) for "train_oof".
 Pre-flight: the repo's GPU test tier (fp16 autocast stability, fp16 training steps) plus the renderer/loss tests;
 any failure aborts before training. Outputs (/kaggle/working): run/ (metrics.json, ckpt_*.pt, summary.json,
-failing_cases.json, val_predictions.jsonl, step_losses.json), preflight.log, train.log.
+failing_cases.json, val_predictions.jsonl, step_losses.json) or oof/ (oof_items.jsonl, oof_rows.jsonl, fold_*/,
+summary.json), preflight.log, train.log.
 """
 import glob
 import json
@@ -38,9 +40,11 @@ def sh(cmd, logfile=None, check=True):
 
 
 code_src = os.path.dirname(glob.glob("/kaggle/input/**/job.json", recursive=True)[0])
-data_dir = os.path.dirname(glob.glob("/kaggle/input/**/calib.jsonl", recursive=True)[0])
 shutil.copytree(code_src, CODE, dirs_exist_ok=True)
 job = json.load(open(f"{CODE}/job.json"))
+script = job.get("script", "train")
+marker = "oof_probe.jsonl" if script == "train_oof" else "calib.jsonl"
+data_dir = os.path.dirname(glob.glob(f"/kaggle/input/**/{marker}", recursive=True)[0])
 log("job", job, "data", data_dir)
 os.environ["PYTHONPATH"] = f"{CODE}/src:{CODE}"
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -60,10 +64,13 @@ from huggingface_hub import snapshot_download  # noqa: E402
 
 backbone = snapshot_download(job.get("backbone", "jhu-clsp/ettin-encoder-32m"), local_dir="/kaggle/temp/backbone",
                              allow_patterns=["config.json", "*.bin", "*.safetensors"])
-args = [f"--data {data_dir}", f"--backbone {backbone}", f"--out {WORK}/run", "--device cuda",
-        f"--epochs {job.get('epochs', 3)}", f"--eval-every {job.get('eval_every', 20000)}",
+args = [f"--data {data_dir}", f"--backbone {backbone}", "--device cuda", f"--epochs {job.get('epochs', 3)}",
         f"--step-samples {job.get('step_samples', 64)}", f"--token-budget {job.get('token_budget', 16384)}"]
+if script == "train_oof":
+    args += [f"--out {WORK}/oof", f"--folds {job.get('folds', 5)}"]
+else:
+    args += [f"--out {WORK}/run", f"--eval-every {job.get('eval_every', 20000)}"]
 if job.get("max_steps"):
     args.append(f"--max-steps {job['max_steps']}")
-sh(f"cd {CODE} && {sys.executable} scripts/train.py " + " ".join(args), f"{WORK}/train.log")
+sh(f"cd {CODE} && {sys.executable} scripts/{script}.py " + " ".join(args), f"{WORK}/train.log")
 log("done")

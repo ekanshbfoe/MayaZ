@@ -1,5 +1,5 @@
 # MayaZ — project state
-Updated: 2026-10-11 · Phase: P3 (gate parked) → v2 data experiments · Next: V2.2 5-fold out-of-fold students
+Updated: 2026-10-11 · Phase: P3 (gate parked) → v2 data experiments · Next: V2.4 open-weight relabel (teacher pilot)
 
 Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, P2 approved 2026-10-11; >3 h Kaggle override granted for P3).
 
@@ -58,8 +58,8 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
 ### v2 (open-weight teacher: Cleanlab OOF cleaning + minimal pairs; plan approved 2026-10-11)
 - [x] V2.0 Freeze v1 baseline (`doc/runs/v1_baseline.md`: tag + private release + private Kaggle dataset, sha256 verified)
 - [x] V2.1 Split calib into calib-dev / calib-holdout; re-score v1 on both halves
-- [ ] V2.2 5-fold out-of-fold students (Kaggle)
-- [ ] V2.3 Cleanlab label issues + relabel selection (~8k rows) + `doc/CLEAN_REPORT_v2.md`
+- [x] V2.2 5-fold out-of-fold students (Kaggle)
+- [x] V2.3 Cleanlab label issues + relabel selection (~8k rows) + `doc/CLEAN_REPORT_v2.md`
 - [ ] V2.4 Open-weight relabel on Kaggle (pilot → pass A logprobs → pass B judgement) + teacher temperature
 - [ ] V2.5 Arbitration (R1–R6, SORD) → `data/mayaz_v2`
 - [ ] V2.6 Minimal pairs: generate, blind-verify (other model family), dedupe, leakage filter
@@ -166,3 +166,14 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   re-score reproduces 0.7880): calib_dev acc 0.7905, soft-CE 0.8202, Brier 0.1149; calib_holdout acc 0.7854,
   soft-CE 0.8643, Brier 0.1223 (`doc/runs/v1_calib_{dev,holdout}_scores.json`). The +2 pp stop rule is measured
   against 0.7854 on calib_holdout.
+- V2.2 OOF (Kaggle T4, kernel oceanhave/mayaz-train-oof, 2,768 s for 5 folds × 3 epochs): 44,562 items and 26,632
+  full-option probe rows each predicted once by the fold model that did not train on it. Fold models (80% of
+  train): calib_dev acc 0.761 / 0.781 / 0.770 / 0.775 / 0.765; held-out-fold item acc 0.758–0.772.
+- V2.3 Cleanlab (`doc/CLEAN_REPORT_v2.md`): 19.4% of probe rows flagged (amazon .42, go_emotions .38, boolq .28,
+  cfpb .20, snli .19); 8,000 rows selected for relabelling. Manual check of 24 flagged rows: ~5 real gold errors,
+  the rest student errors, so pruning needs every signal to agree (R4).
+- V2.4 pilot 1 (240 rows): vLLM unusable (kaggle-vllm 0.2.0 pins torch 2.10.0; Kaggle ships 2.11.0); Qwen3-8B via
+  transformers matched gold 0.679 vs Kev-4B 0.796, with letter coverage ≈ 0 (the "Answer:" prefill was misread).
+  Pilot 2 (exact full-vocabulary letter logprobs): Qwen3-8B OOM (full-sequence logits); Qwen3-14B nf4 coverage 1.0
+  but gold match 0.708 with a strong letter-A preference (e.g. racehorse → Company 0.99 in forward order,
+  WrittenWork 0.87 reversed: both letter A). Under investigation before any full pass.

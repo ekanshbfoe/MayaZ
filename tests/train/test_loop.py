@@ -29,7 +29,7 @@ def test_overfit_16_items(examples):
     cfg = TrainConfig(epochs=300, step_samples=16, token_budget=1024, lr_encoder=1e-3, lr_head=3e-3,
                       warmup_frac=0.0, weight_decay=0.0, eval_every_samples=10**9, fp16=False, schedule="constant")
     hist = train(model, exs, [], cfg, out_dir=None, device="cpu", max_steps=300,
-                 should_stop=lambda loss: loss - ent < 0.02)
+                 on_step=lambda loss: loss - ent < 0.02)
     assert hist[-1]["step"] <= 300
     probs = predict(model, exs, device="cpu")
     ce = np.mean([-(e.target * np.log(p)).sum() for e, p in zip(exs, probs, strict=True)])

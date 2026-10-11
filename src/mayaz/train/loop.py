@@ -60,8 +60,8 @@ def save_checkpoint(model, path: Path, **extra) -> None:
 
 
 def train(model, train_ex: list[Example], val_ex: list[Example], cfg: TrainConfig, out_dir: Path | None,
-          device: str = "cpu", max_steps: int | None = None, log=print, should_stop=None) -> list[dict]:
-    """should_stop(step_loss) -> bool ends training early (used by the overfit test)."""
+          device: str = "cpu", max_steps: int | None = None, log=print, on_step=None) -> list[dict]:
+    """on_step(step_loss) is called after every optimizer step; a truthy return ends training early."""
     out_dir = Path(out_dir) if out_dir is not None else None
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -124,7 +124,7 @@ def train(model, train_ex: list[Example], val_ex: list[Example], cfg: TrainConfi
             losses.append(step_loss)
             if step % 50 == 0:
                 log(f"step {step}/{total} samples={samples} loss={step_loss:.4f} ({time.time() - t0:.0f}s)")
-            if should_stop is not None and should_stop(step_loss):
+            if on_step is not None and on_step(step_loss):
                 max_steps = step
             if samples >= next_eval:
                 checkpoint(epoch)

@@ -39,6 +39,7 @@ def main() -> None:
     ap.add_argument("--limit-train", type=int, default=None)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--val-file", default="calib.jsonl", help="validation file inside --data (v2: calib_dev.jsonl)")
+    ap.add_argument("--extra-train", nargs="*", default=[], help="more training files inside --data (train_gen.jsonl)")
     a = ap.parse_args()
     if "holdout" in a.val_file:
         raise SystemExit("calib_holdout is for the final report only, never for validation during training")
@@ -49,6 +50,10 @@ def main() -> None:
 
     tok = TextEncoder()
     train_items = load_items(Path(a.data) / "train.jsonl")[: a.limit_train]
+    for extra in a.extra_train:
+        if not Path(extra).name.startswith("train"):
+            raise SystemExit(f"--extra-train {extra}: only train*.jsonl files")
+        train_items += load_items(Path(a.data) / extra)
     val_items = load_items(Path(a.data) / a.val_file)
     train_ex, val_ex = make_examples(train_items, tok), make_examples(val_items, tok)
     print(f"train {len(train_ex)} val {len(val_ex)} rendered in {time.time() - t0:.0f}s", flush=True)

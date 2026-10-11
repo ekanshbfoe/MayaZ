@@ -1,5 +1,5 @@
 # MayaZ — project state
-Updated: 2026-10-11 · Phase: P3 (gate parked) → v2 data experiments · Next: V2.1 calib-dev / calib-holdout split
+Updated: 2026-10-11 · Phase: P3 (gate parked) → v2 data experiments · Next: V2.2 5-fold out-of-fold students
 
 Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, P2 approved 2026-10-11; >3 h Kaggle override granted for P3).
 
@@ -57,7 +57,7 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
 - [ ] M3.8 Exit gate: validation curve to user; if plateau < 0.77, zero-cost soft-label plan; wait for decision
 ### v2 (open-weight teacher: Cleanlab OOF cleaning + minimal pairs; plan approved 2026-10-11)
 - [x] V2.0 Freeze v1 baseline (`doc/runs/v1_baseline.md`: tag + private release + private Kaggle dataset, sha256 verified)
-- [ ] V2.1 Split calib into calib-dev / calib-holdout; re-score v1 on both halves
+- [x] V2.1 Split calib into calib-dev / calib-holdout; re-score v1 on both halves
 - [ ] V2.2 5-fold out-of-fold students (Kaggle)
 - [ ] V2.3 Cleanlab label issues + relabel selection (~8k rows) + `doc/CLEAN_REPORT_v2.md`
 - [ ] V2.4 Open-weight relabel on Kaggle (pilot → pass A logprobs → pass B judgement) + teacher temperature
@@ -162,3 +162,7 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   typed_decisions items inside the calib split (n = 270): 0.570 → 0.563 → 0.631 → 0.704 → 0.770 → 0.798 → 0.783.
   Final val ECE 0.071 (uncalibrated; per-bucket temperatures come in P4). Failing cases: 583 (538 wrong argmax,
   440 under-confident; 267 on disputed items) → `data/v1_failing_edge_cases.json`.
+- V2.1 calib halves (by group): calib_dev 1,315 / calib_holdout 1,223. v1 from saved predictions (full calib
+  re-score reproduces 0.7880): calib_dev acc 0.7905, soft-CE 0.8202, Brier 0.1149; calib_holdout acc 0.7854,
+  soft-CE 0.8643, Brier 0.1223 (`doc/runs/v1_calib_{dev,holdout}_scores.json`). The +2 pp stop rule is measured
+  against 0.7854 on calib_holdout.

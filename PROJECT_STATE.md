@@ -1,5 +1,5 @@
 # MayaZ — project state
-Updated: 2026-10-11 · Phase: P2 · Next: M2.1 render_item()
+Updated: 2026-10-11 · Phase: P2 complete · Next: P3 (awaiting user clearance)
 
 Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0, P1 and P2 (P1 approved 2026-10-11).
 
@@ -41,12 +41,12 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0, P1 and P2
 - [x] M1.6 Dedupe + group split (90/5/5) + REPORT.md (`doc/DATA_REPORT_v1.md`)
 - [x] M1.7 Private Kaggle dataset `oceanhave/mayaz-v1` (20 files, sizes verified)
 ### P2 Architecture
-- [ ] M2.1 render_item(): parallel layout + position-id window mask
-- [ ] M2.2 Backbone loader (sdpa) + tiny config
-- [ ] M2.3 Boundary pointer / bilinear readout
-- [ ] M2.4 1-layer masked head + final LayerNorm + masked softmax
-- [ ] M2.5 Permutation equivariance incl. past the 128 window
-- [ ] M2.6 Real-weights smoke check
+- [x] M2.1 render_item(): parallel layout + position-id window mask
+- [x] M2.2 Backbone loader (own ModernBERT-compatible encoder, HF parity) + tiny config
+- [x] M2.3 Boundary pointer / bilinear readout
+- [x] M2.4 1-layer masked head + final LayerNorm + masked softmax
+- [x] M2.5 Permutation equivariance incl. past the 128 window (with negative controls)
+- [x] M2.6 Real-weights smoke check (fp16-autocast gpu test runs on Kaggle in P3)
 ### P3 Training
 - [ ] M3.1 Soft-CE loss + train loop
 - [ ] M3.2 Kaggle runner
@@ -68,6 +68,14 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0, P1 and P2
 - GitHub push: this machine has no GitHub credentials (no gh CLI, SSH key rejected). Commits are local until
   auth is set up; the remote `origin` is already https://github.com/ekanshbfoe/MayaZ.git.
 ## Decisions log
+- 2026-10-11 P2 design details: (a) own ModernBERT-compatible encoder (`mayaz.model.encoder`, HF parameter
+  names) so position ids and both attention masks are explicit and the window is measured in position ids —
+  matches transformers 5.19 to 1e-5 on sequential input; (b) option boundaries are the tokenizer's existing
+  `[unused0]`/`[unused1]` slots inserted as ids, so no embedding rows are added and option text cannot forge
+  them; added-token strings in user text are escaped; (c) "max_len 512" is the *position span* (shared tokens
+  + longest option); total sequence length is capped separately at 1,536 tokens, so options keep up to 48
+  tokens each even at K = 64 (common cap shrinks to ≥ 8 only when needed); question cap 64, state floor 128;
+  (d) no scorer bias and no bias on the option LayerNorm (constant across options → zero gradient).
 - 2026-10-11 User approved P1: 22.6% disagreement gate exception (label noise in subjective tasks; blended
   target keeps gold dominant); 512-token context truncation with option text kept intact; NC/unlicensed
   eval-only sets stay private and are excluded from every Phase 7 public artifact; push to GitHub once the
@@ -108,3 +116,9 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0, P1 and P2
   0 invalid; gold position mean 0.499; gold uniquely longest 0.288; tokens p50 96 / p95 373; 940 over 512 (1.9%);
   disagreement 0.2255 → gates pass except disagreement (exception above)
 - M1.7: `kaggle datasets create` → status ready, private; 20 files, byte sizes equal local
+- P2 fast tier: 142 passed in 24 s; slow tier `pytest -m slow tests/model`: 8 passed; full `-m "not gpu"`:
+  151 passed in 66 s; ruff clean
+- M2.6: encoder 31,883,136 params (embeddings 19,341,312) + head 1,994,112 = 33,877,248; fp32 135.5 MB,
+  weight-only INT8 est. 91.9 MB; real-weights parity vs transformers max |Δ| 6.3e-4 at scale 46 (rel 1.4e-5)
+- M2.6 control: option reversal moves probabilities by 3.6e-2 with sequential positions vs 2.1e-7 with the
+  parallel layout (Ettin weights, ~450-token state, K = 5)

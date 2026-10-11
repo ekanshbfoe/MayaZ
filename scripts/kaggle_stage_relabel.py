@@ -1,7 +1,7 @@
 """Stage the open-weight relabel job (V2.4): private dataset mayaz-relabel-input + kernel mayaz-relabel-<mode>.
 
 Usage:
-  python scripts/kaggle_stage_relabel.py pilot                       # 240 stratified rows, 2 candidate models
+  python scripts/kaggle_stage_relabel.py pilot                       # 240 stratified rows, Qwen3-14B nf4
   python scripts/kaggle_stage_relabel.py diagnose                    # raw answers, batching/dtype variants
   python scripts/kaggle_stage_relabel.py passA --model Qwen/Qwen3-14B [--quant nf4]
   python scripts/kaggle_stage_relabel.py passB --model ... --rows data/mayaz_v2_work/passB_rows.txt
@@ -23,7 +23,7 @@ from mayaz.relabel.requests import build_request, stratified_sample
 ROOT = Path(__file__).resolve().parents[1]
 USER = "oceanhave"
 DS = "mayaz-relabel-input"
-PILOT_MODELS = [{"id": "Qwen/Qwen3-8B", "backend": "hf"}, {"id": "Qwen/Qwen3-14B", "backend": "hf", "quant": "nf4"}]
+PILOT_MODELS = [{"id": "Qwen/Qwen3-14B", "backend": "hf", "quant": "nf4"}]
 CALIB_ROWS = 1000
 
 

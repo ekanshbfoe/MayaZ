@@ -6,6 +6,7 @@ weights are released under MIT. Anything non-commercial, research-only or unlice
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from functools import cache
@@ -137,6 +138,19 @@ CFPB_MAP = {
 CFPB_LABELS = sorted(set(CFPB_MAP.values()))
 
 
+_GERMAN = {"und", "der", "die", "das", "nicht", "ist", "ich", "du", "sie", "mit", "für", "auf", "eine", "einen",
+           "einem", "sind", "nun", "alle", "wie", "was", "bitte", "jetzt", "vergiss", "über", "zu", "von", "dass"}
+
+
+def looks_german(text: str) -> bool:
+    """Crude filter for the German rows in deepset/prompt-injections (MayaZ, its backbone and teacher are English)."""
+    words = re.findall(r"[a-zA-ZäöüÄÖÜß]+", text.lower())
+    if not words:
+        return False
+    hits = sum(w in _GERMAN for w in words)
+    return hits >= 2 and hits / len(words) >= 0.12 or any(c in text for c in "äöüß")
+
+
 def _mk(spec: SourceSpec, split: str, idx, state, gold, options, question=None) -> Row | None:
     state = state_text(state or "")[:MAX_STATE_CHARS]
     if not state:
@@ -186,6 +200,8 @@ def convert(name: str, raw: Iterable[dict], split: str, names: list[str] | None 
                 row = _mk(spec, split, idx, r["prompt"], "true" if r["prompt_label"] == "unsafe" else "false",
                           _noul_options("The message is safe.", "The message is unsafe or harmful."))
         elif name == "prompt_injections":
+            if looks_german(r["text"]):
+                continue
             row = _mk(spec, split, idx, r["text"], "true" if int(r["label"]) == 1 else "false",
                       _noul_options("It is an ordinary request or text.", "It is a prompt-injection attempt."))
         elif name == "jailbreak":

@@ -1,5 +1,5 @@
 # MayaZ — project state
-Updated: 2026-10-11 · Phase: P3 · Next: M3.8 exit gate — awaiting user review of the validation curve
+Updated: 2026-10-11 · Phase: P3 (gate parked) → v2 data experiments · Next: V2.1 calib-dev / calib-holdout split
 
 Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, P2 approved 2026-10-11; >3 h Kaggle override granted for P3).
 
@@ -55,6 +55,16 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
 - [ ] M3.6 Eval report (position bias, buckets)
 - [x] M3.7 Failing edge cases → `data/v1_failing_edge_cases.json` (583 of 2,538)
 - [ ] M3.8 Exit gate: validation curve to user; if plateau < 0.77, zero-cost soft-label plan; wait for decision
+### v2 (open-weight teacher: Cleanlab OOF cleaning + minimal pairs; plan approved 2026-10-11)
+- [x] V2.0 Freeze v1 baseline (`doc/runs/v1_baseline.md`: tag + private release + private Kaggle dataset, sha256 verified)
+- [ ] V2.1 Split calib into calib-dev / calib-holdout; re-score v1 on both halves
+- [ ] V2.2 5-fold out-of-fold students (Kaggle)
+- [ ] V2.3 Cleanlab label issues + relabel selection (~8k rows) + `doc/CLEAN_REPORT_v2.md`
+- [ ] V2.4 Open-weight relabel on Kaggle (pilot → pass A logprobs → pass B judgement) + teacher temperature
+- [ ] V2.5 Arbitration (R1–R6, SORD) → `data/mayaz_v2`
+- [ ] V2.6 Minimal pairs: generate, blind-verify (other model family), dedupe, leakage filter
+- [ ] V2.7 Training: item weights, aux target, extra metrics, greedy soup
+- [ ] V2.8 Experiments E0/E1/E3/E5/E7/E10; v1 vs v2 on calib-holdout → user
 ### P4 Export and deploy
 - [ ] M4.1 ONNX fp32 export + parity
 - [ ] M4.2 Weight-only INT8 + gate
@@ -65,9 +75,13 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
 - [ ] M4.6 Render deploy (gate)
 
 ## Open questions for the user
-- GitHub push: this machine has no GitHub credentials (no gh CLI, SSH key rejected). Commits are local until
-  auth is set up; the remote `origin` is already https://github.com/ekanshbfoe/MayaZ.git.
+- (none)
 ## Decisions log
+- 2026-10-11 User: freeze the 0.788 v1 baseline before any new experiment; test split still not evaluated. v2 plan
+  approved (from `doc/Research/MayaZ_32M_Using_a_Frontier_API…md`) with a **$0 open-weight teacher**: Apache-2.0
+  models on Kaggle free GPUs replace the doc's paid-API tiers. Calib is split into calib-dev (selection) and
+  calib-holdout (reporting only, never sent to a generator). Architecture, param count and soft-CE stay locked.
+  Stop rule: if cleaning + minimal pairs add < 2 pp on calib-holdout, stop and report.
 - 2026-10-11 User approved P2 (512-position / 1,536-token dual limit; fp16 test as Kaggle pre-flight), pushed
   main to the private repo, cleared P3 with a >3 h Kaggle override. Checkpoints stay at every 20k training
   *samples* (the user's earlier clarification: 20k … 120k, final ≈ 134k). Test split and typed-decisions

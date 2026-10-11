@@ -8,6 +8,9 @@ license = { text = "MIT" }
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+mayaz = ["assets/*.json", "data/labels/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]

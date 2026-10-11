@@ -90,3 +90,23 @@ def test_gpu_fp16_training_steps_are_finite(examples, tmp_path):
     cfg = TrainConfig(epochs=1, step_samples=8, eval_every_samples=10**9, fp16=True)
     hist = train(model, examples, examples[:4], cfg, out_dir=tmp_path, device="cuda")
     assert np.isfinite(hist[-1]["train_loss"]) and np.isfinite(hist[-1]["val"]["overall"]["soft_ce"])
+
+
+def test_item_weights_scale_loss_and_down_weight_generated_items_in_epoch_1():
+    from mayaz.train.loop import item_weights
+    b = {"weight": torch.tensor([1.0, 0.5, 1.0]), "generated": torch.tensor([False, False, True])}
+    cfg = TrainConfig(generated_epoch1_weight=0.5)
+    assert item_weights(b, 1, cfg).tolist() == [1.0, 0.5, 0.5]
+    assert item_weights(b, 2, cfg).tolist() == [1.0, 0.5, 1.0]
+
+
+def test_zero_weight_items_do_not_move_the_model(examples):
+    torch.manual_seed(0)
+    exs = [e for e in examples if len(e.rendered.input_ids) < 200][:4]
+    zero = [type(e)(**{**e.__dict__, "weight": 0.0}) for e in exs]
+    model = MayaZ(tiny_config())
+    before = {k: v.clone() for k, v in model.state_dict().items()}
+    cfg = TrainConfig(epochs=1, step_samples=4, token_budget=4096, weight_decay=0.0, warmup_frac=0.0,
+                      eval_every_samples=10**9, fp16=False)
+    train(model, zero, [], cfg, out_dir=None, device="cpu", max_steps=1)
+    assert all(torch.equal(before[k], v) for k, v in model.state_dict().items())

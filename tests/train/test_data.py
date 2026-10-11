@@ -57,3 +57,15 @@ def test_to_batch_pads_targets(examples):
 
 def test_example_is_dataclass():
     assert Example.__dataclass_fields__.keys() >= {"item", "rendered", "keys", "target", "gold"}
+
+
+def test_examples_carry_item_weight_and_generated_flag():
+    from pathlib import Path
+    items = load_jsonl(Path(__file__).resolve().parents[1] / "fixtures" / "items.jsonl")[:3]
+    items[1] = dict(items[1], meta=dict(items[1]["meta"], weight=0.5))
+    items[2] = dict(items[2], meta=dict(items[2]["meta"], gen={"seed_row": "x"}))
+    exs = make_examples(items, TextEncoder())
+    assert [e.weight for e in exs] == [1.0, 0.5, 1.0]
+    assert [e.generated for e in exs] == [False, False, True]
+    b = to_batch(exs)
+    assert b["weight"].tolist() == [1.0, 0.5, 1.0] and b["generated"].tolist() == [False, False, True]

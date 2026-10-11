@@ -22,6 +22,8 @@ class Example:
     keys: list[str]
     target: np.ndarray  # float64 [K], option order
     gold: int
+    weight: float = 1.0  # per-item loss weight (v2 arbitration: meta.weight)
+    generated: bool = False  # synthetic minimal-pair item (meta.gen)
 
 
 def make_examples(items: list[dict], tok: TextEncoder, cfg: RenderConfig = DEFAULT_RENDER) -> list[Example]:
@@ -29,7 +31,9 @@ def make_examples(items: list[dict], tok: TextEncoder, cfg: RenderConfig = DEFAU
     for it in items:
         keys = [o["key"] for o in it["options"]]
         t = np.array([it["target"][k] for k in keys], dtype=np.float64)
-        out.append(Example(it, render_item(it, tok, cfg), keys, t / t.sum(), keys.index(it["gold"])))
+        meta = it.get("meta", {})
+        out.append(Example(it, render_item(it, tok, cfg), keys, t / t.sum(), keys.index(it["gold"]),
+                           float(meta.get("weight", 1.0)), "gen" in meta))
     return out
 
 
@@ -69,4 +73,6 @@ def to_batch(examples: list[Example]) -> dict[str, torch.Tensor]:
     for i, e in enumerate(examples):
         t[i, : len(e.keys)] = torch.from_numpy(e.target)
     b["target"] = t
+    b["weight"] = torch.tensor([e.weight for e in examples], dtype=torch.float32)
+    b["generated"] = torch.tensor([e.generated for e in examples], dtype=torch.bool)
     return b

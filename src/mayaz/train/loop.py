@@ -1,5 +1,7 @@
-"""Training loop: soft-CE, AdamW with separate encoder/head learning rates, warmup + cosine, fp16 autocast on CUDA,
-gradient accumulation under a padded-token budget, and validation every `eval_every_samples` training samples."""
+"""Training loop: per-item weighted soft-CE, AdamW with separate encoder/head learning rates, warmup + cosine,
+fp16 autocast on CUDA, gradient accumulation under a padded-token budget, and validation every
+`eval_every_samples` training samples. An auxiliary soft target is folded into the item's target and weight at
+build time (CE(t) + λ·CE(a) = (1 + λ)·CE((t + λa) / (1 + λ))), so the loss stays a single soft-CE."""
 from __future__ import annotations
 
 import json
@@ -29,6 +31,14 @@ class TrainConfig:
     eval_every_samples: int = 20_000
     fp16: bool = True  # CUDA only; T4 has no bf16
     seed: int = 0
+    generated_epoch1_weight: float = 0.5  # synthetic items count half in epoch 1, fully after
+
+
+def item_weights(b: dict[str, torch.Tensor], epoch: int, cfg: TrainConfig) -> torch.Tensor:
+    w = b["weight"].clone()
+    if epoch == 1:
+        w[b["generated"]] *= cfg.generated_epoch1_weight
+    return w
 
 
 def _lr_lambda(cfg: TrainConfig, total: int):
@@ -109,7 +119,8 @@ def train(model, train_ex: list[Example], val_ex: list[Example], cfg: TrainConfi
                 b = to_batch([train_ex[i] for i in mb])
                 with torch.autocast("cuda", dtype=torch.float16, enabled=fp16):
                     logits = model(**{k: b[k].to(device) for k in MODEL_KEYS})
-                loss = soft_cross_entropy(logits, b["target"].to(device), b["opt_mask"].to(device)).sum() / n
+                per_item = soft_cross_entropy(logits, b["target"].to(device), b["opt_mask"].to(device))
+                loss = (per_item * item_weights(b, epoch, cfg).to(device)).sum() / n
                 scaler.scale(loss).backward()
                 step_loss += loss.item()
             if not math.isfinite(step_loss):

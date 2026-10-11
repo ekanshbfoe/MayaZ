@@ -34,7 +34,7 @@ sys.path.insert(0, inp)
 import teacher  # noqa: E402
 
 job = json.load(open(os.path.join(inp, "job.json")))
-mode, concurrency = job["mode"], int(job.get("concurrency", 8))
+mode, concurrency = job["mode"], int(job.get("concurrency", 2))  # per GPU; 8 on one T4 ran out of memory
 rows = [json.loads(line) for line in open(os.path.join(inp, "teacher_requests.jsonl"))]
 if mode == "pilot":
     rows = teacher.pilot_sample(rows, int(job.get("n", 500)), seed=0)
@@ -46,51 +46,69 @@ sh("pip install -q uv")
 sh(f"git clone -q https://github.com/jaredpalmer/kev.git /tmp/kev && cd /tmp/kev && git checkout -q {KEV_COMMIT}")
 sh("cd /tmp/kev && uv sync -q --extra serve")
 try:
-    sh("cd /tmp/kev && uv pip install -q flash-linear-attention")
+    sh("cd /tmp/kev && uv pip install -q flash-linear-attention==0.5.2")  # the version kev/fused_qwen35.py pins
     fla = True
 except subprocess.CalledProcessError:
     fla = False
 dtype = job.get("dtype", "fp16")  # T4 has no native bf16
-env = dict(os.environ, KEV_DTYPE=dtype, KEV_TRUNCATE_STATES="1", HF_HUB_ENABLE_HF_TRANSFER="0")
-srv_log = open(f"{WORK}/server.log", "w")
-server = subprocess.Popen(
-    f"cd /tmp/kev && uv run --extra serve python -m kev.serve --run {KEV_RUN} --port {PORT} --device cuda",
-    shell=True, stdout=srv_log, stderr=subprocess.STDOUT, env=env)
+n_gpu = int(subprocess.run("nvidia-smi -L | wc -l", shell=True, capture_output=True, text=True).stdout.strip() or 1)
+ports = [PORT + g for g in range(n_gpu)]
+servers = []
+for g, port in enumerate(ports):  # one server per GPU; the 4B model does not fit twice on one 15 GB T4
+    env = dict(os.environ, KEV_DTYPE=dtype, KEV_TRUNCATE_STATES="1", CUDA_VISIBLE_DEVICES=str(g),
+               KEV_CUDA_GRAPHS="0", KEV_PREFIX_CACHE="0", PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True")
+    lf = open(f"{WORK}/server{g}.log", "w")
+    servers.append(subprocess.Popen(
+        f"cd /tmp/kev && uv run --extra serve python -m kev.serve --run {KEV_RUN} --port {port} --device cuda",
+        shell=True, stdout=lf, stderr=subprocess.STDOUT, env=env))
+    if g == 0:
+        time.sleep(60)  # let the first server populate the HF cache before the second reads it
 
 
-def post(body, timeout=600):
-    req = urllib.request.Request(f"http://127.0.0.1:{PORT}/v1/systemone", data=json.dumps(body).encode(),
+def post(body, port, timeout=600):
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/systemone", data=json.dumps(body).encode(),
                                  headers={"content-type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.load(r)
 
 
 deadline = time.time() + 45 * 60
-while True:
-    if server.poll() is not None:
-        srv_log.flush()
-        raise SystemExit("kev.serve exited:\n" + open(f"{WORK}/server.log").read()[-4000:])
-    try:
-        urllib.request.urlopen(f"http://127.0.0.1:{PORT}/v1/models", timeout=5).read()
-        break
-    except Exception:
-        if time.time() > deadline:
-            raise SystemExit("kev.serve not ready after 45 min") from None
-        time.sleep(10)
-log("server ready")
+for g, (port, server) in enumerate(zip(ports, servers, strict=True)):
+    while True:
+        if server.poll() is not None:
+            raise SystemExit("kev.serve exited:\n" + open(f"{WORK}/server{g}.log").read()[-4000:])
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/v1/models", timeout=5).read()
+            break
+        except Exception:
+            if time.time() > deadline:
+                raise SystemExit("kev.serve not ready after 45 min") from None
+            time.sleep(10)
+log(f"{len(ports)} server(s) ready")
 t_ready = time.time() - T0
 
 
-def label(r):
+_next = iter(range(10**12))
+
+
+def label(r, attempts=3):
+    port = ports[next(_next) % len(ports)]
     t = time.time()
-    resp = post(teacher.build_request(r))
+    for a in range(attempts):
+        try:
+            resp = post(teacher.build_request(r), port)
+            break
+        except Exception:
+            if a == attempts - 1:
+                raise
+            time.sleep(5 * (a + 1))
     return {"row_id": r["row_id"], "probs": teacher.parse_response(r, resp), "ms": round((time.time() - t) * 1000)}
 
 
 out_path = f"{WORK}/teacher_{mode}.jsonl"
 done, errors, t_label = 0, [], time.time()
 with open(out_path, "w") as out, open(f"{WORK}/errors.jsonl", "w") as err, \
-        cf.ThreadPoolExecutor(concurrency) as ex:
+        cf.ThreadPoolExecutor(concurrency * len(ports)) as ex:
     futs = {}
     it = iter(rows)
     stopped = False
@@ -100,7 +118,7 @@ with open(out_path, "w") as out, open(f"{WORK}/errors.jsonl", "w") as err, \
         if r is not None:
             futs[ex.submit(label, r)] = r
 
-    for _ in range(concurrency * 2):
+    for _ in range(concurrency * len(ports) * 2):
         submit_next()
     while futs:
         fin, _ = cf.wait(list(futs), return_when=cf.FIRST_COMPLETED)
@@ -123,10 +141,14 @@ with open(out_path, "w") as out, open(f"{WORK}/errors.jsonl", "w") as err, \
 
 elapsed = time.time() - t_label
 summary = {"mode": mode, "rows": len(rows), "labelled": done, "errors": len(errors), "dtype": dtype,
-           "fla_installed": fla, "kev_commit": KEV_COMMIT, "kev_run": KEV_RUN, "concurrency": concurrency,
+           "fla_installed": fla, "kev_commit": KEV_COMMIT, "kev_run": KEV_RUN,
+           "concurrency_per_gpu": concurrency, "servers": len(ports),
+           "oom_errors": sum(open(f"{WORK}/server{g}.log").read().count("OutOfMemoryError")
+                             for g in range(len(ports))),
            "startup_s": round(t_ready), "label_s": round(elapsed), "rows_per_s": round(done / max(elapsed, 1e-9), 3),
            "gpu": subprocess.run("nvidia-smi --query-gpu=name --format=csv,noheader", shell=True,
                                  capture_output=True, text=True).stdout.strip()}
 json.dump(summary, open(f"{WORK}/summary.json", "w"), indent=1)
 log(json.dumps(summary))
-server.terminate()
+for s in servers:
+    s.terminate()

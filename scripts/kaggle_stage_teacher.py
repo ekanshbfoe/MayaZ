@@ -21,7 +21,7 @@ def main(mode: str, n: int = 500, dtype: str = "fp16") -> None:
     ds.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / "data/interim/rows/teacher_requests.jsonl", ds)
     shutil.copy(ROOT / "src/mayaz/data/teacher.py", ds)
-    (ds / "job.json").write_text(json.dumps({"mode": mode, "n": n, "dtype": dtype, "concurrency": 8}))
+    (ds / "job.json").write_text(json.dumps({"mode": mode, "n": n, "dtype": dtype, "concurrency": 2}))
     (ds / "dataset-metadata.json").write_text(json.dumps(
         {"title": "MayaZ teacher input", "id": f"{USER}/{DS}", "licenses": [{"name": "other"}]}))
     k = ROOT / "data/kaggle/teacher_kernel"

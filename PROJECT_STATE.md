@@ -184,3 +184,8 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   argmax agreement 0.846, judge JSON parse 180/180 (gold_defensible yes 142 / no 32 / borderline 6), 0.91 rows/s.
   Weakest: go_emotions .30, amazon .50, aegis .60, banking77 .65 (20-candidate cap). Full pass A (8,996 rows)
   launched as kernel `oceanhave/mayaz-relabel-passa`.
+- 2026-10-11 23:50 User (verbatim): "I approve the Kaggle push. Please proceed with launching the Phase 3 test-split
+  evaluation job on Kaggle" and "While I am asleep tonight, you have my full blanket permission ... to finish the
+  entire pipeline (Pass A, Pass B, Greedy Soup, Phase 3, and Phase 4). Do not pause or wait for my approval".
+  Test split (M3.6) evaluated once for the frozen v1 checkpoint; never used for v2 selection. Local heavy jobs run
+  under a thermal guard (pause at 85 °C, resume at 72 °C).

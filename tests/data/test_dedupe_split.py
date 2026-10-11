@@ -43,3 +43,15 @@ def test_cluster_finds_pairs_not_involving_first_bucket_member():
     texts = ["completely unrelated sentence about the weather and rain", base, base + "!", base + "!!"]
     labels = cluster_near_duplicates(texts, threshold=0.85)
     assert labels[1] == labels[2] == labels[3] != labels[0]
+
+
+def test_split_calib_is_deterministic_halves_by_group_and_independent_of_split():
+    from mayaz.data.split import split_calib
+    groups = [f"src/train/{i}" for i in range(4000)]
+    s = [split_calib(g) for g in groups]
+    assert s == [split_calib(g) for g in groups]
+    assert set(s) == {"calib_dev", "calib_holdout"}
+    assert 0.45 < s.count("calib_dev") / len(s) < 0.55
+    # a distinct salt: the halves are not a function of the 90/5/5 assignment hash
+    calib = [g for g in groups if assign_split(g) == "calib"] + [f"x/{i}" for i in range(2000)]
+    assert 0.4 < [split_calib(g) for g in calib].count("calib_dev") / len(calib) < 0.6

@@ -63,6 +63,8 @@ class HFTeacher:
         self.tok.padding_side = "left"
         dt = torch.float32 if spec.get("compute") == "fp32" else torch.float16
         kw = {"torch_dtype": dt, "device_map": "auto", "cache_dir": "/kaggle/temp/hf"}
+        if spec.get("compute") == "fp32":  # spread fp32 embeddings / lm_head over both T4s instead of piling on one
+            kw["max_memory"] = {0: "12GiB", 1: "12GiB"}
         if spec.get("quant") == "nf4":
             kw["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
                                                            bnb_4bit_compute_dtype=dt)
@@ -233,7 +235,7 @@ def diagnose(m, rs, out_path):
         enc = m.tok(t, return_tensors="pt").to(m.model.device)
         with torch.no_grad():
             g = m.model.generate(**enc, do_sample=False, max_new_tokens=12, pad_token_id=m.tok.pad_token_id)
-            lp = torch.log_softmax(m.model(**enc).logits[0, -1].float(), -1)
+            lp = torch.log_softmax(m.model(**enc, logits_to_keep=1).logits[0, -1].float(), -1)
         top = lp.topk(8)
         rec = {"row_id": r["row_id"], "source": r["source"], "gold": r["gold"],
                "gold_letter": next(L for L, k in mp.items() if k == r["gold"]),

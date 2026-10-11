@@ -11,8 +11,14 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 - Loss: soft cross-entropy only (no RL); temperatures per (type × bucket {2,3–5,6–20,21+}), clamp [0.5, 5.0],
   fitted on the served (INT8 ONNX) logits
 - Data: $0 plan — public datasets + open-weight teacher on Kaggle free GPU. No paid API calls.
-- Learning-curve checks at 20k / 40k / 60k training steps; if accuracy is still climbing at 60k, pause and
+- Learning-curve checks at 20k / 40k / 60k training **samples** seen (directive 2026-10-11): log validation
+  accuracy, soft-CE and Brier at each checkpoint in this file; if accuracy is still climbing at 60k, pause and
   ask the user whether to generate more data
+- P3 error extraction: after the 60k run, full eval; every validation item with a wrong argmax or severe
+  under-confidence on gold (p_model(gold) < 0.5 · target(gold)) goes to `data/v1_failing_edge_cases.json`
+- P3 exit is a hard approval gate: present the 20k/40k/60k curve; never start P4 automatically. If accuracy
+  plateaus below 0.77, research and propose zero-cost soft-label strategies for the failing cases (free-tier
+  compute only — Kaggle/Colab — and open-weight, MIT-compatible models), then wait for the user's decision
 - Export: ONNX opset 17, weight-only INT8 MatMulNBits (accuracy_level ≤ 1); gate ≥95% argmax vs PyTorch,
   ≥99% vs fp32 ONNX target; ship fp32 or INT8, whichever is faster inside 400 MB RSS
 - Serve: FastAPI + onnxruntime, no torch, intra_op_num_threads=1; Render free 512 MB / 0.1 vCPU; model < 150 MB
@@ -44,8 +50,10 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 - [ ] M3.1 Soft-CE loss + train loop
 - [ ] M3.2 Kaggle runner
 - [ ] M3.3 Smoke run ≤ 15 min
-- [ ] M3.4 Full run with eval at 20k / 40k / 60k steps
+- [ ] M3.4 Full run with validation at 20k / 40k / 60k samples (accuracy, soft-CE, Brier logged here)
 - [ ] M3.6 Eval report (position bias, buckets)
+- [ ] M3.7 Failing edge cases → `data/v1_failing_edge_cases.json`
+- [ ] M3.8 Exit gate: curve to user; if plateau < 0.77, zero-cost soft-label plan; wait for decision
 ### P4 Export and deploy
 - [ ] M4.1 ONNX fp32 export + parity
 - [ ] M4.2 Weight-only INT8 + gate
@@ -56,9 +64,8 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 - [ ] M4.6 Render deploy (gate)
 
 ## Open questions for the user
-- "Accuracy tests at 20k / 40k / 60k training steps": recorded literally as optimiser steps. At effective batch 64
-  and ~45k train items, 60k steps is ~85 epochs, far past where an encoder this size usually stops improving.
-  If you meant 20k / 40k / 60k *training items* (a data-scaling curve), say so before P3.
+- Validation set for the 20k/40k/60k curve: planned = our held-out calib split (group-disjoint from train); the
+  0.77 target itself is read on the typed-decisions test split. ~45k train items means 60k samples ≈ 1.3 epochs.
 - GitHub push: this machine has no GitHub credentials (no gh CLI, SSH key rejected). Commits are local until
   auth is set up; the remote `origin` is already https://github.com/ekanshbfoe/MayaZ.git.
 ## Decisions log
@@ -72,6 +79,8 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 - 2026-10-11 Option text for large intent sets = humanised label name (how Jev was benchmarked on Banking77).
 - 2026-10-11 Metrics: KL and Brier match the typed-decisions card exactly; accuracy splits ties (card's tie rule
   is undocumented), so card-comparable only for tie-free models.
+- 2026-10-11 P3 directive: checkpoints are 20k/40k/60k training samples (resolves the steps-vs-items question);
+  failing edge cases saved after 60k; P3 exit is a hard gate with a zero-cost soft-label plan if < 0.77.
 - 2026-10-11 Blueprint v1 approved; $0 data plan; MIT; private repo; 32m + single-model tournament.
 ## Run log (validation output, pasted)
 - M0.2: `pytest -q` → 1 passed; `ruff check .` → All checks passed

@@ -1,5 +1,5 @@
 # MayaZ — project state
-Updated: 2026-10-11 · Phase: P3 (gate parked) → v2 data experiments · Next: V2.4 pass A running (Qwen3-14B nf4), then pass B
+Updated: 2026-10-11 · Phase: P3 (gate parked) → v2 data experiments · Next: V2.4 pass A + V2.6 generation running; then pass B, verify, build_v2, V2.8 exp job (incl. 68m)
 
 Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, P2 approved 2026-10-11; >3 h Kaggle override granted for P3).
 
@@ -52,7 +52,7 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
 - [x] M3.2 Kaggle runner (GPU-tier pre-flight, calib-only validation)
 - [x] M3.3 Smoke run ≤ 15 min (148 s; loss 1.48 → 1.05)
 - [x] M3.4 Full 3-epoch run, validation every 20k samples (accuracy, soft-CE, Brier logged here)
-- [ ] M3.6 Eval report (position bias, buckets)
+- [x] M3.6 Eval report (`doc/EVAL_REPORT_v1.md`): test 0.781; typed-decisions 0.732 (< 0.77 → 68m fallback); shuffle flips 0.03%
 - [x] M3.7 Failing edge cases → `data/v1_failing_edge_cases.json` (583 of 2,538)
 - [ ] M3.8 Exit gate: validation curve to user; if plateau < 0.77, zero-cost soft-label plan; wait for decision
 ### v2 (open-weight teacher: Cleanlab OOF cleaning + minimal pairs; plan approved 2026-10-11)
@@ -66,13 +66,13 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
 - [ ] V2.7 Training: item weights, aux target, extra metrics, greedy soup
 - [ ] V2.8 Experiments E0/E1/E3/E5/E7/E10; v1 vs v2 on calib-holdout → user
 ### P4 Export and deploy
-- [ ] M4.1 ONNX fp32 export + parity
-- [ ] M4.2 Weight-only INT8 + gate
-- [ ] M3.5 Temperature fit on served logits (moved here)
-- [ ] M4.3 Constrained benchmark + fp32/INT8 ship decision
-- [ ] M4.4 FastAPI server
-- [ ] M4.5 Constrained container gate
-- [ ] M4.6 Render deploy (gate)
+- [x] M4.1 ONNX fp32 export + parity (100%, max |Δlogit| 3e-5; `doc/EXPORT_REPORT.md`)
+- [x] M4.2 Weight-only INT8 + gate (99.1% vs PyTorch, 91.7 MB)
+- [~] M3.5 Temperatures on fp32 served logits: test ECE 0.044 overall; buckets 3–5 (0.067) and 21+ (0.057) miss ≤ 0.05
+- [x] M4.3 Constrained benchmark (cgroup 512 MB / 10% CPU): fp32 ships, p50 1.5 s, peak 353 MB
+- [x] M4.4 FastAPI server (no torch; parity, limits, banned-import tests)
+- [x] M4.5 Constrained gate via cgroup (`server/DEPLOY_REPORT.md`); Docker image size not measured (no Docker)
+- [ ] M4.6 Render deploy (gate) — needs Render account connection + model token in the dashboard
 
 ## Open questions for the user
 - (none)
@@ -189,3 +189,8 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   entire pipeline (Pass A, Pass B, Greedy Soup, Phase 3, and Phase 4). Do not pause or wait for my approval".
   Test split (M3.6) evaluated once for the frozen v1 checkpoint; never used for v2 selection. Local heavy jobs run
   under a thermal guard (pause at 85 °C, resume at 72 °C).
+- M3.6 (Kaggle `mayaz-train-heldout`, once, user-approved): internal test 0.7815 (CI 0.765–0.797); typed-decisions
+  0.732 (CI 0.712–0.751), KL 0.136, Brier 0.074; shuffle flips 2/7,455. Locked rule triggered: 68m fallback runs
+  added to the V2.8 job. Full table in `doc/EVAL_REPORT_v1.md`.
+- M4.1–M4.5: fp32/INT8 gates pass (99.1% INT8 vs PyTorch); constrained server bench fp32 p50 1.50 s / p95 5.31 s,
+  peak 353 MB, INT8 p50 2.25 s, peak 304 MB → fp32 ships. Private release `v1-onnx` holds both models.

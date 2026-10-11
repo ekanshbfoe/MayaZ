@@ -1,0 +1,93 @@
+"""M4.1 / M4.2: ONNX export (opset 17) and weight-only INT8, on the tiny random-init model."""
+from pathlib import Path
+
+import numpy as np
+import onnx
+import pytest
+import torch
+
+from mayaz.export.onnx import export_onnx, quantize_int8
+from mayaz.model.decision import MayaZ
+from mayaz.model.encoder import tiny_config
+from mayaz.model.render import TextEncoder, collate, render_item
+from mayaz.runtime import INPUT_NAMES, Session
+from mayaz.train.evaluate import MODEL_KEYS
+from tests.conftest import load_jsonl
+
+FIX = Path(__file__).resolve().parents[1] / "fixtures" / "items.jsonl"
+
+
+@pytest.fixture(scope="module")
+def model():
+    torch.manual_seed(0)
+    return MayaZ(tiny_config(num_layers=4)).eval()
+
+
+@pytest.fixture(scope="module")
+def items():
+    return load_jsonl(FIX)
+
+
+@pytest.fixture(scope="module")
+def fp32(model, items, tmp_path_factory):
+    path = tmp_path_factory.mktemp("onnx") / "m.onnx"
+    export_onnx(model, path, items[0])
+    return path
+
+
+def torch_logits(model, batch):
+    with torch.no_grad():
+        return model(**{k: torch.from_numpy(batch[k]) for k in MODEL_KEYS}).numpy()
+
+
+def test_input_names_match_model_keys():
+    assert tuple(INPUT_NAMES) == tuple(MODEL_KEYS)
+
+
+def test_opset_17_and_checker(fp32):
+    m = onnx.load(str(fp32))
+    onnx.checker.check_model(m)
+    assert {o.version for o in m.opset_import if o.domain in ("", "ai.onnx")} == {17}
+
+
+def test_fp32_parity_dynamic_shapes(model, items, fp32):
+    sess = Session(fp32)
+    tok = TextEncoder()
+    ks = set()
+    for it in items:  # batch 1, every length and option count in the fixtures
+        b = collate([render_item(it, tok)])
+        ks.add(b["opt_mask"].shape[1])
+        assert np.abs(sess.logits(b) - torch_logits(model, b)).max() < 1e-3
+    assert len(ks) >= 3
+    b = collate([render_item(it, tok) for it in items[:5]])  # padded batch
+    a, t = sess.logits(b), torch_logits(model, b)
+    m = b["opt_mask"]
+    assert np.abs(a[m] - t[m]).max() < 1e-3 and (a[~m] <= -1e3).all()
+
+
+def test_int8_quantizes_encoder_matmuls_but_keeps_scorer_fp32(fp32, tmp_path):
+    out = tmp_path / "q.onnx"
+    info = quantize_int8(fp32, out)
+    m = onnx.load(str(out))
+    ops = [n.op_type for n in m.graph.node]
+    assert ops.count("MatMulNBits") == info["quantized"] > 0
+    assert info["excluded"] and all(n in {x.name for x in m.graph.node} for n in info["excluded"])
+    assert all(n.attribute and any(a.name == "bits" and a.i == 8 for a in n.attribute)
+               for n in m.graph.node if n.op_type == "MatMulNBits")
+    assert all(a.i <= 1 for n in m.graph.node if n.op_type == "MatMulNBits"
+               for a in n.attribute if a.name == "accuracy_level")
+
+
+def test_int8_agrees_with_fp32_on_fixtures(model, items, fp32, tmp_path):
+    out = tmp_path / "q.onnx"
+    quantize_int8(fp32, out)
+    q, f = Session(out), Session(fp32)
+    tok = TextEncoder()
+    agree = [np.argmax(q.logits(b)) == np.argmax(f.logits(b))
+             for b in (collate([render_item(it, tok)]) for it in items)]
+    assert np.mean(agree) >= 0.9
+
+
+def test_session_is_single_threaded(fp32):
+    s = Session(fp32)
+    assert s.options.intra_op_num_threads == 1 and s.options.inter_op_num_threads == 1

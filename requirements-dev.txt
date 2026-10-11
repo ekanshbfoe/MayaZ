@@ -1,12 +1,15 @@
 # Pinned dev/data/model dependencies for MayaZ. torch is the CPU wheel locally:
 #   pip install torch==2.14.1+cpu --index-url https://download.pytorch.org/whl/cpu
 # transformers is only used by tests (reference ModernBERT for parity).
+# onnx / onnxruntime: M4 export and serving (the server pins the same onnxruntime).
 # cleanlab (Apache-2.0) and its pins are offline label-cleaning tools only (V2.3); never shipped to the server.
 cleanlab==2.9.0
 huggingface_hub==2.2.0
 joblib==1.6.0
 kaggle==2.2.4
 numpy==2.5.4
+onnx==1.19.1
+onnxruntime==1.23.2
 pandas==3.0.6
 pyarrow==26.0.0
 pytest==9.1.1

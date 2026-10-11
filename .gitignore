@@ -1,0 +1,32 @@
+# data and model artefacts (never committed)
+data/
+artifacts/
+checkpoints/
+*.onnx
+*.safetensors
+*.pt
+*.bin
+
+# secrets
+.env
+*.env
+kaggle.json
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+
+# claude local settings
+.claude/settings.local.json

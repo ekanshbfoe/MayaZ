@@ -112,3 +112,29 @@ def build(raw_dir: Path, seed: int = 0) -> tuple[dict[str, list[Row]], dict[str,
         train[name] = rows
         stats[name] = {"raw": n_raw, "kept": len(rows), "eval": len(ev), **s}
     return train, evals, stats
+
+
+def assemble_items(rows_by_source: dict[str, list[Row]], teacher: dict[str, dict[str, float]], seed: int = 0
+                   ) -> tuple[dict[str, list[dict]], dict]:
+    """Rows + teacher distributions -> items split by group into train/calib/test."""
+    from mayaz.data.items import derive_items, row_target
+    from mayaz.data.split import assign_split
+
+    splits: dict[str, list[dict]] = {"train": [], "calib": [], "test": []}
+    stats = {}
+    for name, rows in rows_by_source.items():
+        s = {"rows": len(rows), "missing_teacher": 0, "disputed": 0, "items": 0}
+        for x in rows:
+            t = teacher.get(x.row_id)
+            if x.gold_dist is None and t is None:
+                s["missing_teacher"] += 1
+                continue
+            dist, src, disputed = row_target(x, t)
+            s["disputed"] += disputed
+            items = derive_items(x, dist, src, disputed, n_items=ITEMS_PER_ROW.get(name, 1), seed=seed)
+            splits[assign_split(x.group, seed)].extend(items)
+            s["items"] += len(items)
+        labelled = s["rows"] - s["missing_teacher"]
+        s["disputed_rate"] = s["disputed"] / labelled if labelled and name != "typed_decisions" else 0.0
+        stats[name] = s
+    return splits, stats

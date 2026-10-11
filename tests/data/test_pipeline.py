@@ -44,3 +44,22 @@ def test_remove_contaminated_drops_train_near_duplicates_of_eval_and_merges_grou
 def test_remove_contaminated_drops_exact_duplicates_within_train():
     kept, stats = remove_contaminated([r(0, "same text here ok"), r(1, "Same  text here ok")], [])
     assert len(kept) == 1 and stats["exact_dupes"] == 1
+
+
+def test_assemble_items_splits_by_group_validates_and_counts_missing_teacher():
+    from mayaz.data.pipeline import assemble_items
+    from mayaz.data.schema import validate_item
+
+    rows = [r(i, f"text {i}") for i in range(300)]
+    for x in rows[:50]:
+        x.group = "shared-group"
+    teacher = {x.row_id: {"a": 0.7, "b": 0.3} for x in rows[:-10]}
+    splits, stats = assemble_items({"banking77": rows}, teacher, seed=0)
+    assert stats["banking77"]["missing_teacher"] == 10
+    all_items = [it for s in splits.values() for it in s]
+    assert all(validate_item(it) == [] for it in all_items)
+    where = {}
+    for name, items in splits.items():
+        for it in items:
+            assert where.setdefault(it["group"], name) == name, "a group crossed splits"
+    assert set(splits) == {"train", "calib", "test"}

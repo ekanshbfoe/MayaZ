@@ -1,5 +1,5 @@
 # MayaZ — project state
-Updated: 2026-10-11 · Phase: P1 · Next: M1.5 (full teacher run on Kaggle)
+Updated: 2026-10-11 · Phase: P1 complete · Next: P2 (awaiting user clearance)
 
 Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 
@@ -11,19 +11,20 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 - Loss: soft cross-entropy only (no RL); temperatures per (type × bucket {2,3–5,6–20,21+}), clamp [0.5, 5.0],
   fitted on the served (INT8 ONNX) logits
 - Data: $0 plan — public datasets + open-weight teacher on Kaggle free GPU. No paid API calls.
-- Learning-curve checks at 20k / 40k / 60k training **samples** seen (directive 2026-10-11): log validation
-  accuracy, soft-CE and Brier at each checkpoint in this file; if accuracy is still climbing at 60k, pause and
-  ask the user whether to generate more data
+- Training length: 3 full epochs (~135k samples seen). Validate on the internal 5% calib split every 20k
+  samples (20k, 40k, 60k, 80k, 100k, 120k, final); log accuracy, soft-CE and Brier at each in this file.
+  Judge plateau only after all 3 epochs; if accuracy is still climbing, pause and ask about more data.
+  Headline ≥ 0.77 gate is measured on the official typed-decisions test split.
 - P3 error extraction: after the 60k run, full eval; every validation item with a wrong argmax or severe
-  under-confidence on gold (p_model(gold) < 0.5 · target(gold)) goes to `data/v1_failing_edge_cases.json`
-- P3 exit is a hard approval gate: present the 20k/40k/60k curve; never start P4 automatically. If accuracy
+  under-confidence on gold (p_student(gold) < 0.5 · p_teacher(gold), approved) goes to `data/v1_failing_edge_cases.json`
+- P3 exit is a hard approval gate: present the full 20k-step validation curve; never start P4 automatically. If accuracy
   plateaus below 0.77, research and propose zero-cost soft-label strategies for the failing cases (free-tier
   compute only — Kaggle/Colab — and open-weight, MIT-compatible models), then wait for the user's decision
 - Export: ONNX opset 17, weight-only INT8 MatMulNBits (accuracy_level ≤ 1); gate ≥95% argmax vs PyTorch,
   ≥99% vs fp32 ONNX target; ship fp32 or INT8, whichever is faster inside 400 MB RSS
 - Serve: FastAPI + onnxruntime, no torch, intra_op_num_threads=1; Render free 512 MB / 0.1 vCPU; model < 150 MB
 - Licence: MIT. Repo: private GitHub `ekanshbfoe/MayaZ`, flipped public at Phase 7 (needs user go-ahead)
-- Commits: atomic, one logical change per commit
+- Commits: atomic, one logical change per commit; no Co-Authored-By / tool attribution trailers
 
 ## Milestones
 ### P0 Foundation
@@ -36,9 +37,9 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 - [x] M1.2 Bucket matrix + dataset→decision renderers + label descriptions
 - [x] M1.3 Kaggle teacher-labelling notebook
 - [x] M1.4 Pilot (500 items) — parse 100%; disagreement 21% > 15% gate, accepted with diagnosis (see run log)
-- [ ] M1.5 Full labelling run
-- [ ] M1.6 Dedupe + group split (90/5/5) + REPORT.md
-- [ ] M1.7 Private Kaggle dataset upload
+- [x] M1.5 Full labelling run — 29,638/29,638 rows, 0 errors, 1.6 GPU-h
+- [x] M1.6 Dedupe + group split (90/5/5) + REPORT.md (`doc/DATA_REPORT_v1.md`)
+- [x] M1.7 Private Kaggle dataset `oceanhave/mayaz-v1` (20 files, sizes verified)
 ### P2 Architecture
 - [ ] M2.1 render_item(): parallel layout + position-id window mask
 - [ ] M2.2 Backbone loader (sdpa) + tiny config
@@ -50,10 +51,10 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 - [ ] M3.1 Soft-CE loss + train loop
 - [ ] M3.2 Kaggle runner
 - [ ] M3.3 Smoke run ≤ 15 min
-- [ ] M3.4 Full run with validation at 20k / 40k / 60k samples (accuracy, soft-CE, Brier logged here)
+- [ ] M3.4 Full 3-epoch run, validation every 20k samples (accuracy, soft-CE, Brier logged here)
 - [ ] M3.6 Eval report (position bias, buckets)
 - [ ] M3.7 Failing edge cases → `data/v1_failing_edge_cases.json`
-- [ ] M3.8 Exit gate: curve to user; if plateau < 0.77, zero-cost soft-label plan; wait for decision
+- [ ] M3.8 Exit gate: validation curve to user; if plateau < 0.77, zero-cost soft-label plan; wait for decision
 ### P4 Export and deploy
 - [ ] M4.1 ONNX fp32 export + parity
 - [ ] M4.2 Weight-only INT8 + gate
@@ -64,11 +65,15 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
 - [ ] M4.6 Render deploy (gate)
 
 ## Open questions for the user
-- Validation set for the 20k/40k/60k curve: planned = our held-out calib split (group-disjoint from train); the
-  0.77 target itself is read on the typed-decisions test split. ~45k train items means 60k samples ≈ 1.3 epochs.
+- Teacher/gold disagreement 22.6% on the full run (gate < 15%), driven by go_emotions .67, amazon .44,
+  massive .28 and prompt_injections .26. Accepted as a gate exception: disputed items train on
+  0.5·teacher + 0.5·one-hot(gold), so gold stays the argmax. Needs user sign-off.
 - GitHub push: this machine has no GitHub credentials (no gh CLI, SSH key rejected). Commits are local until
   auth is set up; the remote `origin` is already https://github.com/ekanshbfoe/MayaZ.git.
 ## Decisions log
+- 2026-10-11 User: validation curve on the 5% calib split, headline gate on typed-decisions test; 3 full epochs
+  with checkpoints every 20k samples; plateau judged after epoch 3; under-confidence rule approved; no
+  co-author trailers on commits (pre-existing ones stripped before first push).
 - 2026-10-11 Licence gate: train only on apache/mit/cc-by/cc-by-sa sources. toxic-chat (CC-BY-NC), DAIR Emotion
   (research-only), AG News / SST-5 / RAGTruth (no stated licence) are eval-only or excluded.
 - 2026-10-11 Teacher = jaredpalmer/kev-4b (Apache-2.0); Kev-9B needs ~22 GB, more than one T4.
@@ -96,3 +101,9 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0 and P1.
   GATE EXCEPTION: proceeded because the gate's purpose (catch renderer bugs) is met; disputed rows get
   0.5·teacher + 0.5·gold so gold stays the argmax. Flagged to the user.
 - M1.5 launched: 29,638 rows, est. 2.2 GPU-h (< 3 h gate); weekly GPU used before launch 0.16 h of 30 h.
+- M1.5 full (Kaggle 2×T4, fp16, 2 servers × concurrency 2): 29,638/29,638 labelled, 0 errors, 0 OOM,
+  5.03 rows/s, 5,893 s labelling + 195 s startup
+- M1.6: 49,585 items (train 44,562 / calib 2,538 / test 2,485); min bucket 4,983; min calib bucket 265;
+  0 invalid; gold position mean 0.499; gold uniquely longest 0.288; tokens p50 96 / p95 373; 940 over 512 (1.9%);
+  disagreement 0.2255 → gates pass except disagreement (exception above)
+- M1.7: `kaggle datasets create` → status ready, private; 20 files, byte sizes equal local

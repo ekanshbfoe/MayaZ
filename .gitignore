@@ -30,3 +30,4 @@ dist/
 
 # claude local settings
 .claude/settings.local.json
+/runs/

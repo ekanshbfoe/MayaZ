@@ -65,7 +65,8 @@ def attention_masks(segment_ids: torch.Tensor, position_ids: torch.Tensor, half_
     si, sj = segment_ids[:, :, None], segment_ids[:, None, :]
     real = (si >= 0) & (sj >= 0)
     allowed = real & ((si == 0) | (sj == 0) | (si == sj))
-    eye = torch.eye(segment_ids.shape[1], dtype=torch.bool, device=segment_ids.device)[None]
+    idx = torch.arange(segment_ids.shape[1], device=segment_ids.device)
+    eye = (idx[:, None] == idx[None, :])[None]  # not torch.eye: ONNX Runtime has no bool EyeLike kernel
     allowed = allowed | eye
     near = (position_ids[:, :, None] - position_ids[:, None, :]).abs() <= half_window
     return allowed[:, None], (allowed & (near | eye))[:, None]

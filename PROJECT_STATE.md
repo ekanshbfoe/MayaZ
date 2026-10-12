@@ -223,3 +223,9 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   ECE .072 vs .070 (raw). Per source: boolq +9.9, typed_decisions +7.3, snli +6.1, clinc150 +4.2;
   go_emotions −4.2, jailbreak −3.6 (1 of 28 items), prompt_injections −14.3 (1 of 7 items).
   68m feasibility (size / latency on 0.1 vCPU) being measured. Full table: doc/runs/v2_selection.json.
+- 2026-10-12 09:30 68m feasibility (F68_v1). Export: fp32 ONNX 273.9 MB, 100% argmax vs torch; INT8 151.8 MB
+  (> 150 MB), 99.5% vs torch, acc .8025 → .7975 (2/400 items; "within 0.5 pt" gate misses by rounding).
+  Server bench, INT8, cgroup 512 MB / 10% CPU, 100 requests: p50 6.5 s, p95 18.2 s (bucket 21+ p50 11.2 s);
+  VmHWM 429 MB (> 400 MB budget); startup 17.5 s; parity exact. 32m fp32 for comparison: p50 1.5 s, p95 5.3 s,
+  peak 353 MB. → 68m is +2.2 pt but ~4x slower and over the memory budget: user decision.
+  Files: doc/runs/v2_68m_{export_report,bench_int8}.json.

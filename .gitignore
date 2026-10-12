@@ -35,3 +35,11 @@ dist/
 # web package
 web/node_modules/
 /release/
+
+# V2 diagnostic suite: raw benchmark files and per-item outputs never enter the repo.
+# decision-models-under-pressure (gazelle93): private evaluation only — no raw items, no per-item predictions.
+**/decision-models-under-pressure/
+**/diagnose/
+**/sealed/
+**/pressure.jsonl
+**/preds_*.jsonl

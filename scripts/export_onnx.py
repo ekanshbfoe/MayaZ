@@ -5,8 +5,9 @@ Gate items: a bucket-stratified sample of the calib split (held out from trainin
   M4.1: ONNX fp32 vs PyTorch fp32: argmax agreement 100%, max |dlogit| < 1e-3
   M4.2: INT8 vs PyTorch: argmax agreement >= 95% overall (hard gate), reported per bucket; vs fp32 ONNX >= 99%
         target; mean |dp(max)| < 0.02; accuracy within 0.5 pt of fp32; file < 150 MB
-  --embed4: also INT8 + 4-bit token embeddings (GatherBlockQuantized), same gates vs torch and vs fp32 ONNX
-Writes <out>/mayaz_fp32.onnx, <out>/mayaz_int8.onnx, [<out>/mayaz_int8_embed4.onnx], <out>/tokenizer.json,
+  --embed4: also INT8 + 4-bit token embeddings (GatherBlockQuantized); --embed8: also INT8 + int8 token embeddings
+  with per-row scales (standard ops). Each variant gets the same gates vs torch and vs fp32 ONNX.
+Writes <out>/mayaz_fp32.onnx, <out>/mayaz_int8.onnx, [<out>/mayaz_int8_embed{4,8}.onnx], <out>/tokenizer.json,
 <out>/export_report.json.
 """
 from __future__ import annotations
@@ -25,7 +26,7 @@ import onnxruntime
 import torch
 
 from mayaz.eval.metrics import BUCKETS, bucket_of
-from mayaz.export.onnx import OPSET, export_onnx, quantize_embed4, quantize_int8
+from mayaz.export.onnx import OPSET, export_onnx, quantize_embed4, quantize_embed8, quantize_int8
 from mayaz.model.decision import HeadConfig, MayaZ
 from mayaz.model.encoder import EncoderConfig
 from mayaz.model.render import TOKENIZER_PATH, TextEncoder, collate, render_item
@@ -76,6 +77,7 @@ def main() -> None:
     ap.add_argument("--block-size", type=int, default=32)
     ap.add_argument("--embed4", action="store_true", help="also write the INT8 + 4-bit-embedding variant")
     ap.add_argument("--embed4-block", type=int, default=32, help="block size of the 4-bit embedding (16 or 32)")
+    ap.add_argument("--embed8", action="store_true", help="also write the INT8 + int8-embedding variant")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -109,11 +111,14 @@ def main() -> None:
     info = quantize_int8(fp32_path, int8_path, block_size=a.block_size)
     i8, t_i8 = run(int8_path)
     paths = [fp32_path, int8_path]
-    if a.embed4:
-        e4_path = out / "mayaz_int8_embed4.onnx"
-        info["embed4"] = quantize_embed4(int8_path, e4_path, block_size=a.embed4_block)
-        e4, t_e4 = run(e4_path)
-        paths.append(e4_path)
+    variants = {}  # name -> (logits, seconds)
+    for name, on, fn in (("embed4", a.embed4, lambda s, d: quantize_embed4(s, d, block_size=a.embed4_block)),
+                         ("embed8", a.embed8, quantize_embed8)):
+        if on:
+            vp = out / f"mayaz_int8_{name}.onnx"
+            info[name] = fn(int8_path, vp)
+            variants[name] = run(vp)
+            paths.append(vp)
     shutil.copy(TOKENIZER_PATH, out / "tokenizer.json")
 
     g1 = compare(ref, f32, items)
@@ -130,20 +135,20 @@ def main() -> None:
         "M4.2 INT8 file < 150 MB": size["mayaz_int8.onnx"] < 150,
     }
     extra = {}
-    if a.embed4:
-        g4, g5 = compare(ref, e4, items), compare(f32, e4, items)
-        extra = {"embed4_vs_torch": g4, "embed4_vs_fp32": g5}
+    for name, (lg, _) in variants.items():
+        gt, gf = compare(ref, lg, items), compare(f32, lg, items)
+        extra.update({f"{name}_vs_torch": gt, f"{name}_vs_fp32": gf})
         gates.update({
-            "embed4 vs torch argmax >= 95%": g4["overall"]["argmax_agreement"] >= 0.95,
-            "embed4 vs fp32 ONNX argmax >= 99%": g5["overall"]["argmax_agreement"] >= 0.99,
-            "embed4 mean|dp(max)| < 0.02": g4["overall"]["mean_abs_dpmax"] < 0.02,
-            "embed4 file < 150 MB": size["mayaz_int8_embed4.onnx"] < 150,
+            f"{name} vs torch argmax >= 95%": gt["overall"]["argmax_agreement"] >= 0.95,
+            f"{name} vs fp32 ONNX argmax >= 99%": gf["overall"]["argmax_agreement"] >= 0.99,
+            f"{name} mean|dp(max)| < 0.02": gt["overall"]["mean_abs_dpmax"] < 0.02,
+            f"{name} file < 150 MB": size[f"mayaz_int8_{name}.onnx"] < 150,
         })
     rep = {"ckpt": a.ckpt, "params": n_params, "items": a.items, "n": len(items), "opset": OPSET,
            "versions": {"torch": torch.__version__, "onnx": onnx.__version__, "onnxruntime": onnxruntime.__version__},
            "quantizer": info, "size_mb": size,
            "seconds_cpu2": {"torch": round(t_torch, 1), "onnx_fp32": round(t_f32, 1), "onnx_int8": round(t_i8, 1),
-                            **({"onnx_int8_embed4": round(t_e4, 1)} if a.embed4 else {})},
+                            **{f"onnx_int8_{k}": round(t, 1) for k, (_, t) in variants.items()}},
            "fp32_vs_torch": g1, "int8_vs_torch": g2, "int8_vs_fp32": g3, **extra, "gates": gates}
     (out / "export_report.json").write_text(json.dumps(rep, indent=1))
     print(json.dumps({k: rep[k] for k in ("size_mb", "seconds_cpu2", "gates")}, indent=1))

@@ -6,7 +6,7 @@ import onnx
 import pytest
 import torch
 
-from mayaz.export.onnx import export_onnx, quantize_embed4, quantize_int8
+from mayaz.export.onnx import export_onnx, quantize_embed4, quantize_embed8, quantize_int8
 from mayaz.model.decision import MayaZ
 from mayaz.model.encoder import tiny_config
 from mayaz.model.render import TextEncoder, collate, render_item
@@ -112,6 +112,30 @@ def test_embed4_agrees_with_int8_on_fixtures(items, fp32, tmp_path):
     agree = [np.argmax(q.logits(b)) == np.argmax(e.logits(b))
              for b in (collate([render_item(it, tok)]) for it in items)]
     assert np.mean(agree) >= 0.9
+
+
+def test_embed8_uses_standard_ops_and_int8_rows(fp32, tmp_path):
+    i8, e8 = tmp_path / "q.onnx", tmp_path / "e8.onnx"
+    quantize_int8(fp32, i8)
+    info = quantize_embed8(i8, e8)
+    m = onnx.load(str(e8))
+    weights = {t.name: t for t in m.graph.initializer}
+    assert info["embeddings"] == 1 and "GatherBlockQuantized" not in {n.op_type for n in m.graph.node}
+    q = weights[info["table"] + "_q8"]
+    s = weights[info["table"] + "_scale"]
+    assert q.data_type == onnx.TensorProto.INT8 and list(s.dims) == [q.dims[0], 1]
+    assert info["table"] not in weights
+    onnx.checker.check_model(m)
+
+
+def test_embed8_matches_int8_closely(items, fp32, tmp_path):
+    i8, e8 = tmp_path / "q.onnx", tmp_path / "e8.onnx"
+    quantize_int8(fp32, i8)
+    quantize_embed8(i8, e8)
+    q, e = Session(i8), Session(e8)
+    tok = TextEncoder()
+    for b in (collate([render_item(it, tok)]) for it in items):
+        assert np.abs(q.logits(b) - e.logits(b)).max() < 0.05
 
 
 def test_session_is_single_threaded(fp32):

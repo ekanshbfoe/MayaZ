@@ -257,3 +257,6 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   (−2.3 pt vs tolerance 2.1 pt); S32_in also below v1. → by the rule v1-32m stays; holdout NOT opened for S32_cf
   (user decision pending). 17M — winner S17_cf5 (KD cross-fit, 5 epochs): calib-holdout .776 [.752, .798] vs
   S17_v1 .758 (+1.8 pt); raw ECE .150 (temperatures still to fit).
+- 2026-10-12 13:45 User approved a selection-rule exception for S32_cf (dbpedia14 2-item miss treated as noise).
+  Held-out once: S32_cf calib-holdout .7845 vs v1 .7854 (−0.1 pt; needs +1 pt) → not shipped. MayaZ-32M = v1-32m
+  (frozen baseline). The calib-dev +1.2 pt was selection noise. Next: 17M (S17_cf5) freeze, export, K3b held-out.

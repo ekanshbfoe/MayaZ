@@ -99,5 +99,83 @@
    }
   }
  },
- "winner": null
+ "winner": null,
+ "exception": {
+  "exception": "user-approved 2026-10-12: dbpedia14 86/86 -> 84/86 on calib-dev treated as noise",
+  "winner": "S32_cf",
+  "holdout": {
+   "winner": {
+    "accuracy": 0.7845461978740801,
+    "acc_lo": 0.7606315800051056,
+    "acc_hi": 0.8066788209464109,
+    "soft_ce": 0.8604554718654581,
+    "brier": 0.11641677851068429,
+    "ece": 0.1540883932951758
+   },
+   "v1": {
+    "accuracy": 0.7853638593622241,
+    "acc_lo": 0.7614782920007419,
+    "acc_hi": 0.8074623112523593,
+    "soft_ce": 0.864278592214629,
+    "brier": 0.12225599196047303,
+    "ece": 0.06963838266557648
+   },
+   "gain": -0.0008176614881439948,
+   "ships": false,
+   "by_source": {
+    "aegis": {
+     "v1": 0.8,
+     "winner": 0.8429
+    },
+    "amazon_reviews": {
+     "v1": 0.5495,
+     "winner": 0.5586
+    },
+    "banking77": {
+     "v1": 0.9167,
+     "winner": 0.881
+    },
+    "boolq": {
+     "v1": 0.6543,
+     "winner": 0.7037
+    },
+    "cfpb": {
+     "v1": 0.7436,
+     "winner": 0.7564
+    },
+    "clinc150": {
+     "v1": 0.8667,
+     "winner": 0.8792
+    },
+    "dbpedia14": {
+     "v1": 1.0,
+     "winner": 1.0
+    },
+    "go_emotions": {
+     "v1": 0.5678,
+     "winner": 0.5847
+    },
+    "jailbreak": {
+     "v1": 1.0,
+     "winner": 1.0
+    },
+    "massive": {
+     "v1": 0.8306,
+     "winner": 0.8065
+    },
+    "prompt_injections": {
+     "v1": 1.0,
+     "winner": 0.8571
+    },
+    "snli": {
+     "v1": 0.7195,
+     "winner": 0.7195
+    },
+    "typed_decisions": {
+     "v1": 0.8038,
+     "winner": 0.7769
+    }
+   }
+  }
+ }
 }

@@ -60,6 +60,8 @@ def test_normalisers():
     c = B.condaqa({"SampleID": 1, "PassageID": 9, "sentence1": "P", "sentence2": "Q?", "label": "DON'T KNOW",
                    "PassageEditID": 2, "original cue": "not", "QuestionID": "q1"})
     assert c["gold"] == "dont_know" and c["meta"]["edit"] == "scope" and c["group"] == "9"
+    assert B.condaqa({"SampleID": 2, "PassageID": 9, "sentence1": "P", "sentence2": "Q?", "label": "soccer",
+                      "PassageEditID": 0, "original cue": "not", "QuestionID": "q2"}) is None
     n = B.contract_nli(0, {"premise": "X", "hypothesis": "H", "label": 2})
     assert n["gold"] == "not_mentioned"
     row = {"uid": "clinc:1", "domain": "clinc", "text": "t", "gold": "g", "leaked": False,

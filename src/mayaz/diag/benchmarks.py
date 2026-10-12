@@ -72,7 +72,10 @@ CONDAQA_LABELS = {"YES": "yes", "NO": "no", "DON'T KNOW": "dont_know"}
 CONDAQA_EDITS = {0: "original", 1: "paraphrase", 2: "scope", 3: "affirmative"}
 
 
-def condaqa(row: dict) -> dict:
+def condaqa(row: dict) -> dict | None:
+    """None for the few rows whose answer is a free-text span rather than YES / NO / DON'T KNOW."""
+    if row["label"] not in CONDAQA_LABELS:
+        return None
     return {"id": f"condaqa/{row['SampleID']}", "benchmark": "condaqa", "group": str(row["PassageID"]),
             "type": "choice", "state": row["sentence1"], "question": row["sentence2"],
             "options": [_opt("yes", "Yes."), _opt("no", "No."),

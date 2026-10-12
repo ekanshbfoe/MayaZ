@@ -137,11 +137,13 @@ def main() -> None:
     items = {
         "fast_decisions": [x for c, i, r in rows["fast_decisions"] for x in B.fast_decisions(c, i, r)],
         "paws": [B.paws(r) for r in rows["paws"]],
-        "condaqa": [B.condaqa(r) for r in rows["condaqa"]],
+        "condaqa": [x for r in rows["condaqa"] if (x := B.condaqa(r))],
         "contract_nli": [B.contract_nli(i, r) for i, r in enumerate(rows["contract_nli"])],
         "pressure": [x for r in rows["pressure"] for x in B.pressure(r)],
         "prompt_injections": [x for i, r in enumerate(rows["prompt_injections"]) for x in B.prompt_injection(i, r)],
     }
+    skipped = {"condaqa_span_answers": sum(r["label"] not in B.CONDAQA_LABELS for r in rows["condaqa"])}
+    log(f"skipped: {skipped}")
     halves = {}
     for b, xs in items.items():
         ids = [x["id"] for x in xs]
@@ -167,6 +169,7 @@ def main() -> None:
     (out / "contamination.json").write_text(json.dumps(cont, indent=1))
     log(f"contamination: {json.dumps(cont['by_benchmark'])}")
     manifest = {"label": LABEL, "salt": SALT, "raw_files": raw, "halves": halves, "suites": suite_info,
+                "skipped": skipped,
                 "private_use_only": ["pressure", "contract_nli"],
                 "notes": {"pressure": "gazelle93/decision-models-under-pressure dataset v3 (CC BY-SA 4.0): private "
                                       "evaluation only, no training or tuning, aggregate metrics only",

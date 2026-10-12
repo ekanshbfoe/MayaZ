@@ -1,0 +1,273 @@
+{
+ "ckpt": "artifacts/v1_baseline/ckpt_133686.pt",
+ "params": 33877248,
+ "items": "data/mayaz_v1/calib.jsonl",
+ "n": 1000,
+ "opset": 17,
+ "versions": {
+  "torch": "2.14.1+cpu",
+  "onnx": "1.19.1",
+  "onnxruntime": "1.23.2"
+ },
+ "quantizer": {
+  "quantized": 44,
+  "matmul_fp32": 23,
+  "excluded": [
+   "/proj_v/MatMul"
+  ],
+  "block_size": 32,
+  "bits": 8,
+  "accuracy_level": 1,
+  "symmetric": true,
+  "embed8": {
+   "embeddings": 1,
+   "table": "encoder.embeddings.tok_embeddings.weight",
+   "bits": 8,
+   "scale": "per row, symmetric"
+  }
+ },
+ "size_mb": {
+  "mayaz_fp32.onnx": 129.5,
+  "mayaz_int8.onnx": 91.7,
+  "mayaz_int8_embed8.onnx": 36.5
+ },
+ "seconds_cpu2": {
+  "torch": 198.0,
+  "onnx_fp32": 148.0,
+  "onnx_int8": 163.2,
+  "onnx_int8_embed8": 151.4
+ },
+ "fp32_vs_torch": {
+  "overall": {
+   "n": 1000,
+   "argmax_agreement": 1.0,
+   "max_abs_dlogit": 3.409385681152344e-05,
+   "mean_abs_dpmax": 3.481060275589698e-07,
+   "acc_ref": 0.778,
+   "acc_new": 0.778
+  },
+  "by_bucket": {
+   "2": {
+    "n": 250,
+    "argmax_agreement": 1.0,
+    "max_abs_dlogit": 1.3947486877441406e-05,
+    "mean_abs_dpmax": 2.7346609954292944e-07,
+    "acc_ref": 0.832,
+    "acc_new": 0.832
+   },
+   "3-5": {
+    "n": 250,
+    "argmax_agreement": 1.0,
+    "max_abs_dlogit": 1.4781951904296875e-05,
+    "mean_abs_dpmax": 3.3700464996400115e-07,
+    "acc_ref": 0.756,
+    "acc_new": 0.756
+   },
+   "6-20": {
+    "n": 250,
+    "argmax_agreement": 1.0,
+    "max_abs_dlogit": 1.811981201171875e-05,
+    "mean_abs_dpmax": 3.3986569292210334e-07,
+    "acc_ref": 0.756,
+    "acc_new": 0.756
+   },
+   "21+": {
+    "n": 250,
+    "argmax_agreement": 1.0,
+    "max_abs_dlogit": 3.409385681152344e-05,
+    "mean_abs_dpmax": 4.4208763938513584e-07,
+    "acc_ref": 0.768,
+    "acc_new": 0.768
+   }
+  }
+ },
+ "int8_vs_torch": {
+  "overall": {
+   "n": 1000,
+   "argmax_agreement": 0.991,
+   "max_abs_dlogit": 0.4391193389892578,
+   "mean_abs_dpmax": 0.0062154862098395824,
+   "acc_ref": 0.778,
+   "acc_new": 0.774
+  },
+  "by_bucket": {
+   "2": {
+    "n": 250,
+    "argmax_agreement": 1.0,
+    "max_abs_dlogit": 0.24187326431274414,
+    "mean_abs_dpmax": 0.005211085546761751,
+    "acc_ref": 0.832,
+    "acc_new": 0.832
+   },
+   "3-5": {
+    "n": 250,
+    "argmax_agreement": 0.988,
+    "max_abs_dlogit": 0.3239860534667969,
+    "mean_abs_dpmax": 0.006305227056145668,
+    "acc_ref": 0.756,
+    "acc_new": 0.748
+   },
+   "6-20": {
+    "n": 250,
+    "argmax_agreement": 0.996,
+    "max_abs_dlogit": 0.4391193389892578,
+    "mean_abs_dpmax": 0.006526145152747631,
+    "acc_ref": 0.756,
+    "acc_new": 0.756
+   },
+   "21+": {
+    "n": 250,
+    "argmax_agreement": 0.98,
+    "max_abs_dlogit": 0.3465452194213867,
+    "mean_abs_dpmax": 0.0068194870837032795,
+    "acc_ref": 0.768,
+    "acc_new": 0.76
+   }
+  }
+ },
+ "int8_vs_fp32": {
+  "overall": {
+   "n": 1000,
+   "argmax_agreement": 0.991,
+   "max_abs_dlogit": 0.43912220001220703,
+   "mean_abs_dpmax": 0.006215512286871672,
+   "acc_ref": 0.778,
+   "acc_new": 0.774
+  },
+  "by_bucket": {
+   "2": {
+    "n": 250,
+    "argmax_agreement": 1.0,
+    "max_abs_dlogit": 0.2418677806854248,
+    "mean_abs_dpmax": 0.0052111465483903885,
+    "acc_ref": 0.832,
+    "acc_new": 0.832
+   },
+   "3-5": {
+    "n": 250,
+    "argmax_agreement": 0.988,
+    "max_abs_dlogit": 0.3239779472351074,
+    "mean_abs_dpmax": 0.006305250339210033,
+    "acc_ref": 0.756,
+    "acc_new": 0.748
+   },
+   "6-20": {
+    "n": 250,
+    "argmax_agreement": 0.996,
+    "max_abs_dlogit": 0.43912220001220703,
+    "mean_abs_dpmax": 0.006526177283376455,
+    "acc_ref": 0.756,
+    "acc_new": 0.756
+   },
+   "21+": {
+    "n": 250,
+    "argmax_agreement": 0.98,
+    "max_abs_dlogit": 0.3465394973754883,
+    "mean_abs_dpmax": 0.006819474045187235,
+    "acc_ref": 0.768,
+    "acc_new": 0.76
+   }
+  }
+ },
+ "embed8_vs_torch": {
+  "overall": {
+   "n": 1000,
+   "argmax_agreement": 0.989,
+   "max_abs_dlogit": 0.6250267028808594,
+   "mean_abs_dpmax": 0.007677680812776089,
+   "acc_ref": 0.778,
+   "acc_new": 0.775
+  },
+  "by_bucket": {
+   "2": {
+    "n": 250,
+    "argmax_agreement": 1.0,
+    "max_abs_dlogit": 0.39655327796936035,
+    "mean_abs_dpmax": 0.00661036092787981,
+    "acc_ref": 0.832,
+    "acc_new": 0.832
+   },
+   "3-5": {
+    "n": 250,
+    "argmax_agreement": 0.98,
+    "max_abs_dlogit": 0.5616254806518555,
+    "mean_abs_dpmax": 0.007188568823039532,
+    "acc_ref": 0.756,
+    "acc_new": 0.756
+   },
+   "6-20": {
+    "n": 250,
+    "argmax_agreement": 0.992,
+    "max_abs_dlogit": 0.6250267028808594,
+    "mean_abs_dpmax": 0.008009110577404499,
+    "acc_ref": 0.756,
+    "acc_new": 0.752
+   },
+   "21+": {
+    "n": 250,
+    "argmax_agreement": 0.984,
+    "max_abs_dlogit": 0.43303775787353516,
+    "mean_abs_dpmax": 0.008902682922780514,
+    "acc_ref": 0.768,
+    "acc_new": 0.76
+   }
+  }
+ },
+ "embed8_vs_fp32": {
+  "overall": {
+   "n": 1000,
+   "argmax_agreement": 0.989,
+   "max_abs_dlogit": 0.6250295639038086,
+   "mean_abs_dpmax": 0.007677682209759951,
+   "acc_ref": 0.778,
+   "acc_new": 0.775
+  },
+  "by_bucket": {
+   "2": {
+    "n": 250,
+    "argmax_agreement": 1.0,
+    "max_abs_dlogit": 0.396547794342041,
+    "mean_abs_dpmax": 0.006610377226024866,
+    "acc_ref": 0.832,
+    "acc_new": 0.832
+   },
+   "3-5": {
+    "n": 250,
+    "argmax_agreement": 0.98,
+    "max_abs_dlogit": 0.561617374420166,
+    "mean_abs_dpmax": 0.007188563700765371,
+    "acc_ref": 0.756,
+    "acc_new": 0.756
+   },
+   "6-20": {
+    "n": 250,
+    "argmax_agreement": 0.992,
+    "max_abs_dlogit": 0.6250295639038086,
+    "mean_abs_dpmax": 0.008009126409888268,
+    "acc_ref": 0.756,
+    "acc_new": 0.752
+   },
+   "21+": {
+    "n": 250,
+    "argmax_agreement": 0.984,
+    "max_abs_dlogit": 0.43305158615112305,
+    "mean_abs_dpmax": 0.008902660571038723,
+    "acc_ref": 0.768,
+    "acc_new": 0.76
+   }
+  }
+ },
+ "gates": {
+  "M4.1 fp32 argmax 100%": true,
+  "M4.1 fp32 max|dlogit| < 1e-3": true,
+  "M4.2 INT8 vs torch argmax >= 95%": true,
+  "M4.2 INT8 vs fp32 ONNX argmax >= 99% (target)": true,
+  "M4.2 mean|dp(max)| < 0.02": true,
+  "M4.2 accuracy within 0.5 pt": true,
+  "M4.2 INT8 file < 150 MB": true,
+  "embed8 vs torch argmax >= 95%": true,
+  "embed8 vs fp32 ONNX argmax >= 99%": false,
+  "embed8 mean|dp(max)| < 0.02": true,
+  "embed8 file < 150 MB": true
+ }
+}

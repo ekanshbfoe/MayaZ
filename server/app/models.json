@@ -18,18 +18,29 @@
    "precision": "fp32",
    "asset_url": "https://api.github.com/repos/ekanshbfoe/MayaZ/releases/assets/631504829",
    "sha256": "9e3dea779e8b6381eb6a21417e5df1c770bc5c730ee021f6848a2071bc04c6a1",
-   "bench_512mb_0.1cpu": {"p50_ms": 1501, "p95_ms": 5308, "peak_rss_mb": 353.3},
-   "status": "ready"
+   "bench_512mb_0.1cpu": {
+    "p50_ms": 1501,
+    "p95_ms": 5308,
+    "peak_rss_mb": 353.3
+   },
+   "status": "ready",
+   "verdict": "fits"
   },
   "mayaz-68m": {
    "file": "mayaz-68m.onnx",
    "temperatures": "temperatures-mayaz-68m.json",
    "backbone": "jhu-clsp/ettin-encoder-68m",
    "params": 71688192,
-   "precision": null,
-   "asset_url": null,
-   "sha256": null,
-   "status": "exporting"
+   "precision": "int8+embed8",
+   "asset_url": "https://api.github.com/repos/ekanshbfoe/MayaZ/releases/assets/632969269",
+   "sha256": "b8856f291988bbf0dac8b5e54ccc5b9ac2148d4c80936b8c1c6b294f26b85cba",
+   "status": "ready",
+   "bench_512mb_0.1cpu": {
+    "p50_ms": 6353,
+    "p95_ms": 17711,
+    "peak_rss_mb": 367.0
+   },
+   "verdict": "fits-but-slow"
   }
  }
 }

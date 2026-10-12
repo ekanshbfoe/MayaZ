@@ -246,3 +246,8 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   T-cf half teachers held-out .783 / .789 (calib-dev .786 / .806). build_distil (α .5, τ 2): mean gold target
   .781 → .690 (kd_in) / .663 (kd_cf); teacher argmax ≠ gold 7.2% (in) / 21.4% (cf). K2 launched
   (`mayaz-train-students`, dataset mayaz-kd). GPU 18.3 h used before K2.
+- 2026-10-12 12:30 32m embed8 re-gated on 1,000 items: 98.9% vs fp32 (INT8 alone 99.1%) → misses 99% by 1 item;
+  not accepted (32M keeps serving fp32, which is also faster). 68M served = INT8 + embed8 (78.2 MB): temperatures
+  fitted (holdout ECE all .029; buckets 2 .039, 3-5 .054, 6-20 .059, 21+ .076); bench 512 MB / 10% CPU, 200 req:
+  p50 6.35 s, p95 17.7 s, peak 367 MB (budget 400), RSS +12 MB from request 50 to 200, parity exact, startup 16 s
+  → verdict fits-but-slow. Asset on private release family-v1 (id 632969269); models.json mayaz-68m ready.

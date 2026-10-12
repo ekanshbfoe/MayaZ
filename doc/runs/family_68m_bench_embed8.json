@@ -1,0 +1,54 @@
+{
+ "model": "artifacts/onnx68_e8/mayaz_int8_embed8.onnx",
+ "model_mb": 78.2,
+ "limits": {
+  "cpu": "10%",
+  "mem": "512M"
+ },
+ "n": 200,
+ "startup_s": 16.4,
+ "ready": {
+  "ok": true
+ },
+ "mem_after_load": {
+  "VmHWM": 198.3,
+  "VmRSS": 192.3
+ },
+ "mem_after_50": {
+  "VmHWM": 291.6,
+  "VmRSS": 239.3
+ },
+ "mem_after_all": {
+  "VmHWM": 367.0,
+  "VmRSS": 251.7
+ },
+ "rss_growth_50_to_end_mb": 12.4,
+ "latency": {
+  "2": {
+   "n": 48,
+   "p50_ms": 4947,
+   "p95_ms": 16976
+  },
+  "21+": {
+   "n": 52,
+   "p50_ms": 11403,
+   "p95_ms": 16875
+  },
+  "3-5": {
+   "n": 50,
+   "p50_ms": 4496,
+   "p95_ms": 19173
+  },
+  "6-20": {
+   "n": 50,
+   "p50_ms": 5646,
+   "p95_ms": 12734
+  }
+ },
+ "latency_all": {
+  "p50_ms": 6353,
+  "p95_ms": 17711
+ },
+ "parity_max_abs_dp_100": 0.0,
+ "accuracy_vs_gold": 0.79
+}

@@ -42,7 +42,8 @@ def one(pattern):
     return hits[0]
 
 
-code = os.path.dirname(one("/kaggle/input/**/code/scripts/v2diag_evaluate.py").rsplit("/scripts/", 1)[0] + "/x")
+# the code dataset's root (Kaggle flattens a single top-level folder, so match on scripts/ rather than code/)
+code = os.path.dirname(os.path.dirname(one("/kaggle/input/**/scripts/v2diag_evaluate.py")))
 env = {**os.environ, "PYTHONPATH": f"{code}/src:{code}/server", "PYTHONDONTWRITEBYTECODE": "1",
        "OMP_NUM_THREADS": "1"}
 log("job", JOB, "| code", code, "| cpus", os.cpu_count())

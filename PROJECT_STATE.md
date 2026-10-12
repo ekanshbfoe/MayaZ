@@ -200,3 +200,8 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   Pass B narrowed to the 4,109 teacher ≠ gold rows (the judge only changes R3/R4/R5 there; for teacher = gold rows
   it could only demote R1/R2 to R3). Reason: GPU budget (7.9 h used of 30 h; 20 h gate). Kernel
   `oceanhave/mayaz-relabel-passb`, judge_n 2.
+- 2026-10-12 05:35 V2.4 pass B done: 4,109 rows, 8,217/8,218 judgements parsed, 0 errors, 13,301 s.
+  V2.5 build_v2: 43,823 items (739 pruned by R4), 10,734 retargeted; mean gold target 0.714 → 0.790.
+  Teacher temperatures: choice 4.76; noul and score hit the 8.0 grid ceiling (the 14B is very over-confident on
+  those). test / calib_dev / calib_holdout byte-identical to v1. GPU used 15.6 h; generate still running
+  (11 h budget).

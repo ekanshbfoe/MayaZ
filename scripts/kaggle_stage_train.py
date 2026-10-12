@@ -1,19 +1,20 @@
 """Stage the private code dataset + kernel for a Kaggle training job.
 
-Usage: python scripts/kaggle_stage_train.py smoke|full|oof|heldout|exp
+Usage: python scripts/kaggle_stage_train.py smoke|full|oof|heldout|exp [--ckpt-dataset NAME]
 Then:  kaggle datasets create|version -p data/kaggle/train_code -r zip
        kaggle kernels push -p data/kaggle/train_kernel
 smoke = 200 optimizer steps, validation at the end only (≤ 15 min); full = 3 epochs, validation every 20k samples;
 oof = 5-fold out-of-fold students on mayaz-v2-work (scripts/build_oof_probe.py), ~1 GPU-h;
-heldout = M3.6, the frozen v1 checkpoint on test + eval sets (user-approved), ~15 min;
+heldout = M3.6, the frozen v1 checkpoint on test + eval sets (user-approved), ~15 min; --ckpt-dataset evaluates the
+checkpoint of another private dataset instead (family K3: mayaz-68m-f68v1), as kernel mayaz-train-heldout-<NAME>;
 exp = V2.8 runs E0/E3/E5/E7 + 68m fallback (F68) + greedy soup + calib predictions on mayaz-v2
 (scripts/stage_v2_data.py), ~2.5 h.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import shutil
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,7 +37,7 @@ DATA_DS = {"smoke": "mayaz-v1", "full": "mayaz-v1", "oof": "mayaz-v2-work", "hel
 EXTRA_DS = {"heldout": ["mayaz-v1-baseline"], "exp": ["mayaz-v1-baseline"]}
 
 
-def main(mode: str) -> None:
+def main(mode: str, ckpt_dataset: str | None = None) -> None:
     ds = ROOT / "data/kaggle/train_code"
     if ds.exists():
         shutil.rmtree(ds)
@@ -47,20 +48,31 @@ def main(mode: str) -> None:
     for script in ("train.py", "train_oof.py", "evaluate_heldout.py", "run_experiments.py", "soup.py"):
         shutil.copy(ROOT / "scripts" / script, ds / "scripts")
     shutil.copy(ROOT / "pyproject.toml", ds)
-    (ds / "job.json").write_text(json.dumps({"mode": mode, **JOBS[mode]}))
+    job = {"mode": mode, **JOBS[mode]}
+    extra = EXTRA_DS.get(mode, [])
+    slug = f"mayaz-train-{mode}"
+    if ckpt_dataset:
+        job["ckpt_dataset"] = ckpt_dataset
+        extra = [ckpt_dataset]
+        slug = f"{slug}-{ckpt_dataset.removeprefix('mayaz-')}"
+    (ds / "job.json").write_text(json.dumps(job))
     (ds / "dataset-metadata.json").write_text(json.dumps(
         {"title": "MayaZ code", "id": f"{USER}/{CODE_DS}", "licenses": [{"name": "other"}], "isPrivate": True}))
     k = ROOT / "data/kaggle/train_kernel"
     k.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / "kaggle/train/run_train.py", k)
     (k / "kernel-metadata.json").write_text(json.dumps({
-        "id": f"{USER}/mayaz-train-{mode}", "title": f"mayaz-train-{mode}", "code_file": "run_train.py",
+        "id": f"{USER}/{slug}", "title": slug, "code_file": "run_train.py",
         "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": True,
         "enable_internet": True, "dataset_sources": [f"{USER}/{CODE_DS}", f"{USER}/{DATA_DS[mode]}",
-                                               *(f"{USER}/{d}" for d in EXTRA_DS.get(mode, []))],
+                                               *(f"{USER}/{d}" for d in extra)],
         "competition_sources": [], "kernel_sources": [], "model_sources": []}, indent=1))
     print(f"staged {mode}: {ds} and {k}")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "smoke")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("mode", nargs="?", default="smoke", choices=list(JOBS))
+    ap.add_argument("--ckpt-dataset", default=None, help="heldout: private dataset holding the checkpoint to evaluate")
+    a = ap.parse_args()
+    main(a.mode, a.ckpt_dataset)

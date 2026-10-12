@@ -65,7 +65,7 @@ sh(f"cd {CODE} && {sys.executable} -m pytest -q -p no:cacheprovider tests/model/
 log("pre-flight passed")
 
 if script == "evaluate_heldout":
-    ckpt = glob.glob("/kaggle/input/**/ckpt_*.pt", recursive=True)[0]
+    ckpt = glob.glob(f"/kaggle/input/**/{job.get('ckpt_dataset', '')}*/ckpt_*.pt", recursive=True)[0]
     sh(f"cd {CODE} && {sys.executable} scripts/evaluate_heldout.py --ckpt {ckpt} --data {data_dir} "
        f"--out {WORK}/heldout --device cuda --token-budget {job.get('token_budget', 16384)}", f"{WORK}/eval.log")
     log("done")

@@ -251,3 +251,9 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   fitted (holdout ECE all .029; buckets 2 .039, 3-5 .054, 6-20 .059, 21+ .076); bench 512 MB / 10% CPU, 200 req:
   p50 6.35 s, p95 17.7 s, peak 367 MB (budget 400), RSS +12 MB from request 50 to 200, parity exact, startup 16 s
   → verdict fits-but-slow. Asset on private release family-v1 (id 632969269); models.json mayaz-68m ready.
+- 2026-10-12 13:30 K2 done (`mayaz-train-students`): calib-dev accuracy S32_in .7871, S32_cf .8027, S32_cf5 .8011
+  (v1-32m .7905); soup kept S32_cf only (.8027). S17_v1 .7681, S17_cf .7654, S17_cf5 .7852.
+  Selection (fixed rule): 32M — S32_cf / S32_cf5 / soup ineligible only because dbpedia14 drops 86/86 → 84/86
+  (−2.3 pt vs tolerance 2.1 pt); S32_in also below v1. → by the rule v1-32m stays; holdout NOT opened for S32_cf
+  (user decision pending). 17M — winner S17_cf5 (KD cross-fit, 5 epochs): calib-holdout .776 [.752, .798] vs
+  S17_v1 .758 (+1.8 pt); raw ECE .150 (temperatures still to fit).

@@ -1,0 +1,127 @@
+{
+ "v1_dev_acc": 0.7680608365019012,
+ "candidates": {
+  "S17_cf": {
+   "dev_acc": 0.7653992395437262,
+   "dev_soft_ce": 0.8690209447760174,
+   "dev_macro": 0.7791250112826398,
+   "eligible": false,
+   "why_not": [
+    "not above v1 overall",
+    "typed_decisions -0.100 > 0.072"
+   ],
+   "by_source": {
+    "aegis": 0.7528,
+    "amazon_reviews": 0.4612,
+    "banking77": 0.8778,
+    "boolq": 0.6765,
+    "cfpb": 0.7609,
+    "clinc150": 0.8603,
+    "dbpedia14": 1.0,
+    "go_emotions": 0.5521,
+    "jailbreak": 0.96,
+    "massive": 0.8581,
+    "prompt_injections": 0.9,
+    "snli": 0.8333,
+    "typed_decisions": 0.6357
+   }
+  },
+  "S17_cf5": {
+   "dev_acc": 0.785171102661597,
+   "dev_soft_ce": 0.8632784934833916,
+   "dev_macro": 0.7951954346662458,
+   "eligible": true,
+   "why_not": [],
+   "by_source": {
+    "aegis": 0.7865,
+    "amazon_reviews": 0.534,
+    "banking77": 0.8722,
+    "boolq": 0.6176,
+    "cfpb": 0.7826,
+    "clinc150": 0.9191,
+    "dbpedia14": 1.0,
+    "go_emotions": 0.5833,
+    "jailbreak": 0.96,
+    "massive": 0.8986,
+    "prompt_injections": 0.9,
+    "snli": 0.787,
+    "typed_decisions": 0.6964
+   }
+  }
+ },
+ "winner": "S17_cf5",
+ "holdout": {
+  "winner": {
+   "accuracy": 0.7759607522485691,
+   "acc_lo": 0.7517490833124938,
+   "acc_hi": 0.798444193472382,
+   "soft_ce": 0.8728958415312589,
+   "brier": 0.1214827146909757,
+   "ece": 0.15034206214227303
+  },
+  "v1": {
+   "accuracy": 0.7575633687653311,
+   "acc_lo": 0.7327621312686099,
+   "acc_hi": 0.7807515937306075,
+   "soft_ce": 0.8816434347614901,
+   "brier": 0.12641970385989,
+   "ece": 0.057753385936222354
+  },
+  "gain": 0.01839738348323794,
+  "stop_rule_triggered": true,
+  "by_source": {
+   "aegis": {
+    "v1": 0.8,
+    "winner": 0.8
+   },
+   "amazon_reviews": {
+    "v1": 0.5045,
+    "winner": 0.5315
+   },
+   "banking77": {
+    "v1": 0.8869,
+    "winner": 0.875
+   },
+   "boolq": {
+    "v1": 0.6296,
+    "winner": 0.6543
+   },
+   "cfpb": {
+    "v1": 0.7692,
+    "winner": 0.7564
+   },
+   "clinc150": {
+    "v1": 0.7833,
+    "winner": 0.8417
+   },
+   "dbpedia14": {
+    "v1": 1.0,
+    "winner": 1.0
+   },
+   "go_emotions": {
+    "v1": 0.5678,
+    "winner": 0.5763
+   },
+   "jailbreak": {
+    "v1": 0.9643,
+    "winner": 1.0
+   },
+   "massive": {
+    "v1": 0.8065,
+    "winner": 0.7984
+   },
+   "prompt_injections": {
+    "v1": 0.8571,
+    "winner": 0.8571
+   },
+   "snli": {
+    "v1": 0.7195,
+    "winner": 0.7317
+   },
+   "typed_decisions": {
+    "v1": 0.7346,
+    "winner": 0.8231
+   }
+  }
+ }
+}

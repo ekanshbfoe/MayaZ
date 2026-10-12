@@ -1,0 +1,103 @@
+{
+ "v1_dev_acc": 0.7904942965779468,
+ "candidates": {
+  "S32_cf": {
+   "dev_acc": 0.8026615969581748,
+   "dev_soft_ce": 0.8387989487597584,
+   "dev_macro": 0.807026350670702,
+   "eligible": false,
+   "why_not": [
+    "dbpedia14 -0.023 > 0.021"
+   ],
+   "by_source": {
+    "aegis": 0.7809,
+    "amazon_reviews": 0.534,
+    "banking77": 0.8722,
+    "boolq": 0.6569,
+    "cfpb": 0.7283,
+    "clinc150": 0.9485,
+    "dbpedia14": 0.9767,
+    "go_emotions": 0.5521,
+    "jailbreak": 0.96,
+    "massive": 0.9257,
+    "prompt_injections": 0.9,
+    "snli": 0.8704,
+    "typed_decisions": 0.7857
+   }
+  },
+  "S32_cf5": {
+   "dev_acc": 0.8011406844106463,
+   "dev_soft_ce": 0.8269636369909754,
+   "dev_macro": 0.8124245648804334,
+   "eligible": false,
+   "why_not": [
+    "dbpedia14 -0.023 > 0.021"
+   ],
+   "by_source": {
+    "aegis": 0.764,
+    "amazon_reviews": 0.432,
+    "banking77": 0.8833,
+    "boolq": 0.6667,
+    "cfpb": 0.7609,
+    "clinc150": 0.9338,
+    "dbpedia14": 0.9767,
+    "go_emotions": 0.5833,
+    "jailbreak": 0.96,
+    "massive": 0.9189,
+    "prompt_injections": 1.0,
+    "snli": 0.8889,
+    "typed_decisions": 0.7929
+   }
+  },
+  "S32_in": {
+   "dev_acc": 0.7870722433460076,
+   "dev_soft_ce": 0.8389085392275291,
+   "dev_macro": 0.8009780565404634,
+   "eligible": false,
+   "why_not": [
+    "not above v1 overall",
+    "dbpedia14 -0.023 > 0.021"
+   ],
+   "by_source": {
+    "aegis": 0.7865,
+    "amazon_reviews": 0.4369,
+    "banking77": 0.8667,
+    "boolq": 0.6078,
+    "cfpb": 0.75,
+    "clinc150": 0.9191,
+    "dbpedia14": 0.9767,
+    "go_emotions": 0.5521,
+    "jailbreak": 0.96,
+    "massive": 0.8986,
+    "prompt_injections": 1.0,
+    "snli": 0.8796,
+    "typed_decisions": 0.7786
+   }
+  },
+  "soup": {
+   "dev_acc": 0.8026615969581748,
+   "dev_soft_ce": 0.8387989487597584,
+   "dev_macro": 0.807026350670702,
+   "eligible": false,
+   "why_not": [
+    "dbpedia14 -0.023 > 0.021"
+   ],
+   "by_source": {
+    "aegis": 0.7809,
+    "amazon_reviews": 0.534,
+    "banking77": 0.8722,
+    "boolq": 0.6569,
+    "cfpb": 0.7283,
+    "clinc150": 0.9485,
+    "dbpedia14": 0.9767,
+    "go_emotions": 0.5521,
+    "jailbreak": 0.96,
+    "massive": 0.9257,
+    "prompt_injections": 0.9,
+    "snli": 0.8704,
+    "typed_decisions": 0.7857
+   }
+  }
+ },
+ "winner": null
+}

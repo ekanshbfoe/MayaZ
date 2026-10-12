@@ -88,3 +88,7 @@ def test_too_many_questions_return_422(client):  # noqa: F811
 def test_confidence_formulas_match_typesafe_docs():
     assert choice_confidence(0.6, 3) == pytest.approx(0.4)
     assert score_confidence([0.0, 0.57, 0.43]) == pytest.approx(1 - 0.43 / (2 / 3))
+
+
+def test_runtime_reports_the_execution_provider_and_defaults_to_cpu(client):  # noqa: F811
+    assert post(client, {"decision": NOUL}).json()["runtime"]["ep"] == "CPUExecutionProvider"

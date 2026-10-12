@@ -106,4 +106,5 @@ def systemone(req: SystemOneRequest, request: Request) -> dict:
     log.info("systemone q=%d tokens=%d ms=%.0f rss=%.0f", len(answers), tokens, ms, _rss_mb())
     return {"model": request.app.state.tier["tier"], "answers": answers,
             "usage": {"input_tokens": tokens, "output_tokens": 0},
-            "runtime": {"server_ms": round(ms, 1), "rss_mb": round(_rss_mb(), 1), "hwm_mb": round(_mem_mb("VmHWM"), 1)}}
+            "runtime": {"server_ms": round(ms, 1), "rss_mb": round(_rss_mb(), 1), "hwm_mb": round(_mem_mb("VmHWM"), 1),
+                        "ep": model.session.provider}}

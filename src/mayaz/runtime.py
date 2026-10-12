@@ -13,14 +13,15 @@ INPUT_NAMES = ("input_ids", "position_ids", "segment_ids", "q_mask", "opt_start"
 
 
 class Session:
-    def __init__(self, path: str | Path, threads: int = 1):
+    def __init__(self, path: str | Path, threads: int = 1, providers: list[str] | None = None):
         self.options = ort.SessionOptions()
         self.options.intra_op_num_threads = threads
         self.options.inter_op_num_threads = 1
         self.options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
         self.options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         self.options.enable_cpu_mem_arena = False  # no arena growth across request shapes (512 MB box)
-        self.sess = ort.InferenceSession(str(path), self.options, providers=["CPUExecutionProvider"])
+        self.sess = ort.InferenceSession(str(path), self.options, providers=providers or ["CPUExecutionProvider"])
+        self.provider = self.sess.get_providers()[0]  # the one actually used (CUDA may fall back to CPU)
 
     def logits(self, batch: dict[str, np.ndarray]) -> np.ndarray:
         return self.sess.run(["logits"], {k: batch[k] for k in INPUT_NAMES})[0]

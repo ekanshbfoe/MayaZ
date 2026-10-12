@@ -1,11 +1,15 @@
 """Testing phase 1: self-run JevBench public items against a local MayaZ server (unofficial).
 
-Usage: python scripts/jevbench_run.py --tier mayaz-17m --setting A|B [--limit N] [--jevbench /home/red/jevbench-src]
-  A = Render-free limits (cgroup MemoryMax 512M, CPUQuota 10%), B = one uncapped core. One ONNX thread either way.
+Usage: python scripts/jevbench_run.py --tier mayaz-17m --setting A|C|G [--limit N] [--jevbench DIR] [--release DIR]
+           [--out-root DIR]
+  A = Render-free limits (systemd cgroup MemoryMax 512M, CPUQuota 10%; needs systemd, so local only),
+  C = one uncapped CPU core (ONNX Runtime CPU kernels: exactly what Render runs),
+  G = GPU (MAYAZ_EP=cuda, onnxruntime-gpu; evaluation only). One ONNX thread on CPU.
 The server serves the released artifact (release/<tier>/), and JevBench's own CLI (adapter `typesafe`, POST
 /v1/systemone) drives it serially, one decision per request. Its results / raw / ledger go to
-runs/jevbench/<tier>-<setting>/ (fresh each run, outside the JevBench checkout). The server's VmRSS / VmHWM are
-sampled every 0.5 s into memory.json. Every log line is labelled: "Self-run on JevBench public items, unofficial".
+<out-root>/<tier>-<setting>/ (default runs/jevbench; fresh each run, outside the JevBench checkout). The server's
+VmRSS / VmHWM are sampled every 0.5 s into memory.json.
+Every log line is labelled: "Self-run on JevBench public items, unofficial".
 """
 from __future__ import annotations
 
@@ -22,12 +26,29 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-from bench_server import mem, server_pid  # noqa: E402
 
 LABEL = "Self-run on JevBench public items, unofficial"
 SERVED = {"mayaz-17m": "mayaz_fp32.onnx", "mayaz-32m": "mayaz_fp32.onnx", "mayaz-68m": "mayaz_int8_embed8.onnx"}
 TASKS = ",".join(f"datasets/public/{f}.jsonl" for f in ("original", "easy", "hard"))
+
+
+def mem(pid: int) -> dict:
+    d = {}
+    for line in open(f"/proc/{pid}/status"):
+        if line.startswith(("VmRSS", "VmHWM")):
+            k, v = line.split(":")
+            d[k] = round(int(v.split()[0]) / 1024, 1)
+    return d
+
+
+def server_pid() -> int:
+    """The python process serving uvicorn (under the systemd-run wrapper in setting A)."""
+    for _ in range(50):
+        out = subprocess.run(["pgrep", "-f", "uvicorn app.main:app"], capture_output=True, text=True).stdout.split()
+        if out:
+            return int(out[-1])
+        time.sleep(0.2)
+    raise RuntimeError("server process not found")
 
 
 def log(msg: str) -> None:
@@ -37,20 +58,22 @@ def log(msg: str) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--tier", required=True, choices=sorted(SERVED))
-    ap.add_argument("--setting", required=True, choices=["A", "B"])
+    ap.add_argument("--setting", required=True, choices=["A", "C", "G"])
     ap.add_argument("--jevbench", default="/home/red/jevbench-src")
     ap.add_argument("--release", default="release")
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--port", type=int, default=8790)
+    ap.add_argument("--out-root", default=str(ROOT / "runs" / "jevbench"))
     a = ap.parse_args()
-    rel, jb = ROOT / a.release / a.tier, Path(a.jevbench)
-    out = ROOT / "runs" / "jevbench" / f"{a.tier}-{a.setting}"
+    rel, jb = (ROOT / a.release).resolve() / a.tier, Path(a.jevbench)
+    out = Path(a.out_root) / f"{a.tier}-{a.setting}"
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
     env = {**os.environ, "PYTHONPATH": f"{ROOT / 'server'}:{ROOT / 'src'}", "OMP_NUM_THREADS": "1",
            "MALLOC_ARENA_MAX": "2", "MAYAZ_MODEL": str(rel / SERVED[a.tier]),
-           "MAYAZ_TOKENIZER": str(rel / "tokenizer.json"), "MAYAZ_TEMPERATURES": str(rel / "temperatures.json")}
+           "MAYAZ_TOKENIZER": str(rel / "tokenizer.json"), "MAYAZ_TEMPERATURES": str(rel / "temperatures.json"),
+           "MAYAZ_EP": "cuda" if a.setting == "G" else "cpu"}
     uv = [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(a.port),
           "--workers", "1", "--no-access-log"]
     cmd = (["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=512M", "-p", "MemorySwapMax=0",
@@ -70,7 +93,7 @@ def main() -> None:
                     raise SystemExit("server did not start: " + (out / "server.log").read_text()[-2000:]) from None
                 time.sleep(0.5)
         startup = time.time() - t0
-        pid = server_pid(srv.pid)
+        pid = server_pid()
 
         def sample() -> None:
             while not stop.is_set():

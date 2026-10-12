@@ -5,6 +5,7 @@ Batch size 1, no padding. One lock around session.run: concurrent requests queue
 from __future__ import annotations
 
 import json
+import os
 import threading
 from pathlib import Path
 
@@ -18,9 +19,16 @@ from mayaz.text import option_text
 DIRECT_MAX = 64
 
 
+def execution_providers() -> list[str]:
+    """MAYAZ_EP=cuda runs on a GPU (onnxruntime-gpu, evaluation only); the default and the deployment are CPU."""
+    if os.environ.get("MAYAZ_EP", "cpu").lower() == "cuda":
+        return ["CUDAExecutionProvider", "CPUExecutionProvider"]
+    return ["CPUExecutionProvider"]
+
+
 class Model:
     def __init__(self, model_path: str | Path, tokenizer_path: str | Path, temperatures_path: str | Path):
-        self.session = Session(model_path, threads=1)
+        self.session = Session(model_path, threads=1, providers=execution_providers())
         self.tok = TextEncoder(tokenizer_path)
         self.temps = json.loads(Path(temperatures_path).read_text())
         self.lock = threading.Lock()

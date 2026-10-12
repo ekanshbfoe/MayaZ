@@ -1,0 +1,297 @@
+{
+ "v1_dev_acc": 0.7904942965779468,
+ "candidates": {
+  "E0_s1": {
+   "dev_acc": 0.7790874524714829,
+   "dev_soft_ce": 0.8333345572598355,
+   "dev_macro": 0.7835409694257083,
+   "eligible": false,
+   "why_not": [
+    "not above v1 overall"
+   ],
+   "by_source": {
+    "aegis": 0.7303,
+    "amazon_reviews": 0.4903,
+    "banking77": 0.8556,
+    "boolq": 0.6471,
+    "cfpb": 0.75,
+    "clinc150": 0.8971,
+    "dbpedia14": 0.9884,
+    "go_emotions": 0.5312,
+    "jailbreak": 0.88,
+    "massive": 0.8986,
+    "prompt_injections": 0.9,
+    "snli": 0.8889,
+    "typed_decisions": 0.7286
+   }
+  },
+  "E0_s2": {
+   "dev_acc": 0.7844106463878328,
+   "dev_soft_ce": 0.8224887937072961,
+   "dev_macro": 0.7954441892281482,
+   "eligible": false,
+   "why_not": [
+    "not above v1 overall",
+    "dbpedia14 -0.023 > 0.021"
+   ],
+   "by_source": {
+    "aegis": 0.7303,
+    "amazon_reviews": 0.4854,
+    "banking77": 0.8667,
+    "boolq": 0.6471,
+    "cfpb": 0.8152,
+    "clinc150": 0.9375,
+    "dbpedia14": 0.9767,
+    "go_emotions": 0.5312,
+    "jailbreak": 0.88,
+    "massive": 0.8716,
+    "prompt_injections": 1.0,
+    "snli": 0.8704,
+    "typed_decisions": 0.7286
+   }
+  },
+  "E3_s0": {
+   "dev_acc": 0.7756653992395437,
+   "dev_soft_ce": 0.8680848786162313,
+   "dev_macro": 0.793670743620598,
+   "eligible": false,
+   "why_not": [
+    "not above v1 overall",
+    "typed_decisions -0.089 > 0.070"
+   ],
+   "by_source": {
+    "aegis": 0.7865,
+    "amazon_reviews": 0.5534,
+    "banking77": 0.8167,
+    "boolq": 0.6765,
+    "cfpb": 0.7717,
+    "clinc150": 0.9118,
+    "dbpedia14": 1.0,
+    "go_emotions": 0.4792,
+    "jailbreak": 0.9,
+    "massive": 0.8581,
+    "prompt_injections": 1.0,
+    "snli": 0.8889,
+    "typed_decisions": 0.675
+   }
+  },
+  "E3_s1": {
+   "dev_acc": 0.7821292775665399,
+   "dev_soft_ce": 0.8479021772814592,
+   "dev_macro": 0.7995324867177873,
+   "eligible": false,
+   "why_not": [
+    "not above v1 overall",
+    "dbpedia14 -0.023 > 0.021"
+   ],
+   "by_source": {
+    "aegis": 0.8202,
+    "amazon_reviews": 0.5,
+    "banking77": 0.8667,
+    "boolq": 0.6569,
+    "cfpb": 0.7609,
+    "clinc150": 0.8897,
+    "dbpedia14": 0.9767,
+    "go_emotions": 0.5,
+    "jailbreak": 0.96,
+    "massive": 0.8446,
+    "prompt_injections": 1.0,
+    "snli": 0.8611,
+    "typed_decisions": 0.7571
+   }
+  },
+  "E3_s2": {
+   "dev_acc": 0.7870722433460076,
+   "dev_soft_ce": 0.8493912173061603,
+   "dev_macro": 0.79885859664975,
+   "eligible": false,
+   "why_not": [
+    "not above v1 overall",
+    "dbpedia14 -0.023 > 0.021"
+   ],
+   "by_source": {
+    "aegis": 0.7753,
+    "amazon_reviews": 0.4951,
+    "banking77": 0.8722,
+    "boolq": 0.6569,
+    "cfpb": 0.7935,
+    "clinc150": 0.9338,
+    "dbpedia14": 0.9767,
+    "go_emotions": 0.5521,
+    "jailbreak": 0.88,
+    "massive": 0.8649,
+    "prompt_injections": 1.0,
+    "snli": 0.8704,
+    "typed_decisions": 0.7143
+   }
+  },
+  "E7_s0": {
+   "dev_acc": 0.782509505703422,
+   "dev_soft_ce": 0.8607489772823729,
+   "dev_macro": 0.7934626522973305,
+   "eligible": false,
+   "why_not": [
+    "not above v1 overall",
+    "dbpedia14 -0.023 > 0.021"
+   ],
+   "by_source": {
+    "aegis": 0.7978,
+    "amazon_reviews": 0.5388,
+    "banking77": 0.8333,
+    "boolq": 0.6569,
+    "cfpb": 0.75,
+    "clinc150": 0.9081,
+    "dbpedia14": 0.9767,
+    "go_emotions": 0.5104,
+    "jailbreak": 0.84,
+    "massive": 0.8784,
+    "prompt_injections": 1.0,
+    "snli": 0.8889,
+    "typed_decisions": 0.7357
+   }
+  },
+  "F68_v1": {
+   "dev_acc": 0.8334600760456273,
+   "dev_soft_ce": 0.7523505415499926,
+   "dev_macro": 0.8349671468929232,
+   "eligible": true,
+   "why_not": [],
+   "by_source": {
+    "aegis": 0.8202,
+    "amazon_reviews": 0.5631,
+    "banking77": 0.9111,
+    "boolq": 0.7745,
+    "cfpb": 0.9022,
+    "clinc150": 0.9118,
+    "dbpedia14": 1.0,
+    "go_emotions": 0.6146,
+    "jailbreak": 0.88,
+    "massive": 0.9054,
+    "prompt_injections": 0.9,
+    "snli": 0.9074,
+    "typed_decisions": 0.7643
+   }
+  },
+  "F68_v2": {
+   "dev_acc": 0.8247148288973384,
+   "dev_soft_ce": 0.7790157120477998,
+   "dev_macro": 0.8278935844980645,
+   "eligible": true,
+   "why_not": [],
+   "by_source": {
+    "aegis": 0.8315,
+    "amazon_reviews": 0.5485,
+    "banking77": 0.8833,
+    "boolq": 0.7647,
+    "cfpb": 0.8696,
+    "clinc150": 0.9412,
+    "dbpedia14": 1.0,
+    "go_emotions": 0.6458,
+    "jailbreak": 0.88,
+    "massive": 0.9054,
+    "prompt_injections": 0.9,
+    "snli": 0.8426,
+    "typed_decisions": 0.75
+   }
+  },
+  "soup": {
+   "dev_acc": 0.7904942965779468,
+   "dev_soft_ce": 0.8201854660377925,
+   "dev_macro": 0.8043892876051947,
+   "eligible": false,
+   "why_not": [
+    "not above v1 overall"
+   ],
+   "by_source": {
+    "aegis": 0.7865,
+    "amazon_reviews": 0.4757,
+    "banking77": 0.85,
+    "boolq": 0.6667,
+    "cfpb": 0.75,
+    "clinc150": 0.9154,
+    "dbpedia14": 1.0,
+    "go_emotions": 0.5729,
+    "jailbreak": 0.92,
+    "massive": 0.8851,
+    "prompt_injections": 1.0,
+    "snli": 0.8704,
+    "typed_decisions": 0.7643
+   }
+  }
+ },
+ "winner": "F68_v1",
+ "holdout": {
+  "winner": {
+   "accuracy": 0.8070318887980377,
+   "acc_lo": 0.7839669769584688,
+   "acc_hi": 0.8281739872866302,
+   "soft_ce": 0.8141393851217776,
+   "brier": 0.09279639782446507,
+   "ece": 0.07179501880621424
+  },
+  "v1": {
+   "accuracy": 0.7853638593622241,
+   "acc_lo": 0.7614782920007419,
+   "acc_hi": 0.8074623112523593,
+   "soft_ce": 0.864278592214629,
+   "brier": 0.12225599196047303,
+   "ece": 0.06963838266557648
+  },
+  "gain": 0.021668029435813585,
+  "stop_rule_triggered": false,
+  "by_source": {
+   "aegis": {
+    "v1": 0.8,
+    "winner": 0.8
+   },
+   "amazon_reviews": {
+    "v1": 0.5495,
+    "winner": 0.5586
+   },
+   "banking77": {
+    "v1": 0.9167,
+    "winner": 0.9345
+   },
+   "boolq": {
+    "v1": 0.6543,
+    "winner": 0.7531
+   },
+   "cfpb": {
+    "v1": 0.7436,
+    "winner": 0.7692
+   },
+   "clinc150": {
+    "v1": 0.8667,
+    "winner": 0.9083
+   },
+   "dbpedia14": {
+    "v1": 1.0,
+    "winner": 1.0
+   },
+   "go_emotions": {
+    "v1": 0.5678,
+    "winner": 0.5254
+   },
+   "jailbreak": {
+    "v1": 1.0,
+    "winner": 0.9643
+   },
+   "massive": {
+    "v1": 0.8306,
+    "winner": 0.8306
+   },
+   "prompt_injections": {
+    "v1": 1.0,
+    "winner": 0.8571
+   },
+   "snli": {
+    "v1": 0.7195,
+    "winner": 0.7805
+   },
+   "typed_decisions": {
+    "v1": 0.8038,
+    "winner": 0.8769
+   }
+  }
+ }
+}

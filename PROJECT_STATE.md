@@ -214,3 +214,12 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   Decision: banking77 variants dropped entirely (`collect --drop-leaky`) instead of regenerating (GPU budget);
   7,534 variants to verify. Verify job (phi-4 nf4, 7,774 rows incl. 240 controls, ~2 GPU-h) staged, NOT pushed:
   per the user it is a backup used only if v2 needs it, and it would take the week past 20 h.
+- 2026-10-12 08:40 V2.8 exp job done (8,200 s). calib-dev accuracy: v1 baseline .7905; E0 (v1 recipe, new seeds)
+  .7791/.7844 (mean .7817); E3 (v2 targets) .7757/.7821/.7871 (mean .7816); E7 (5 ep) .7825; greedy soup kept only
+  v1 (.7905); F68_v1 .8335; F68_v2 .8247. → The v2 targets give no gain on either backbone (E3 mean = E0 mean);
+  the v1 baseline was a lucky seed (+0.9 pt over the E0 mean).
+  select_v2: only the 68m runs are eligible; winner F68_v1. calib-holdout (once): F68_v1 .807 (CI .784–.828) vs
+  v1 .785 (CI .762–.808), gain +2.17 pt, stop rule not triggered; soft-CE .814 vs .864, Brier .093 vs .122,
+  ECE .072 vs .070 (raw). Per source: boolq +9.9, typed_decisions +7.3, snli +6.1, clinc150 +4.2;
+  go_emotions −4.2, jailbreak −3.6 (1 of 28 items), prompt_injections −14.3 (1 of 7 items).
+  68m feasibility (size / latency on 0.1 vCPU) being measured. Full table: doc/runs/v2_selection.json.

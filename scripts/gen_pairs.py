@@ -3,7 +3,8 @@
   python scripts/gen_pairs.py stage    [--n-seeds 1500]   -> <work>/gen/requests.jsonl (Kaggle generate mode)
   python scripts/gen_pairs.py collect  --drafts RUN/<slug>_G.jsonl
         parse drafts, drop near-duplicates (MinHash 0.85) and anything near test / calib_dev / calib_holdout / eval
-        (word-5-gram Jaccard >= 0.3; stops if > 5% of a source leaks), write <work>/gen/verify_requests.jsonl
+        (word-5-gram Jaccard >= 0.3; stops if > 5% of a source leaks; --drop-leaky drops that source instead),
+        write <work>/gen/verify_requests.jsonl
         (blind pass A requests, intended label as "gold" only for bookkeeping; the prompt never shows it)
   python scripts/gen_pairs.py finalize --verified RUN/<slug>_A.jsonl --model <verifier id> [--out data/mayaz_v2]
         keep variants whose blind label equals the intended one with p >= 0.6, cap generated items at 25% of each
@@ -89,9 +90,10 @@ def collect(a, work: Path, gen: Path) -> None:
         total[src] += 1
         leak[src] += f
     rates = {s: leak[s] / total[s] for s in total}
-    if any(r > LEAK_STOP for r in rates.values()):
+    bad = {s for s, r in rates.items() if r > LEAK_STOP}
+    if bad and not a.drop_leaky:
         raise SystemExit(f"leakage above {LEAK_STOP:.0%} for {rates}; fix the generation prompt")
-    kept = [v for v, f in zip(uniq, flags, strict=True) if not f]
+    kept = [v for v, f in zip(uniq, flags, strict=True) if not f and probes[v["seed_row"]]["source"] not in bad]
     kev = {t["row_id"]: t["probs"] for t in _jsonl(ROOT / a.teacher)}
     student = {r["row_id"]: dict(zip(r["keys"], r["pred"], strict=True))
                for r in _jsonl(ROOT / a.oof / "oof_rows.jsonl")}
@@ -102,7 +104,8 @@ def collect(a, work: Path, gen: Path) -> None:
         reqs.append(build_request(probe, student.get(v["seed_row"]), kev.get(v["seed_row"])))
     _write(gen / "variants.jsonl", kept)
     _write(gen / "verify_requests.jsonl", reqs)
-    print(json.dumps({"parsed": n_parsed, "after_dedupe": len(uniq), "leak_rate": rates, "to_verify": len(reqs)},
+    print(json.dumps({"parsed": n_parsed, "after_dedupe": len(uniq), "leak_rate": rates,
+                      "dropped_sources": sorted(bad), "to_verify": len(reqs)},
                      indent=1))
 
 
@@ -143,6 +146,7 @@ def main() -> None:
     ap.add_argument("--pass-b", default=None, help="stage: pass B output, for decision rules")
     ap.add_argument("--n-seeds", type=int, default=1500)
     ap.add_argument("--drafts")
+    ap.add_argument("--drop-leaky", action="store_true", help="collect: drop sources above the leak limit, not stop")
     ap.add_argument("--verified")
     ap.add_argument("--model", default=None)
     ap.add_argument("--out", default="data/mayaz_v2")

@@ -209,3 +209,8 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   dataset so we stay under the 20-hour quota. Let the minimal-pairs generator finish in the background".
   V2.8 kernel `oceanhave/mayaz-train-exp` launched (datasets mayaz-code, mayaz-v2, mayaz-v1-baseline): E0 x2, E3 x3,
   E7, F68_v1, F68_v2, greedy soup; E5 auto-skips (no train_gen yet).
+- 2026-10-12 06:10 V2.6 generate done: 991 seeds, 0 errors, 17,722 s → 8,150 variants parsed, 7,725 after dedupe.
+  Leakage (word-5-gram Jaccard >= 0.3 vs test/calib/eval): banking77 5.7% (> 5% stop), others <= 2.4%.
+  Decision: banking77 variants dropped entirely (`collect --drop-leaky`) instead of regenerating (GPU budget);
+  7,534 variants to verify. Verify job (phi-4 nf4, 7,774 rows incl. 240 controls, ~2 GPU-h) staged, NOT pushed:
+  per the user it is a backup used only if v2 needs it, and it would take the week past 20 h.

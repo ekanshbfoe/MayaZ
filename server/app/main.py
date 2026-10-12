@@ -21,6 +21,7 @@ from fastapi import FastAPI, Request  # noqa: E402
 
 from app.inference import Model  # noqa: E402
 from app.schemas import DecideRequest, DecideResponse  # noqa: E402
+from app.systemone import SystemOneRequest, answer  # noqa: E402
 from app.tiers import default_tier, resolve  # noqa: E402
 
 ART = Path(__file__).resolve().parents[1] / "artifacts"
@@ -28,14 +29,18 @@ log = logging.getLogger("mayaz")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 
 
-def _rss_mb() -> float:
+def _mem_mb(field: str = "VmRSS") -> float:
     try:
         for line in open("/proc/self/status"):
-            if line.startswith("VmRSS"):
+            if line.startswith(field):
                 return int(line.split()[1]) / 1024
     except OSError:
         pass
     return -1.0
+
+
+def _rss_mb() -> float:
+    return _mem_mb("VmRSS")
 
 
 @asynccontextmanager
@@ -86,3 +91,19 @@ def decide(req: DecideRequest, request: Request) -> DecideResponse:
     return DecideResponse(model=request.app.state.tier["tier"], choice=r["choice"],
                           probabilities=r["probabilities"], confidence=r["confidence"],
                           abstain=r["confidence"] < request.app.state.min_conf)
+
+
+@app.post("/v1/systemone")
+def systemone(req: SystemOneRequest, request: Request) -> dict:
+    """TypeSafe-compatible endpoint (see app/systemone.py): each question is one /decide call on the shared state."""
+    t0 = time.time()
+    model, answers, tokens = request.app.state.model, {}, 0
+    for qid, q in req.questions.items():
+        r = model.decide(q.type, req.state, q.instructions, q.options())
+        tokens += r["tokens"]
+        answers[qid] = answer(q, r)
+    ms = 1000 * (time.time() - t0)
+    log.info("systemone q=%d tokens=%d ms=%.0f rss=%.0f", len(answers), tokens, ms, _rss_mb())
+    return {"model": request.app.state.tier["tier"], "answers": answers,
+            "usage": {"input_tokens": tokens, "output_tokens": 0},
+            "runtime": {"server_ms": round(ms, 1), "rss_mb": round(_rss_mb(), 1), "hwm_mb": round(_mem_mb("VmHWM"), 1)}}

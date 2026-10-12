@@ -34,3 +34,4 @@ dist/
 
 # web package
 web/node_modules/
+release/

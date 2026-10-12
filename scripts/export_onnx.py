@@ -75,6 +75,7 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=1000)
     ap.add_argument("--block-size", type=int, default=32)
     ap.add_argument("--embed4", action="store_true", help="also write the INT8 + 4-bit-embedding variant")
+    ap.add_argument("--embed4-block", type=int, default=32, help="block size of the 4-bit embedding (16 or 32)")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -110,7 +111,7 @@ def main() -> None:
     paths = [fp32_path, int8_path]
     if a.embed4:
         e4_path = out / "mayaz_int8_embed4.onnx"
-        info["embed4"] = quantize_embed4(int8_path, e4_path, block_size=a.block_size)
+        info["embed4"] = quantize_embed4(int8_path, e4_path, block_size=a.embed4_block)
         e4, t_e4 = run(e4_path)
         paths.append(e4_path)
     shutil.copy(TOKENIZER_PATH, out / "tokenizer.json")

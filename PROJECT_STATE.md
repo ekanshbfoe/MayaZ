@@ -260,3 +260,10 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
 - 2026-10-12 13:45 User approved a selection-rule exception for S32_cf (dbpedia14 2-item miss treated as noise).
   Held-out once: S32_cf calib-holdout .7845 vs v1 .7854 (−0.1 pt; needs +1 pt) → not shipped. MayaZ-32M = v1-32m
   (frozen baseline). The calib-dev +1.2 pt was selection noise. Next: 17M (S17_cf5) freeze, export, K3b held-out.
+- 2026-10-12 14:40 K3b (17M held-out, once): internal test .7807 (32M .7815), typed_decisions .7395 (32M .732),
+  non-subjective eval .728 (32M .737); prompt_injections .699 vs .822 (9 of 73 items) is the weak spot. Report:
+  doc/EVAL_REPORT_17m.md. 17M export: fp32 67.6 MB, INT8 55.4, embed8 18.7 (99.0% vs fp32, passes), embed4 13.9
+  (95.0%, fails). Bench 512 MB / 10% CPU: fp32 p50 0.60 s, p95 2.2 s, peak 242 MB (served); embed8 p50 0.80 s,
+  peak 176 MB (browser). Temperatures (fp32): holdout ECE all .033; 2 .043, 3-5 .054, 6-20 .065, 21+ .091.
+  Web parity (Node WASM) passes for every released variant of all three tiers (|dp| <= 2.6e-6); 17M ~0.1 s/item.
+  Registry: mayaz-17m ready (family-v1 asset 633129932). DEPLOY_REPORT and server/README rewritten for the family.

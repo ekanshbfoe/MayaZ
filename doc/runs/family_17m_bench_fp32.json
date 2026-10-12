@@ -1,0 +1,54 @@
+{
+ "model": "artifacts/onnx17/mayaz_fp32.onnx",
+ "model_mb": 67.6,
+ "limits": {
+  "cpu": "10%",
+  "mem": "512M"
+ },
+ "n": 200,
+ "startup_s": 12.4,
+ "ready": {
+  "ok": true
+ },
+ "mem_after_load": {
+  "VmHWM": 202.1,
+  "VmRSS": 173.6
+ },
+ "mem_after_50": {
+  "VmHWM": 210.5,
+  "VmRSS": 197.2
+ },
+ "mem_after_all": {
+  "VmHWM": 241.7,
+  "VmRSS": 198.7
+ },
+ "rss_growth_50_to_end_mb": 1.5,
+ "latency": {
+  "2": {
+   "n": 48,
+   "p50_ms": 402,
+   "p95_ms": 2065
+  },
+  "21+": {
+   "n": 52,
+   "p50_ms": 1348,
+   "p95_ms": 2195
+  },
+  "3-5": {
+   "n": 50,
+   "p50_ms": 401,
+   "p95_ms": 2353
+  },
+  "6-20": {
+   "n": 50,
+   "p50_ms": 505,
+   "p95_ms": 1507
+  }
+ },
+ "latency_all": {
+  "p50_ms": 600,
+  "p95_ms": 2198
+ },
+ "parity_max_abs_dp_100": 0.0,
+ "accuracy_vs_gold": 0.745
+}

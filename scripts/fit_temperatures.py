@@ -1,7 +1,7 @@
 """M3.5: fit temperatures per (type x bucket) on the served INT8 logits of calib-dev; report ECE on calib-holdout.
 
 Usage: python scripts/fit_temperatures.py --model artifacts/onnx/mayaz_int8.onnx \
-           --out server/artifacts/temperatures.json
+           --out server/artifacts/temperatures-mayaz-32m.json
 Writes the temperatures and <out stem>_report.json (ECE / accuracy / NLL per bucket, before and after, both halves).
 The test split is not used here.
 """
@@ -62,7 +62,7 @@ def main() -> None:
     ap.add_argument("--model", required=True)
     ap.add_argument("--fit", default="data/mayaz_v1/calib_dev.jsonl")
     ap.add_argument("--check", default="data/mayaz_v1/calib_holdout.jsonl")
-    ap.add_argument("--out", default="server/artifacts/temperatures.json")
+    ap.add_argument("--out", default="server/artifacts/temperatures-mayaz-32m.json")
     ap.add_argument("--min-n", type=int, default=50)
     a = ap.parse_args()
     sess = Session(a.model, threads=2)

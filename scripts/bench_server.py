@@ -1,6 +1,7 @@
 """M4.3 / M4.5: run the real server under Render-free limits and measure latency, memory and parity.
 
-Usage: python scripts/bench_server.py --model artifacts/onnx/mayaz_int8.onnx --temps server/artifacts/temperatures.json
+Usage: python scripts/bench_server.py --model artifacts/onnx/mayaz_int8.onnx \
+           --temps server/artifacts/temperatures-mayaz-32m.json
            [--n 200] [--cpu 10%] [--mem 512M] --out runs/bench_int8.json
 The server runs in a systemd user scope (MemoryMax, CPUQuota: the cgroup equivalent of docker --cpus=0.1 -m 512m),
 with uvicorn --workers 1. Requests are bucket-stratified calib items, sent one at a time.

@@ -52,3 +52,17 @@ def quantize_int8(src: str | Path, dst: str | Path, block_size: int = 32, extra_
     ops = [n.op_type for n in out.graph.node]
     return {"quantized": ops.count("MatMulNBits"), "matmul_fp32": ops.count("MatMul"), "excluded": excluded,
             "block_size": block_size, "bits": 8, "accuracy_level": 1, "symmetric": True}
+
+
+def quantize_embed4(src: str | Path, dst: str | Path, block_size: int = 32) -> dict:
+    """Second pass on an INT8 model: the token-embedding Gather becomes 4-bit GatherBlockQuantized (onnxruntime
+    quantizes Gather to 4 bits only). Other Gathers read shapes, have no constant weight, and are left alone."""
+    m = onnx.load(str(src))
+    cfg = mnb.DefaultWeightOnlyQuantConfig(block_size=block_size, is_symmetric=True, accuracy_level=1, bits=4,
+                                           op_types_to_quantize=("Gather",), quant_axes=(("Gather", 1),))
+    q = mnb.MatMulNBitsQuantizer(m, block_size=block_size, is_symmetric=True, accuracy_level=1,
+                                 op_types_to_quantize=("Gather",), quant_axes=(("Gather", 1),), algo_config=cfg)
+    q.process()
+    q.model.save_model_to_file(str(dst), use_external_data_format=False)
+    ops = [n.op_type for n in onnx.load(str(dst)).graph.node]
+    return {"embeddings": ops.count("GatherBlockQuantized"), "bits": 4, "block_size": block_size, "symmetric": True}

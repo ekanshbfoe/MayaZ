@@ -6,7 +6,7 @@ import onnx
 import pytest
 import torch
 
-from mayaz.export.onnx import export_onnx, quantize_int8
+from mayaz.export.onnx import export_onnx, quantize_embed4, quantize_int8
 from mayaz.model.decision import MayaZ
 from mayaz.model.encoder import tiny_config
 from mayaz.model.render import TextEncoder, collate, render_item
@@ -84,6 +84,32 @@ def test_int8_agrees_with_fp32_on_fixtures(model, items, fp32, tmp_path):
     q, f = Session(out), Session(fp32)
     tok = TextEncoder()
     agree = [np.argmax(q.logits(b)) == np.argmax(f.logits(b))
+             for b in (collate([render_item(it, tok)]) for it in items)]
+    assert np.mean(agree) >= 0.9
+
+
+def test_embed4_quantizes_only_the_token_embedding(fp32, tmp_path):
+    i8, e4 = tmp_path / "q.onnx", tmp_path / "e4.onnx"
+    quantize_int8(fp32, i8)
+    info = quantize_embed4(i8, e4)
+    m, before = onnx.load(str(e4)), onnx.load(str(i8))
+    ops = [n.op_type for n in m.graph.node]
+    gbq = [n for n in m.graph.node if n.op_type == "GatherBlockQuantized"]
+    assert len(gbq) == info["embeddings"] == 1
+    weights = {t.name: t for t in m.graph.initializer}
+    assert weights[gbq[0].input[0]].data_type in (onnx.TensorProto.INT4, onnx.TensorProto.UINT4)
+    assert ops.count("MatMulNBits") == [n.op_type for n in before.graph.node].count("MatMulNBits")
+    assert "tok_embeddings.weight" not in {t.name.split("encoder.embeddings.")[-1] for t in m.graph.initializer}
+    assert e4.stat().st_size < i8.stat().st_size
+
+
+def test_embed4_agrees_with_int8_on_fixtures(items, fp32, tmp_path):
+    i8, e4 = tmp_path / "q.onnx", tmp_path / "e4.onnx"
+    quantize_int8(fp32, i8)
+    quantize_embed4(i8, e4)
+    q, e = Session(i8), Session(e4)
+    tok = TextEncoder()
+    agree = [np.argmax(q.logits(b)) == np.argmax(e.logits(b))
              for b in (collate([render_item(it, tok)]) for it in items)]
     assert np.mean(agree) >= 0.9
 

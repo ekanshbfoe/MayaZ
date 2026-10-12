@@ -1,0 +1,87 @@
+{
+ "tiers": {
+  "mayaz-17m": {
+   "ckpt": "artifacts/s17_cf5/ckpt_222810.pt",
+   "backbone": "jhu-clsp/ettin-encoder-17m",
+   "role": "ultra-light tier for browsers and edge devices; distilled from MayaZ-68M (cross-fit teachers, 5 epochs).",
+   "served": "fp32 on the server; INT8 + int8 embeddings (18.7 MB) in the browser",
+   "onnx": {
+    "fp32": "artifacts/onnx17/mayaz_fp32.onnx",
+    "int8": "artifacts/onnx17/mayaz_int8.onnx",
+    "int8_embed8": "artifacts/onnx17/mayaz_int8_embed8.onnx"
+   },
+   "temperatures": "server/artifacts/temperatures-mayaz-17m.json",
+   "metrics": {
+    "internal test accuracy (2,485 items)": "0.781",
+    "typed-decisions benchmark (2,000)": "0.740",
+    "public eval sets, non-subjective micro": "0.728",
+    "calib-holdout accuracy": "0.776",
+    "ECE after temperatures (calib-holdout; all, 2, 3-5, 6-20, 21+)": "all 0.033, 2 0.043, 3-5 0.054, 6-20 0.065, 21+ 0.091",
+    "argmax flips when options are shuffled": "0.01%",
+    "prompt-injection / jailbreak detection": "0.699 / 0.985"
+   },
+   "bench": {
+    "served file": "fp32, 67.6 MB",
+    "latency p50 / p95": "0.60 s / 2.20 s",
+    "peak memory": "242 MB",
+    "browser (Node WASM, 1 thread) p50": "~0.1 s"
+   },
+   "limits": "Weaker than 32M/68M at prompt-injection detection (.699 on 73 items); prefer a larger tier for safety filtering. Subjective tasks (emotions, review stars) stay near 0.5 accuracy, as for every tier. ECE in the 6-20 and 21+ buckets is above 0.05."
+  },
+  "mayaz-32m": {
+   "ckpt": "artifacts/v1_baseline/ckpt_133686.pt",
+   "backbone": "jhu-clsp/ettin-encoder-32m",
+   "role": "balanced production tier and the API default (the frozen v1 model; a distilled 32M did not beat it on held-out data).",
+   "served": "fp32",
+   "onnx": {
+    "fp32": "artifacts/onnx/mayaz_fp32.onnx",
+    "int8": "artifacts/onnx/mayaz_int8.onnx"
+   },
+   "temperatures": "server/artifacts/temperatures-mayaz-32m.json",
+   "metrics": {
+    "internal test accuracy (2,485 items)": "0.781",
+    "typed-decisions benchmark (2,000)": "0.732",
+    "public eval sets, non-subjective micro": "0.737",
+    "calib-holdout accuracy": "0.785",
+    "ECE after temperatures (calib-holdout; all, 2, 3-5, 6-20, 21+)": "all 0.033, 2 0.047, 3-5 0.049, 6-20 0.051, 21+ 0.069",
+    "argmax flips when options are shuffled": "0.03%",
+    "prompt-injection / jailbreak detection": "0.822 / 0.992"
+   },
+   "bench": {
+    "served file": "fp32, 129.5 MB",
+    "latency p50 / p95": "1.50 s / 5.31 s",
+    "peak memory": "353 MB",
+    "browser (Node WASM, 1 thread) p50": "~0.3 s"
+   },
+   "limits": "Misses the 0.77 typed-decisions target (.732). Subjective tasks stay near 0.5. ECE in the 3-5 and 21+ buckets is above 0.05."
+  },
+  "mayaz-68m": {
+   "ckpt": "artifacts/f68_v1/ckpt_133686.pt",
+   "backbone": "jhu-clsp/ettin-encoder-68m",
+   "role": "flagship and distillation teacher; the most accurate tier.",
+   "served": "INT8 + int8 embeddings (78.2 MB)",
+   "onnx": {
+    "fp32": "artifacts/onnx68_e8/mayaz_fp32.onnx",
+    "int8": "artifacts/onnx68_e8/mayaz_int8.onnx",
+    "int8_embed8": "artifacts/onnx68_e8/mayaz_int8_embed8.onnx"
+   },
+   "temperatures": "server/artifacts/temperatures-mayaz-68m.json",
+   "metrics": {
+    "internal test accuracy (2,485 items)": "0.813",
+    "typed-decisions benchmark (2,000)": "0.763",
+    "public eval sets, non-subjective micro": "0.809",
+    "calib-holdout accuracy": "0.807",
+    "ECE after temperatures (calib-holdout; all, 2, 3-5, 6-20, 21+)": "all 0.029, 2 0.039, 3-5 0.053, 6-20 0.059, 21+ 0.076",
+    "argmax flips when options are shuffled": "0.01%",
+    "prompt-injection / jailbreak detection": "0.808 / 0.981"
+   },
+   "bench": {
+    "served file": "INT8 + embed8, 78.2 MB",
+    "latency p50 / p95": "6.35 s / 17.7 s (CPU-bound at 0.1 vCPU)",
+    "peak memory": "367 MB",
+    "browser (Node WASM, 1 thread) p50": "~1.0 s"
+   },
+   "limits": "Slow on 0.1 vCPU (p95 ~18 s): use a paid instance or the browser package for interactive use. Misses the 0.77 typed-decisions target by 0.65 pt (.764). ECE in the 3-5, 6-20 and 21+ buckets is above 0.05."
+  }
+ }
+}

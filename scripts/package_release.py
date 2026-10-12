@@ -66,7 +66,7 @@ A small decision model: given a state (text or JSON), a question and 2–256 opt
 probability for every option. One encoder pass scores all options side by side (parallel option layout, shared
 position ids), so option order does not matter (shuffle flips ≈ 0.01–0.03%).
 
-- Backbone: `{cfg['backbone']}` (MIT), {cfg['params']:,} parameters, plus the MayaZ decision head.
+- Backbone: `{cfg['backbone']}` (MIT), {cfg['params']:,} parameters in total (encoder + MayaZ decision head).
 - Role in the family: {spec['role']}
 - Served variant on CPU: `{spec['served']}`.
 

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MayaZ in the browser</title>
+<script type="importmap">
+{ "imports": {
+  "onnxruntime-web": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort.wasm.min.mjs",
+  "@huggingface/tokenizers": "https://cdn.jsdelivr.net/npm/@huggingface/tokenizers@0.2.0/dist/tokenizers.mjs"
+} }
+</script>
+<style>
+  :root { --bg: #fafaf9; --fg: #1c1917; --muted: #78716c; --line: #e7e5e4; --accent: #2563eb; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1c1917; --fg: #f5f5f4; --muted: #a8a29e; --line: #44403c; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+  label { display: block; margin-top: 14px; color: var(--muted); font-size: 13px; }
+  textarea, input, select { width: 100%; box-sizing: border-box; padding: 8px; margin-top: 4px; font: inherit;
+    background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; }
+  button { margin-top: 16px; padding: 8px 16px; font: inherit; color: #fff; background: var(--accent); border: 0;
+    border-radius: 6px; cursor: pointer; }
+  .bar { height: 8px; background: var(--accent); border-radius: 4px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+  td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  #status { color: var(--muted); margin-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MayaZ decision model</h1>
+  <p>Runs entirely in your browser (ONNX Runtime Web, WASM). Pick a tier; the model downloads once.</p>
+  <label>Model files base URL (folder holding the tier's onnx, tokenizer.json, temperatures.json)
+    <input id="base" value="../release/"></label>
+  <label>Tier <select id="tier">
+    <option value="mayaz-17m">MayaZ-17M</option>
+    <option value="mayaz-32m" selected>MayaZ-32M</option>
+    <option value="mayaz-68m">MayaZ-68M</option></select></label>
+  <label>Variant <select id="variant">
+    <option value="int8_embed8">INT8 + int8 embeddings (smallest)</option>
+    <option value="int8">INT8</option><option value="fp32">fp32</option></select></label>
+  <label>Type <select id="type"><option>choice</option><option>noul</option><option>score</option></select></label>
+  <label>State <textarea id="state" rows="3">My card was charged twice for the same order.</textarea></label>
+  <label>Question <input id="question" value="What does the customer want?"></label>
+  <label>Options, one per line ("key" or "key: description")
+    <textarea id="options" rows="4">refund: money back for the duplicate charge
+cancel_order
+greeting</textarea></label>
+  <button id="go">Decide</button>
+  <div id="status"></div>
+  <table id="out"></table>
+</main>
+<script type="module">
+import { MayaZ } from "./src/mayaz.js";
+const $ = (id) => document.getElementById(id);
+const cache = {};
+async function model() {
+  const key = `${$("tier").value}/${$("variant").value}`;
+  if (!cache[key]) {
+    const dir = `${$("base").value.replace(/\/?$/, "/")}${$("tier").value}/`;
+    $("status").textContent = `Loading ${key} ...`;
+    const [tokenizer, temperatures] = await Promise.all(
+      ["tokenizer.json", "temperatures.json"].map((f) => fetch(dir + f).then((r) => r.json())));
+    cache[key] = await MayaZ.load({ model: `${dir}mayaz_${$("variant").value}.onnx`, tokenizer, temperatures,
+      wasmPaths: "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/" });
+  }
+  return cache[key];
+}
+$("go").onclick = async () => {
+  try {
+    const m = await model();
+    const opts = $("options").value.split("\n").map((l) => l.trim()).filter(Boolean)
+      .map((l) => { const i = l.indexOf(":"); return i < 0 ? [l] : [l.slice(0, i).trim(), l.slice(i + 1).trim()]; });
+    const t0 = performance.now();
+    const r = await m.decide($("type").value, $("state").value, $("question").value, opts);
+    $("status").textContent = `${r.choice} (${(100 * r.confidence).toFixed(1)}%) in ${Math.round(performance.now() - t0)} ms`;
+    $("out").replaceChildren(...Object.entries(r.probabilities).sort((a, b) => b[1] - a[1]).map(([k, p]) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${k.replace(/</g, "&lt;")}</td><td style="width:50%"><div class="bar" style="width:${100 * p}%"></div></td><td>${(100 * p).toFixed(1)}%</td>`;
+      return tr;
+    }));
+  } catch (e) { $("status").textContent = `Error: ${e.message}`; }
+};
+</script>
+</body>
+</html>

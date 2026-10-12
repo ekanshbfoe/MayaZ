@@ -1,0 +1,26 @@
+{
+ "train": 44562,
+ "in": {
+  "train_acc": 0.928167496970513,
+  "calib_dev_acc": 0.8334600760456273,
+  "seconds": 112
+ },
+ "cf": [
+  {
+   "half": 0,
+   "train": 22118,
+   "heldout": 22444,
+   "heldout_acc": 0.7833719479593655,
+   "calib_dev_acc": 0.7859315589353613,
+   "seconds": 979
+  },
+  {
+   "half": 1,
+   "train": 22444,
+   "heldout": 22118,
+   "heldout_acc": 0.7887693281490189,
+   "calib_dev_acc": 0.8060836501901141,
+   "seconds": 1863
+  }
+ ]
+}

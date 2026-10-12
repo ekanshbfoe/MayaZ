@@ -1,0 +1,21 @@
+{
+ "alpha": 0.5,
+ "tau": 2.0,
+ "train": 44562,
+ "v1": {
+  "mean_gold_target": 0.7813,
+  "teacher_argmax_not_gold": null
+ },
+ "kd_in": {
+  "retargeted": 44562,
+  "missing_teacher": 0,
+  "mean_gold_target": 0.6895,
+  "teacher_argmax_not_gold": 0.0717
+ },
+ "kd_cf": {
+  "retargeted": 44562,
+  "missing_teacher": 0,
+  "mean_gold_target": 0.6629,
+  "teacher_argmax_not_gold": 0.2139
+ }
+}

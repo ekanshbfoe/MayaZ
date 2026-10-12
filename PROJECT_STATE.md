@@ -238,3 +238,11 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   (< 99%) and mean |dp| .028 (> .02): misses two gates at block 32; block 16 next.
 - Step 6: web/ (onnxruntime-web 1.30.0, @huggingface/tokenizers 0.2.0) parity on 32m INT8, 203 items incl. edge
   cases: tokens identical, argmax identical, max |dp| 2.6e-6, Node WASM p50 543 ms.
+- 2026-10-12 11:45 Step 4 (embeddings): embed4 (4-bit GatherBlockQuantized) misses the >= 99% vs fp32 gate on both
+  tiers (32m 96.0% at block 32 / 96.75% at 16, acc −0.5 pt at 16; 68m 98.0% / 98.25%). Added embed8 (int8 rows,
+  per-row scale, standard ops only): 68m 78.2 MB (from 152), 99.5% vs fp32 = INT8 alone, all gates pass;
+  32m 36.5 MB, 98.75% at n = 400 = INT8 alone (embeddings add no error); n = 1000 re-gate running.
+- K1 done (Kaggle `mayaz-train-teacher`, 1,863 s): T-in train acc .928 (in-sample), calib-dev .833;
+  T-cf half teachers held-out .783 / .789 (calib-dev .786 / .806). build_distil (α .5, τ 2): mean gold target
+  .781 → .690 (kd_in) / .663 (kd_cf); teacher argmax ≠ gold 7.2% (in) / 21.4% (cf). K2 launched
+  (`mayaz-train-students`, dataset mayaz-kd). GPU 18.3 h used before K2.

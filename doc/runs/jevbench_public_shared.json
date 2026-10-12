@@ -1,0 +1,142 @@
+{
+ "label": "Self-run on JevBench public items, unofficial",
+ "harness_sha": "7625ecb1b075cfe4d09d34141d353325825eea1d",
+ "truncation": {
+  "n_truncated": 53,
+  "by_file": {
+   "hard": 53
+  },
+  "state_tokens": {
+   "p50": 28.0,
+   "max": 3513
+  },
+  "kept_fraction_when_cut": 0.34834292419155305
+ },
+ "contamination": {
+  "corpus_files": 18,
+  "flagged": [],
+  "n_flagged": 0,
+  "max_jaccard": 0.21052631578947367,
+  "max_containment": 0.36363636363636365,
+  "rule": "flag if word-5-gram Jaccard >= 0.3 or >= 50% of the item's 5-grams appear in one MayaZ text"
+ },
+ "laya_public_per_item": {
+  "overall": 0.5844155844155844,
+  "by_type": {
+   "choice": 0.5683453237410072,
+   "noul": 0.581081081081081,
+   "score": 0.7222222222222222
+  },
+  "by_file": {
+   "original": 0.6944444444444444,
+   "easy": 0.9583333333333334,
+   "hard": 0.35135135135135137
+  },
+  "noul": {
+   "acc_on_yes_gold": 0.7714285714285715,
+   "acc_on_no_gold": 0.41025641025641024,
+   "balanced_accuracy": 0.5908424908424909,
+   "pred_yes_rate": 0.6756756756756757
+  }
+ },
+ "paired_vs_laya": {
+  "mayaz-17m": {
+   "vs_laya_all": {
+    "mayaz": 0.42424242424242425,
+    "laya": 0.5844155844155844,
+    "mcnemar_p": 0.00034099780128697693
+   },
+   "vs_laya_noul": {
+    "mayaz": 0.44594594594594594,
+    "laya": 0.581081081081081,
+    "mcnemar_p": 0.13249816396273673
+   }
+  },
+  "mayaz-32m": {
+   "vs_laya_all": {
+    "mayaz": 0.43722943722943725,
+    "laya": 0.5844155844155844,
+    "mcnemar_p": 0.0003740220149449215
+   },
+   "vs_laya_noul": {
+    "mayaz": 0.5,
+    "laya": 0.581081081081081,
+    "mcnemar_p": 0.37708558747544885
+   }
+  },
+  "mayaz-68m": {
+   "vs_laya_all": {
+    "mayaz": 0.49783549783549785,
+    "laya": 0.5844155844155844,
+    "mcnemar_p": 0.02862665550873788
+   },
+   "vs_laya_noul": {
+    "mayaz": 0.581081081081081,
+    "laya": 0.581081081081081,
+    "mcnemar_p": 1.0
+   }
+  }
+ },
+ "board_v1.4.2.2": {
+  "Jev 1.13.0": {
+   "public_accuracy": 0.8658008658008658,
+   "sealed_accuracy": 0.36688311688311687,
+   "tiers": {
+    "easy": 1.0,
+    "standard": 0.9895833333333334,
+    "judge": 0.9452054794520548,
+    "hard": 0.740909090909091
+   },
+   "ece_hard": 0.06061111111111118,
+   "p50_s_raw": 0.6524335257709026
+  },
+  "kev 4B": {
+   "public_accuracy": 0.6623376623376623,
+   "sealed_accuracy": 0.22402597402597402,
+   "tiers": {
+    "easy": 1.0,
+    "standard": 0.9166666666666666,
+    "judge": 0.8561643835616438,
+    "hard": 0.42272727272727273
+   },
+   "ece_hard": 0.40195757303003016,
+   "p50_s_raw": 0.5502474755048752
+  },
+  "Laya 421M": {
+   "public_accuracy": 0.5844155844155844,
+   "sealed_accuracy": 0.30844155844155846,
+   "tiers": {
+    "easy": 0.9444444444444444,
+    "standard": 0.7291666666666666,
+    "judge": 0.6917808219178082,
+    "hard": 0.3409090909090909
+   },
+   "ece_hard": 0.20550909090909092,
+   "p50_s_raw": 0.787067785859108
+  },
+  "Von 395M": {
+   "public_accuracy": 0.5714285714285714,
+   "sealed_accuracy": 0.2792207792207792,
+   "tiers": {
+    "easy": 0.9305555555555556,
+    "standard": 0.6875,
+    "judge": 0.684931506849315,
+    "hard": 0.37272727272727274
+   },
+   "ece_hard": null,
+   "p50_s_raw": null
+  },
+  "JevOne": {
+   "public_accuracy": 0.8961038961038961,
+   "sealed_accuracy": 0.33766233766233766,
+   "tiers": {
+    "easy": 1.0,
+    "standard": 0.96875,
+    "judge": 0.9246575342465754,
+    "hard": 0.75
+   },
+   "ece_hard": 0.029812272727272604,
+   "p50_s_raw": 0.08668531733565032
+  }
+ }
+}

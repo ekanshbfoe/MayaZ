@@ -267,3 +267,17 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   peak 176 MB (browser). Temperatures (fp32): holdout ECE all .033; 2 .043, 3-5 .054, 6-20 .065, 21+ .091.
   Web parity (Node WASM) passes for every released variant of all three tiers (|dp| <= 2.6e-6); 17M ~0.1 s/item.
   Registry: mayaz-17m ready (family-v1 asset 633129932). DEPLOY_REPORT and server/README rewritten for the family.
+- 2026-10-12 15:10 Family release built (`scripts/package_release.py`, spec `doc/release/family.json`): release/
+  mayaz-{17m,32m,68m}/ with model.safetensors + config.json, fp32 / INT8 [/ INT8+embed8] ONNX, tokenizer,
+  temperatures, model card, MIT LICENSE, SHA256SUMS; licence/eval-set audit passes; every tier loads from its
+  folder alone (torch and all ONNX variants agree on argmax). Zips uploading to the PRIVATE release family-v1.
+  Public hosting (Hugging Face / public repo) and the live Render deploy still need the user's approval/credentials.
+
+### Family status (2026-10-12)
+| tier | backbone | held-out test | typed_decisions | served (Render free) | p50 / peak | browser |
+|---|---|---|---|---|---|---|
+| MayaZ-17M | ettin-17m, KD from 68M | .781 | .740 | fp32 67.6 MB | 0.60 s / 242 MB | embed8 18.7 MB, ~0.1 s |
+| MayaZ-32M | ettin-32m, v1 | .782 | .732 | fp32 129.5 MB | 1.50 s / 353 MB | INT8 91.7 MB, ~0.5 s |
+| MayaZ-68M | ettin-68m, v1 data | .813 | .764 | INT8+embed8 78.2 MB | 6.35 s / 367 MB | embed8 78.2 MB, ~1 s |
+Open: typed_decisions 0.77 target missed by every tier (best 68M .764); per-bucket ECE > 0.05 in some buckets
+for every tier; embed4 (4-bit embeddings) fails the 99% gate on all tiers; Render deploy (M4.6) needs credentials.

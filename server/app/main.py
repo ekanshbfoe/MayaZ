@@ -1,7 +1,10 @@
 """MayaZ decision API: FastAPI + ONNX Runtime, one worker, one inference thread, no torch.
 
-Config (environment): MAYAZ_MODEL, MAYAZ_TOKENIZER, MAYAZ_TEMPERATURES (paths; default artifacts/ next to app/),
-MAYAZ_MIN_CONFIDENCE (abstain below this max probability, default 0.5).
+Config (environment): MAYAZ_MODEL (a tier from app/models.json: mayaz-17m | mayaz-32m | mayaz-68m, default
+mayaz-32m; or a raw .onnx path), MAYAZ_TOKENIZER, MAYAZ_TEMPERATURES (paths; default artifacts/ next to app/, the
+tier's temperatures file), MAYAZ_MIN_CONFIDENCE (abstain below this max probability, default 0.5),
+MAYAZ_RSS_BUDGET_MB (default 400: above it after loading, /readyz reports not ready with the reason).
+One process serves exactly one tier.
 """
 from __future__ import annotations
 
@@ -18,6 +21,7 @@ from fastapi import FastAPI, Request  # noqa: E402
 
 from app.inference import Model  # noqa: E402
 from app.schemas import DecideRequest, DecideResponse  # noqa: E402
+from app.tiers import default_tier, resolve  # noqa: E402
 
 ART = Path(__file__).resolve().parents[1] / "artifacts"
 log = logging.getLogger("mayaz")
@@ -37,11 +41,15 @@ def _rss_mb() -> float:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     t0 = time.time()
-    app.state.model = Model(os.environ.get("MAYAZ_MODEL", ART / "model.onnx"),
-                            os.environ.get("MAYAZ_TOKENIZER", ART / "tokenizer.json"),
-                            os.environ.get("MAYAZ_TEMPERATURES", ART / "temperatures.json"))
+    tier = resolve(os.environ.get("MAYAZ_MODEL") or default_tier(), ART)
+    app.state.tier = tier
+    app.state.model = Model(tier["model"], os.environ.get("MAYAZ_TOKENIZER", ART / "tokenizer.json"),
+                            os.environ.get("MAYAZ_TEMPERATURES", tier["temperatures"]))
     app.state.min_conf = float(os.environ.get("MAYAZ_MIN_CONFIDENCE", "0.5"))
-    log.info("model loaded in %.2f s, rss %.0f MB", time.time() - t0, _rss_mb())
+    rss, budget = _rss_mb(), float(os.environ.get("MAYAZ_RSS_BUDGET_MB", "400"))
+    app.state.not_ready = f"rss {rss:.0f} MB after loading exceeds budget {budget:.0f} MB" if rss > budget else None
+    log.info("%s loaded in %.2f s, rss %.0f MB%s", tier["tier"], time.time() - t0, rss,
+             f" (NOT READY: {app.state.not_ready})" if app.state.not_ready else "")
     yield
 
 
@@ -56,8 +64,16 @@ def healthz() -> dict:
 
 @app.get("/readyz")
 def readyz(request: Request) -> dict:
+    if request.app.state.not_ready:
+        return {"ok": False, "reason": request.app.state.not_ready}
     r = request.app.state.model.decide(*READY_PROBE)
     return {"ok": abs(sum(r["probabilities"].values()) - 1) < 1e-4}
+
+
+@app.get("/model")
+def model_info(request: Request) -> dict:
+    t = request.app.state.tier
+    return {"model": t["tier"], **{k: v for k, v in t["meta"].items() if k not in ("asset_url", "sha256")}}
 
 
 @app.post("/decide", response_model=DecideResponse)
@@ -67,5 +83,6 @@ def decide(req: DecideRequest, request: Request) -> DecideResponse:
                                        [(o.key, o.description) for o in req.options])
     log.info("decide k=%d tokens=%d ms=%.0f rss=%.0f", len(req.options), r["tokens"], 1000 * (time.time() - t0),
              _rss_mb())  # never the request text
-    return DecideResponse(choice=r["choice"], probabilities=r["probabilities"], confidence=r["confidence"],
+    return DecideResponse(model=request.app.state.tier["tier"], choice=r["choice"],
+                          probabilities=r["probabilities"], confidence=r["confidence"],
                           abstain=r["confidence"] < request.app.state.min_conf)

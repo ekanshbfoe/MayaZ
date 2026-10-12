@@ -11,11 +11,13 @@ COPY src/mayaz/__init__.py src/mayaz/text.py src/mayaz/runtime.py mayaz/
 COPY src/mayaz/model/__init__.py src/mayaz/model/render.py src/mayaz/model/tournament.py mayaz/model/
 COPY src/mayaz/assets/tokenizer.json mayaz/assets/
 COPY server/app app
-COPY server/artifacts/temperatures.json server/artifacts/MODEL_SHA256 artifacts/
+COPY server/artifacts/temperatures-*.json artifacts/
 COPY server/scripts/fetch_model.sh /tmp/
-# Render passes service environment variables to the build as build args.
-ARG MAYAZ_MODEL_URL
+# Render passes service environment variables to the build as build args: MAYAZ_MODEL picks the tier
+# (mayaz-17m | mayaz-32m | mayaz-68m) for both the download and the server.
+ARG MAYAZ_MODEL=mayaz-32m
 ARG MAYAZ_MODEL_TOKEN
-RUN --mount=type=secret,id=MAYAZ_MODEL_TOKEN,required=false sh /tmp/fetch_model.sh artifacts \
+ENV MAYAZ_MODEL=${MAYAZ_MODEL}
+RUN --mount=type=secret,id=MAYAZ_MODEL_TOKEN,required=false sh /tmp/fetch_model.sh artifacts app/models.json \
  && cp mayaz/assets/tokenizer.json artifacts/tokenizer.json
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --no-access-log"]

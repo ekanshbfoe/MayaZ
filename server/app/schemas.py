@@ -55,6 +55,7 @@ class DecideRequest(BaseModel):
 
 
 class DecideResponse(BaseModel):
+    model: str
     choice: str
     probabilities: dict[str, float]
     confidence: float

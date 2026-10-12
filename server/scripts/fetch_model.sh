@@ -1,19 +1,28 @@
 #!/bin/sh
-# Download the served ONNX model at build time and verify it against the pinned sha256 (a mismatch fails the build).
-# MAYAZ_MODEL_URL: direct download URL, e.g. the GitHub release asset API URL
-#   https://api.github.com/repos/ekanshbfoe/MayaZ/releases/assets/631504829  (v1-onnx, mayaz_fp32.onnx)
+# Download the chosen tier's ONNX model at build time and verify its sha256 (a mismatch fails the build).
+# Usage: sh fetch_model.sh ARTIFACTS_DIR REGISTRY_JSON
+# MAYAZ_MODEL: tier name from the registry (default: the registry's "default", mayaz-32m).
+# MAYAZ_MODEL_TOKEN: GitHub token, needed only while the release is private.
 set -eu
 dest="$1"
-want="$(cat "$dest/MODEL_SHA256")"
-: "${MAYAZ_MODEL_URL:?set MAYAZ_MODEL_URL}"
+reg="$2"
+read_reg() {  # tier field
+  python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); t=sys.argv[2] or r["default"]; e=r["tiers"].get(t)
+if e is None: sys.exit("unknown MAYAZ_MODEL %r; choose one of %s" % (t, sorted(r["tiers"])))
+print(t if sys.argv[3] == "tier" else (e.get(sys.argv[3]) or ""))' "$reg" "${MAYAZ_MODEL:-}" "$1"
+}
+tier="$(read_reg tier)"
+url="$(read_reg asset_url)"
+want="$(read_reg sha256)"
+file="$(read_reg file)"
+[ -n "$url" ] && [ -n "$want" ] || { echo "$tier has no released model yet (asset_url/sha256 empty)" >&2; exit 1; }
 tok="${MAYAZ_MODEL_TOKEN:-}"
 [ -f /run/secrets/MAYAZ_MODEL_TOKEN ] && tok="$(cat /run/secrets/MAYAZ_MODEL_TOKEN)"
 if [ -n "$tok" ]; then
-  curl -fL --retry 3 -H "Authorization: Bearer $tok" -H "Accept: application/octet-stream" \
-    -o "$dest/model.onnx" "$MAYAZ_MODEL_URL"
+  curl -fL --retry 3 -H "Authorization: Bearer $tok" -H "Accept: application/octet-stream" -o "$dest/$file" "$url"
 else
-  curl -fL --retry 3 -o "$dest/model.onnx" "$MAYAZ_MODEL_URL"
+  curl -fL --retry 3 -H "Accept: application/octet-stream" -o "$dest/$file" "$url"
 fi
-got="$(sha256sum "$dest/model.onnx" | cut -d' ' -f1)"
-[ "$got" = "$want" ] || { echo "sha256 mismatch: got $got want $want" >&2; exit 1; }
-echo "model ok $got"
+got="$(sha256sum "$dest/$file" | cut -d' ' -f1)"
+[ "$got" = "$want" ] || { echo "sha256 mismatch for $tier: got $got want $want" >&2; exit 1; }
+echo "$tier ok $got"

@@ -1,0 +1,35 @@
+{
+ "default": "mayaz-32m",
+ "tiers": {
+  "mayaz-17m": {
+   "file": "mayaz-17m.onnx",
+   "temperatures": "temperatures-mayaz-17m.json",
+   "backbone": "jhu-clsp/ettin-encoder-17m",
+   "precision": null,
+   "asset_url": null,
+   "sha256": null,
+   "status": "training"
+  },
+  "mayaz-32m": {
+   "file": "mayaz-32m.onnx",
+   "temperatures": "temperatures-mayaz-32m.json",
+   "backbone": "jhu-clsp/ettin-encoder-32m",
+   "params": 33877248,
+   "precision": "fp32",
+   "asset_url": "https://api.github.com/repos/ekanshbfoe/MayaZ/releases/assets/631504829",
+   "sha256": "9e3dea779e8b6381eb6a21417e5df1c770bc5c730ee021f6848a2071bc04c6a1",
+   "bench_512mb_0.1cpu": {"p50_ms": 1501, "p95_ms": 5308, "peak_rss_mb": 353.3},
+   "status": "ready"
+  },
+  "mayaz-68m": {
+   "file": "mayaz-68m.onnx",
+   "temperatures": "temperatures-mayaz-68m.json",
+   "backbone": "jhu-clsp/ettin-encoder-68m",
+   "params": 71688192,
+   "precision": null,
+   "asset_url": null,
+   "sha256": null,
+   "status": "exporting"
+  }
+ }
+}

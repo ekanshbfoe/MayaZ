@@ -45,10 +45,11 @@ code_src = os.path.dirname(glob.glob("/kaggle/input/**/job.json", recursive=True
 shutil.copytree(code_src, CODE, dirs_exist_ok=True)
 job = json.load(open(f"{CODE}/job.json"))
 script = job.get("script", "train")
-marker = {"train_oof": "oof_probe.jsonl", "run_experiments": "v2/train.jsonl"}.get(script, "calib.jsonl")
+marker = {"train_oof": "oof_probe.jsonl", "run_experiments": "v1/train.jsonl",
+          "teacher_logits": "v1/train.jsonl"}.get(script, "calib.jsonl")
 data_dir = os.path.dirname(glob.glob(f"/kaggle/input/**/{marker}", recursive=True)[0])
 if script == "run_experiments":
-    data_dir = os.path.dirname(data_dir)  # the folder holding v1/ and v2/
+    data_dir = os.path.dirname(data_dir)  # the folder holding v1/ and the other data folders
 log("job", job, "data", data_dir)
 os.environ["PYTHONPATH"] = f"{CODE}/src:{CODE}"
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -77,7 +78,11 @@ backbone = snapshot_download(job.get("backbone", "jhu-clsp/ettin-encoder-32m"), 
                              allow_patterns=["config.json", "*.bin", "*.safetensors"])
 args = [f"--data {data_dir}", f"--backbone {backbone}", "--device cuda", f"--epochs {job.get('epochs', 3)}",
         f"--step-samples {job.get('step_samples', 64)}", f"--token-budget {job.get('token_budget', 16384)}"]
-if script == "run_experiments":
+if script == "teacher_logits":
+    ckpt = glob.glob(f"/kaggle/input/**/{job['ckpt_dataset']}*/ckpt_*.pt", recursive=True)[0]
+    args = [f"--data {data_dir}", f"--teacher {ckpt}", f"--backbone {backbone}", f"--out {WORK}/teacher",
+            "--device cuda", f"--token-budget {job.get('token_budget', 16384)}"]
+elif script == "run_experiments":
     json.dump(job["runs"], open(f"{WORK}/runs_spec.json", "w"))
     ckpt = glob.glob("/kaggle/input/**/ckpt_*.pt", recursive=True)[0]
     args = [f"--root {data_dir}", f"--backbone {backbone}", f"--out {WORK}/exp", f"--runs {WORK}/runs_spec.json",

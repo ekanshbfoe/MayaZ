@@ -2,7 +2,7 @@
 
 Usage: python scripts/run_experiments.py --root DATA --backbone B --out OUT --runs RUNS.json [--baseline ckpt.pt]
 DATA holds v1/ and v2/ folders (train*.jsonl, calib_dev.jsonl, calib_holdout.jsonl). RUNS = [{"name", "data": "v1" |
-"v2", "seed", "epochs", "extra": ["train_gen.jsonl"], "backbone": HF id (default: --backbone)}]. Each run
+"v2", "seed", "epochs", "extra": ["train_gen.jsonl"], "backbone": HF id (default: --backbone), "lr_encoder"}]. Each run
 validates on calib_dev only; only its final checkpoint is kept. The greedy soup (scripts/soup.py, calib_dev) uses
 the final checkpoints on the default backbone plus --baseline (a soup needs identical shapes).
 Every candidate also gets calib_holdout predictions, written aside: selection (scripts/select_v2.py) reads calib_dev
@@ -72,6 +72,8 @@ def main() -> None:
                "--val-file", "calib_dev.jsonl", "--token-budget", str(a.token_budget)]
         if extra:
             cmd += ["--extra-train", *extra]
+        if r.get("lr_encoder"):
+            cmd += ["--lr-encoder", str(r["lr_encoder"])]
         print("$", " ".join(cmd), flush=True)
         subprocess.run(cmd, check=True)
         cks = sorted(d.glob("ckpt_*.pt"), key=lambda p: int(p.stem.split("_")[1]))
@@ -82,7 +84,7 @@ def main() -> None:
         (out / "runs.json").write_text(json.dumps(log, indent=1))
     same = {r["name"] for r in log if not r.get("backbone")}
     ingredients = [str(p) for n, p in finals.items() if n in same] + ([a.baseline] if a.baseline else [])
-    subprocess.run([sys.executable, str(HERE / "soup.py"), *ingredients, "--data", str(root / "v2"), "--out",
+    subprocess.run([sys.executable, str(HERE / "soup.py"), *ingredients, "--data", str(root / "v1"), "--out",
                     str(out / "soup"), "--device", a.device], check=True)
     cands = {**finals, "soup": out / "soup" / "soup.pt"}
     if a.baseline:

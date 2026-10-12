@@ -1,6 +1,6 @@
 """Stage the private code dataset + kernel for a Kaggle training job.
 
-Usage: python scripts/kaggle_stage_train.py smoke|full|oof|heldout|exp [--ckpt-dataset NAME]
+Usage: python scripts/kaggle_stage_train.py smoke|full|oof|heldout|exp|teacher|students [--ckpt-dataset NAME]
 Then:  kaggle datasets create|version -p data/kaggle/train_code -r zip
        kaggle kernels push -p data/kaggle/train_kernel
 smoke = 200 optimizer steps, validation at the end only (≤ 15 min); full = 3 epochs, validation every 20k samples;
@@ -8,7 +8,10 @@ oof = 5-fold out-of-fold students on mayaz-v2-work (scripts/build_oof_probe.py),
 heldout = M3.6, the frozen v1 checkpoint on test + eval sets (user-approved), ~15 min; --ckpt-dataset evaluates the
 checkpoint of another private dataset instead (family K3: mayaz-68m-f68v1), as kernel mayaz-train-heldout-<NAME>;
 exp = V2.8 runs E0/E3/E5/E7 + 68m fallback (F68) + greedy soup + calib predictions on mayaz-v2
-(scripts/stage_v2_data.py), ~2.5 h.
+(scripts/stage_v2_data.py), ~2.5 h;
+teacher = family K1, scripts/teacher_logits.py: the frozen 68M (mayaz-68m-f68v1) on v1 train (in-sample) plus two
+cross-fit 68m halves, ~0.7 h;
+students = family K2, distilled 32m / 17m runs on mayaz-kd (scripts/build_distil.py) via run_experiments, ~1.6 h.
 """
 from __future__ import annotations
 
@@ -32,9 +35,22 @@ JOBS = {"smoke": {"epochs": 1, "max_steps": 200, "eval_every": 10**9},
             {"name": "E5_s1", "data": "v2", "seed": 1, "extra": ["train_gen.jsonl"]},
             {"name": "E7_s0", "data": "v2", "seed": 0, "epochs": 5},
             {"name": "F68_v1", "data": "v1", "seed": 0, "backbone": "jhu-clsp/ettin-encoder-68m"},
-            {"name": "F68_v2", "data": "v2", "seed": 0, "backbone": "jhu-clsp/ettin-encoder-68m"}]}}
-DATA_DS = {"smoke": "mayaz-v1", "full": "mayaz-v1", "oof": "mayaz-v2-work", "heldout": "mayaz-v1", "exp": "mayaz-v2"}
-EXTRA_DS = {"heldout": ["mayaz-v1-baseline"], "exp": ["mayaz-v1-baseline"]}
+            {"name": "F68_v2", "data": "v2", "seed": 0, "backbone": "jhu-clsp/ettin-encoder-68m"}]},
+        "teacher": {"script": "teacher_logits", "backbone": "jhu-clsp/ettin-encoder-68m",
+                    "ckpt_dataset": "mayaz-68m-f68v1"},
+        "students": {"script": "run_experiments", "runs": [
+            {"name": "S32_in", "data": "kd_in", "seed": 0},
+            {"name": "S32_cf", "data": "kd_cf", "seed": 0},
+            {"name": "S32_cf5", "data": "kd_cf", "seed": 0, "epochs": 5},
+            {"name": "S17_v1", "data": "v1", "seed": 0, "backbone": "jhu-clsp/ettin-encoder-17m", "lr_encoder": 1e-4},
+            {"name": "S17_cf", "data": "kd_cf", "seed": 0, "backbone": "jhu-clsp/ettin-encoder-17m",
+             "lr_encoder": 1e-4},
+            {"name": "S17_cf5", "data": "kd_cf", "seed": 0, "epochs": 5, "backbone": "jhu-clsp/ettin-encoder-17m",
+             "lr_encoder": 1e-4}]}}
+DATA_DS = {"smoke": "mayaz-v1", "full": "mayaz-v1", "oof": "mayaz-v2-work", "heldout": "mayaz-v1", "exp": "mayaz-v2",
+           "teacher": "mayaz-v2", "students": "mayaz-kd"}
+EXTRA_DS = {"heldout": ["mayaz-v1-baseline"], "exp": ["mayaz-v1-baseline"], "teacher": ["mayaz-68m-f68v1"],
+            "students": ["mayaz-v1-baseline"]}
 
 
 def main(mode: str, ckpt_dataset: str | None = None) -> None:
@@ -45,7 +61,8 @@ def main(mode: str, ckpt_dataset: str | None = None) -> None:
     for d in ("src", "tests"):
         shutil.copytree(ROOT / d, ds / d, ignore=ignore)
     (ds / "scripts").mkdir()
-    for script in ("train.py", "train_oof.py", "evaluate_heldout.py", "run_experiments.py", "soup.py"):
+    for script in ("train.py", "train_oof.py", "evaluate_heldout.py", "run_experiments.py", "soup.py",
+                   "teacher_logits.py"):
         shutil.copy(ROOT / "scripts" / script, ds / "scripts")
     shutil.copy(ROOT / "pyproject.toml", ds)
     job = {"mode": mode, **JOBS[mode]}

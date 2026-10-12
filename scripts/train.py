@@ -38,6 +38,7 @@ def main() -> None:
     ap.add_argument("--token-budget", type=int, default=16384)
     ap.add_argument("--limit-train", type=int, default=None)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--lr-encoder", type=float, default=None, help="encoder learning rate (default: TrainConfig's)")
     ap.add_argument("--val-file", default="calib.jsonl", help="validation file inside --data (v2: calib_dev.jsonl)")
     ap.add_argument("--extra-train", nargs="*", default=[], help="more training files inside --data (train_gen.jsonl)")
     a = ap.parse_args()
@@ -64,7 +65,8 @@ def main() -> None:
         enc = load_encoder(a.backbone)
         model = MayaZ(enc.cfg, encoder=enc)
     cfg = TrainConfig(epochs=a.epochs, step_samples=a.step_samples, token_budget=a.token_budget,
-                      eval_every_samples=a.eval_every, seed=a.seed)
+                      eval_every_samples=a.eval_every, seed=a.seed,
+                      **({"lr_encoder": a.lr_encoder} if a.lr_encoder else {}))
     step_losses: list[float] = []
     hist = train(model, train_ex, val_ex, cfg, out, a.device, max_steps=a.max_steps,
                  log=lambda msg: print(msg, flush=True), on_step=step_losses.append)

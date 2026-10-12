@@ -229,3 +229,12 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   VmHWM 429 MB (> 400 MB budget); startup 17.5 s; parity exact. 32m fp32 for comparison: p50 1.5 s, p95 5.3 s,
   peak 353 MB. → 68m is +2.2 pt but ~4x slower and over the memory budget: user decision.
   Files: doc/runs/v2_68m_{export_report,bench_int8}.json.
+- 2026-10-12 11:05 Family plan approved (rev 2: K3 first; single-service Render; embed4 all tiers; web for all tiers).
+  K3 (68M held-out, once): internal test .8133 vs v1-32m .7815 (+3.18 pt, paired 95% CI +1.81..+4.59);
+  typed_decisions .7635 vs .732 (+3.15, CI +1.40..+4.85); non-subjective eval micro .809 vs .737. No calib→test drop
+  (.807 → .813). Decision rule met → distillation proceeds. 68M still misses typed-decisions 0.77 (by 0.65 pt).
+  Shuffle flips 1/7,455. Report: doc/EVAL_REPORT_68m.md.
+- Step 4: embed4 on 32m: 29.4 MB (from 91.7 INT8 / 129.5 fp32), accuracy .775 = .775, but agreement vs fp32 96.0%
+  (< 99%) and mean |dp| .028 (> .02): misses two gates at block 32; block 16 next.
+- Step 6: web/ (onnxruntime-web 1.30.0, @huggingface/tokenizers 0.2.0) parity on 32m INT8, 203 items incl. edge
+  cases: tokens identical, argmax identical, max |dp| 2.6e-6, Node WASM p50 543 ms.

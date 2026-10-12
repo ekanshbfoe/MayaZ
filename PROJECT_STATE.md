@@ -205,3 +205,7 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
   Teacher temperatures: choice 4.76; noul and score hit the 8.0 grid ceiling (the 14B is very over-confident on
   those). test / calib_dev / calib_holdout byte-identical to v1. GPU used 15.6 h; generate still running
   (11 h budget).
+- 2026-10-12 06:05 User (verbatim): "I choose Option 2. Start the v2 training job right now using the cleaned
+  dataset so we stay under the 20-hour quota. Let the minimal-pairs generator finish in the background".
+  V2.8 kernel `oceanhave/mayaz-train-exp` launched (datasets mayaz-code, mayaz-v2, mayaz-v1-baseline): E0 x2, E3 x3,
+  E7, F68_v1, F68_v2, greedy soup; E5 auto-skips (no train_gen yet).

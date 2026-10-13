@@ -6,6 +6,11 @@ RELEASE_DIR holds one folder per tier (RELEASE_DIR/mayaz-68m/tokenizer.json, ...
 is loaded in the main process and one forward pass is run (preflight); any failure exits with status 1. A worker
 whose model fails to load records the error and every item it receives raises it, so pool.map fails fast instead of
 the pool re-spawning crashed initializers forever. --limit N scores only the first N items (smoke test).
+Checkpointing: predictions stream to OUT/preds_<tier>_<sfx>.jsonl as they arrive (flushed every 50). At --deadline
+(unix time; the Kaggle runner sets start + 11 h, under Kaggle's 12 h limit) scoring stops, the recheck runs on what
+was scored, run_<tier>_<sfx>.json records complete=false and the remaining count, and the job exits 0 so Kaggle
+keeps the output. A continuation (--part N, --done <earlier output dirs>) scores only the missing items; sfx is
+s<shard> for part 0 and s<shard>_p<N> after, so K5 merges every part (and fails on duplicates or gaps).
 Inference path = the shipped server code: app.inference.Model.decide (renderer, ONNX Runtime CPU session with one
 thread, temperatures, tournament above 64 options), one item at a time; no HTTP. `--workers` processes each hold
 their own single-threaded session; items go to shards by a hash of the item id, so every item's result is
@@ -110,16 +115,52 @@ def _score(it: dict) -> dict:
             "tokens": r["tokens"], "state_tokens": full, "state_kept": kept, "ms": round(ms, 2)}
 
 
-def run(items: list[dict], rel: str, tier: str, workers: int) -> list[dict]:
-    out, t0 = [], time.time()
+def consume(results, total: int, sink, deadline: float, tier: str, clock=time.time) -> tuple[list[dict], bool]:
+    """Write each result to `sink` as it arrives; stop once `clock()` passes `deadline` (0 = none).
+    Returns (results, finished)."""
+    out, t0 = [], clock()
+    for r in results:
+        out.append(r)
+        sink.write(json.dumps(r) + "\n")
+        if len(out) % 50 == 0:
+            sink.flush()
+        if len(out) % 1000 == 0:
+            rate = len(out) / max(clock() - t0, 1e-9)
+            log(f"{tier}: {len(out)}/{total} items, {rate:.2f} items/s, eta {(total - len(out)) / rate / 60:.0f} min")
+        if deadline and clock() >= deadline and len(out) < total:
+            sink.flush()
+            log(f"{tier}: time budget reached after {len(out)}/{total} items; stopping (results kept)")
+            return out, False
+    sink.flush()
+    return out, True
+
+
+def run(items: list[dict], rel: str, tier: str, workers: int, sink=None, deadline: float = 0.0):
+    """Score items in a fresh pool. With a sink, results stream to it and the pool stops at the deadline."""
     with get_context("spawn").Pool(workers, initializer=_init, initargs=(rel, tier)) as pool:
-        for r in pool.imap_unordered(_score, items, chunksize=8):
-            out.append(r)
-            if len(out) % 1000 == 0:
-                rate = len(out) / (time.time() - t0)
-                log(f"{tier}: {len(out)}/{len(items)} items, {rate:.2f} items/s, "
-                    f"eta {(len(items) - len(out)) / rate / 60:.0f} min")
-    return sorted(out, key=lambda r: r["id"])
+        it = pool.imap_unordered(_score, items, chunksize=8)
+        if sink is None:
+            return sorted(it, key=lambda r: r["id"]), True
+        res, finished = consume(it, len(items), sink, deadline, tier)
+        if not finished:
+            pool.terminate()
+    return sorted(res, key=lambda r: r["id"]), finished
+
+
+def suffix(shard: int, part: int) -> str:
+    return f"s{shard}" if part == 0 else f"s{shard}_p{part}"
+
+
+def done_ids(dirs: list[str], tier: str, shard: int) -> set[str]:
+    """Item ids already scored for this tier and shard by earlier parts (their preds_<tier>_s<shard>*.jsonl)."""
+    ids: set[str] = set()
+    for d in dirs:
+        for p in sorted(Path(d).rglob(f"preds_{tier}_s{shard}*.jsonl")):
+            assert_not_sealed(p)
+            for line in open(p):
+                if line.strip():
+                    ids.add(json.loads(line)["id"])
+    return ids
 
 
 def main() -> None:
@@ -131,6 +172,9 @@ def main() -> None:
     ap.add_argument("--n-shards", type=int, default=1)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--deadline", type=float, default=0.0, help="unix time after which scoring stops (0 = none)")
+    ap.add_argument("--part", type=int, default=0, help="continuation number; names the output files")
+    ap.add_argument("--done", nargs="*", default=[], help="output dirs of earlier parts; their items are skipped")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     out = Path(a.out)
@@ -140,27 +184,41 @@ def main() -> None:
         items = items[:a.limit]
     preflight(a.release, a.tiers, items[0])
     import onnxruntime
+    sfx = suffix(a.shard, a.part)
     for tier in a.tiers:
+        done = done_ids(a.done, tier, a.shard)
+        todo = [it for it in items if it["id"] not in done]
+        info = {"label": LABEL, "tier": tier, "shard": a.shard, "n_shards": a.n_shards, "part": a.part,
+                "shard_items": len(items), "done_before": len(items) - len(todo), "limit": a.limit,
+                "workers": a.workers, "served_file": SERVED[tier], "onnxruntime": onnxruntime.__version__,
+                "python": sys.version.split()[0], "cpu_count": os.cpu_count()}
+        if not todo:
+            log(f"{tier}: all {len(items)} items already scored by earlier parts")
+            continue
+        if a.deadline and time.time() >= a.deadline:
+            log(f"{tier}: time budget already used; {len(todo)} items left for the next part")
+            info |= {"items": 0, "complete": False, "remaining": len(todo)}
+            (out / f"run_{tier}_{sfx}.json").write_text(json.dumps(info, indent=1))
+            continue
         t0 = time.time()
-        log(f"{tier}: shard {a.shard}/{a.n_shards}, {len(items)} items, {a.workers} workers")
-        res = run(items, a.release, tier, a.workers)
+        log(f"{tier}: shard {a.shard}/{a.n_shards} part {a.part}, {len(todo)} items "
+            f"({len(items) - len(todo)} done before), {a.workers} workers")
+        with open(out / f"preds_{tier}_{sfx}.jsonl", "w") as f:
+            res, finished = run(todo, a.release, tier, a.workers, sink=f, deadline=a.deadline)
         secs = time.time() - t0
-        recheck = [it for it in items if bucket_of(it["id"], 50, "recheck") == 0] or items[:1]
-        again = {r["id"]: r for r in run(list(reversed(recheck)), a.release, tier, max(1, a.workers - 1))}
+        scored = {r["id"] for r in res}
+        recheck = [it for it in todo if it["id"] in scored and bucket_of(it["id"], 50, "recheck") == 0] \
+            or [it for it in todo if it["id"] in scored][:1]
+        again = {r["id"]: r for r in run(list(reversed(recheck)), a.release, tier, max(1, a.workers - 1))[0]}
         first = {r["id"]: r for r in res}
         bad = [i for i in again if again[i]["probs"] != first[i]["probs"]]
         if bad:
             raise SystemExit(f"[{LABEL}] determinism check failed for {len(bad)} items, e.g. {bad[:3]}")
-        with open(out / f"preds_{tier}_s{a.shard}.jsonl", "w") as f:
-            for r in res:
-                f.write(json.dumps(r) + "\n")
-        info = {"label": LABEL, "tier": tier, "shard": a.shard, "n_shards": a.n_shards, "items": len(res),
-                "seconds": round(secs, 1), "workers": a.workers, "recheck_items": len(again), "recheck_identical": True,
-                "limit": a.limit,
-                "served_file": SERVED[tier], "onnxruntime": onnxruntime.__version__, "python": sys.version.split()[0],
-                "cpu_count": os.cpu_count()}
-        (out / f"run_{tier}_s{a.shard}.json").write_text(json.dumps(info, indent=1))
-        log(f"{tier}: {len(res)} items in {secs:.0f} s; recheck {len(again)} items identical")
+        info |= {"items": len(res), "seconds": round(secs, 1), "complete": finished, "remaining": len(todo) - len(res),
+                 "recheck_items": len(again), "recheck_identical": True}
+        (out / f"run_{tier}_{sfx}.json").write_text(json.dumps(info, indent=1))
+        log(f"{tier}: {len(res)}/{len(todo)} items in {secs:.0f} s; recheck {len(again)} items identical"
+            + ("" if finished else f"; INCOMPLETE, {len(todo) - len(res)} items left for part {a.part + 1}"))
 
 
 if __name__ == "__main__":

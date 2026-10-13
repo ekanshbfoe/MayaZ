@@ -58,9 +58,14 @@ elif JOB["stage"] == "eval":
     rel = os.path.dirname(os.path.dirname(one("/kaggle/input/**/release/mayaz-17m/tokenizer.json")))
     for t in JOB["tiers"]:
         one(f"{rel}/{t}/tokenizer.json")
+    # earlier parts of this shard (continuation kernels attach them as kernel sources); scoring stops at the budget
+    done = sorted({os.path.dirname(p) for p in glob.glob("/kaggle/input/**/preds/preds_*.jsonl", recursive=True)})
+    log("earlier parts", done, "| budget", JOB.get("budget_s", 0), "s")
+    deadline = T0 + JOB["budget_s"] if JOB.get("budget_s") else 0
     sh(f"{sys.executable} {code}/scripts/v2diag_evaluate.py --items {k0} --release {rel} "
        f"--tiers {' '.join(JOB['tiers'])} --shard {JOB['shard']} --n-shards {JOB['n_shards']} "
-       f"--workers {JOB['workers']} --limit {JOB.get('limit', 0)} --out {WORK}/preds", env=env)
+       f"--workers {JOB['workers']} --limit {JOB.get('limit', 0)} --deadline {deadline} "
+       f"--part {JOB.get('part', 0)} --done {' '.join(done)} --out {WORK}/preds", env=env)
 elif JOB["stage"] == "aggregate":
     k0 = os.path.dirname(one("/kaggle/input/**/k0/manifest.json"))
     preds = sorted({os.path.dirname(p) for p in glob.glob("/kaggle/input/**/preds/run_*.json", recursive=True)})

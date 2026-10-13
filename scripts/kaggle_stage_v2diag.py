@@ -5,6 +5,7 @@ Then:  kaggle datasets create|version -p data/kaggle/v2diag_code -r zip
        kaggle kernels push -p data/kaggle/v2diag_k0            (wait for COMPLETE)
        kaggle kernels push -p data/kaggle/v2diag_e{1,2,3}      (in parallel)
        kaggle kernels push -p data/kaggle/v2diag_k5            (after E1-E3)
+smoke = 1 item per tier (preflight + forward pass) before E1-E3.
 E1 = 17M + 32M (all items), E2 / E3 = 68M shards 0 / 1. Each E kernel runs 4 single-threaded worker processes.
 """
 from __future__ import annotations
@@ -25,6 +26,8 @@ STAGES = {
            "sources": ["mayaz-v2diag-code", "mayaz-jevbench-input"], "kernels": [K0]},
     "e3": {"stage": "eval", "tiers": ["mayaz-68m"], "shard": 1, "n_shards": 2, "workers": 4,
            "sources": ["mayaz-v2diag-code", "mayaz-jevbench-input"], "kernels": [K0]},
+    "smoke": {"stage": "eval", "tiers": ["mayaz-17m", "mayaz-32m", "mayaz-68m"], "shard": 0, "n_shards": 1,
+              "workers": 1, "limit": 1, "sources": ["mayaz-v2diag-code", "mayaz-jevbench-input"], "kernels": [K0]},
     "k5": {"stage": "aggregate", "sources": ["mayaz-v2diag-code"],
            "kernels": [K0, *(f"{USER}/mayaz-v2diag-{e}" for e in ("e1", "e2", "e3"))]},
 }

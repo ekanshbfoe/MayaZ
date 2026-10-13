@@ -281,3 +281,13 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
 | MayaZ-68M | ettin-68m, v1 data | .813 | .764 | INT8+embed8 78.2 MB | 6.35 s / 367 MB | embed8 78.2 MB, ~1 s |
 Open: typed_decisions 0.77 target missed by every tier (best 68M .764); per-bucket ECE > 0.05 in some buckets
 for every tier; embed4 (4-bit embeddings) fails the 99% gate on all tiers; Render deploy (M4.6) needs credentials.
+
+### 2026-10-13 · V2 diagnostics (branch v2-research; Self-run diagnose half, unofficial)
+- E1–E3 v1 (2026-10-12) looped for 8 h with no output. The runner passed the tier folder as the release root,
+  and the pool re-spawned the crashed workers. Fixed in cc606af: correct release root, a preflight forward pass,
+  and workers that fail fast. 51d40ef added predictions streamed to disk, an 11 h stop and continuation kernels;
+  the stop / resume was tested on Kaggle (113 + 87 = 200 items).
+- Rerun on Kaggle CPU, all complete. Wall time: 17M 12 min, 32M 31 min, 68M 2 × 48 min. Every model has 22,966
+  of 22,966 items scored and an identical 2% recheck; K5 found no gaps.
+- Report `doc/V2_DIAGNOSTICS.md`, aggregates `doc/runs/v2diag_{summary,runs}.json`; roadmap L1–L8 in
+  `doc/V2_ROADMAP.md`. The sealed halves are untouched and their sha256 values are recorded as the V2 acceptance contract.

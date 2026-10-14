@@ -27,6 +27,8 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parents[1]
 R = ROOT / "research/v2-17m"
 
@@ -34,14 +36,18 @@ R = ROOT / "research/v2-17m"
 def ratchet(cid: str, targets: list[str], best: dict, cand_preds: Path, cand_jev: Path, floor: Path | None,
             pre: Path | None = None, bench: Path | None = None) -> dict:
     out = ROOT / f"doc/runs/ratchet_{cid}.json"
-    if pre and (pre / f"{cid}.json").exists() and not bench:  # kernel ratchets carry no RSS / latency bench
+    seeds = best.get("seeds") or []
+    # kernel ratchets carry no RSS / latency bench and compare against best/ alone (one run)
+    if pre and (pre / f"{cid}.json").exists() and not bench and len(seeds) < 2:
         res = json.loads((pre / f"{cid}.json").read_text())
         if (res.get("against") == best["id"] and res.get("targets") == targets
                 and res["criteria"].get("G2_jevbench", {}).get("rule") == jev_rule()):
             out.write_text(json.dumps(res, indent=1, default=float))
             return res
     cmd = [sys.executable, str(ROOT / "scripts/ratchet.py"), "--id", cid, "--target", ",".join(targets),
-           "--a-gate1", best["gate1_preds"], "--b-gate1", str(cand_preds), "--a-jev", best["jev_run"],
+           "--a-gate1", ",".join(x["gate1_preds"] for x in seeds) if len(seeds) >= 2 else best["gate1_preds"],
+           "--b-gate1", str(cand_preds),
+           "--a-jev", ",".join(x["jev_run"] for x in seeds) if len(seeds) >= 2 else best["jev_run"],
            "--b-jev", str(cand_jev), "--out", str(out)]
     if floor and floor.exists():
         cmd += ["--noise-floor", str(floor)]
@@ -49,6 +55,12 @@ def ratchet(cid: str, targets: list[str], best: dict, cand_preds: Path, cand_jev
         cmd += ["--a-bench", best["bench"], "--b-bench", str(bench)]
     subprocess.run(cmd, check=False, env={**os.environ, "PYTHONPATH": str(ROOT / "src")})
     return json.loads(out.read_text())
+
+
+def recipe_key(cand: dict) -> str:
+    """A candidate's recipe without its seed: data file, training config and render config."""
+    return json.dumps({"train_file": cand.get("train_file"), "train": cand.get("train", {}),
+                       "render": cand.get("render", {})}, sort_keys=True)
 
 
 def jev_rule() -> str:
@@ -123,6 +135,10 @@ def main() -> None:
             # baseline: best["calib_dev_bar"] when set (M0: its calib-holdout .776, because its calib-dev .785 won a
             # selection on calib-dev; engineer decision 2026-10-14), else the best model's calib-dev accuracy
             bar = best.get("calib_dev_bar", best["calib_dev_acc"])
+            accs = [x["calib_dev_acc"] for x in best.get("seeds") or []]
+            if len(accs) >= 2:  # the baseline recipe's mean over its seeds (engineer decision 2026-10-15)
+                bar = float(np.mean(accs))
+                floor_cd = max(0.01, float(np.std(accs, ddof=1) * np.sqrt(1 + 1 / len(accs))))
             ok_cd = acc is not None and acc >= bar - floor_cd
             res["criteria"]["calib_dev"] = {"status": "PASS" if ok_cd else "FAIL", "acc_b": acc, "acc_a": bar,
                                             "acc_a_calib_dev": best["calib_dev_acc"], "floor": floor_cd,
@@ -157,6 +173,15 @@ def main() -> None:
         new_best = {"id": promoted["cid"], "gate1_preds": promoted["preds"], "jev_run": promoted["jev_run"],
                     "calib_dev_acc": promoted["calib_dev_acc"], "bench": promoted["bench"], "previous": best["id"],
                     "gen": a.gen}
+        # baseline for the next generation: every run of the promoted recipe (same data, training, render; any seed)
+        rk = {g["cid"]: recipe_key(g.get("cand", {})) for g in gen}
+        seeds = [{"id": g["cid"], "gate1_preds": str(gr / f"gate1/{g['cid']}/preds_mayaz-17m_s0.jsonl"),
+                  "jev_run": str(gr / f"jevbench/{g['cid']}/mayaz-17m-C"),
+                  "calib_dev_acc": (g.get("calib_dev") or {}).get("accuracy")}
+                 for g in gen if g.get("status") == "ok" and rk[g["cid"]] == rk[promoted["cid"]]]
+        new_best["seeds"] = seeds
+        if len(seeds) < 2:
+            new_best["seeds_note"] = "one run of this recipe: add seed replicates before the next judged generation"
         Path(a.best).write_text(json.dumps(new_best, indent=1))
     with open(R / "results.tsv", "a") as f:
         for r in rows:

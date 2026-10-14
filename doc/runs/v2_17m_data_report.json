@@ -1,0 +1,72 @@
+{
+ "items": 50000,
+ "cap": 50000,
+ "by_block": {
+  "base": 26858,
+  "noise": 2995,
+  "condaqa": 5720,
+  "ood": 3000,
+  "applies": 3000,
+  "injection": 2180,
+  "paws": 6247
+ },
+ "by_type": {
+  "score": 5469,
+  "choice": 25539,
+  "noul": 18992
+ },
+ "by_bucket": {
+  "3-5": 19280,
+  "21+": 2996,
+  "6-20": 4602,
+  "2": 23122
+ },
+ "templates": 33,
+ "cgroups": 11270,
+ "dropped_overlap": {
+  "base": 33,
+  "noise": 1,
+  "paws": 0,
+  "condaqa": 4,
+  "applies": 0,
+  "ood": 0,
+  "injection": 44
+ },
+ "dropped_invalid": {
+  "base": 0,
+  "noise": 0,
+  "paws": 0,
+  "condaqa": 0,
+  "applies": 0,
+  "ood": 0,
+  "injection": 0
+ },
+ "paws_fill": 247,
+ "noul_yes_rate_by_template": {
+  "aegis|a6b44f5cd821": 0.505,
+  "applies|complaint topic": 0.5,
+  "applies|emotion": 0.5,
+  "applies|intent": 0.5,
+  "applies|topic": 0.5,
+  "boolq|noul": 0.539,
+  "injection|w0": 0.45,
+  "injection|w1": 0.451,
+  "injection|w2": 0.451,
+  "injection|w3": 0.451,
+  "jailbreak|cf3eca45713b": 0.494,
+  "paws": 0.5,
+  "prompt_injections|d7d5afbcd73e": 0.45,
+  "typed_decisions|noul": 0.503
+ },
+ "sha256": {
+  "train": "c42729347848fc20bf104ecc9e63de1cae9a1b2ffc8eb418cfe7b48823e84ded",
+  "paws_train": "8dc9ad3e5f30ad9a86b290fe236d528ef23a5751fec9a35d99cbacf68ba277cf",
+  "condaqa_train": "f5f8a9d1b64a6c3b111b00d2e125f1d7f4da8b50acfdbc788d2901e2e43d79ec",
+  "v1_train": "ecf8ee7b20dc42d83f4aa044f079a3794a35ca97ee7ca8399a794025b764ee8b"
+ },
+ "licences": {
+  "paws_wiki": "free for any purpose (Google LLC)",
+  "condaqa": "apache-2.0",
+  "v1": "see src/mayaz/data/sources.py"
+ }
+}

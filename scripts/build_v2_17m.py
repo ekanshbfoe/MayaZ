@@ -1,6 +1,6 @@
 """V2 17M training mixture (doc/rules/v2.md §1: at most 50,000 items for the 17M tier; PLAN.md A5).
 
-Usage: python scripts/build_v2_17m.py [--v1 data/mayaz_v1] [--out data/mayaz_v2_17m] [--total 50000]
+Usage: python scripts/build_v2_17m.py [--v1 data/mayaz_v1] [--out data/mayaz_v2_17m] [--total 50000] [--exact]
            [--paws 6000] [--applies 3000] [--ood 3000] [--noise 3000] [--inj-per-item 2]
 Blocks (train splits only): V1 base (label-flattened downsample), PAWS-Wiki train, CondaQA train, "applies" yes/no,
 OOD / none-of-these, noisy views, injection wordings; NOTA as a distractor on 15% of base choice items; yes/no
@@ -51,6 +51,7 @@ def main() -> None:
     ap.add_argument("--ood", type=int, default=3000)
     ap.add_argument("--noise", type=int, default=3000)
     ap.add_argument("--inj-per-item", type=int, default=2)
+    ap.add_argument("--exact", action="store_true", help="top up to exactly --total with PAWS-Wiki train items")
     a = ap.parse_args()
     if a.total > CAP_17M:
         raise SystemExit(f"--total {a.total} exceeds the 17M cap {CAP_17M} (doc/rules/v2.md §1)")
@@ -60,7 +61,7 @@ def main() -> None:
     paws_tr = _dl(*PAWS, "labeled_final/train-00000-of-00001.parquet")
     cq_tr = _dl(*CONDAQA, "train.json")
     blocks = {
-        "paws": M.paws_block(pq.read_table(paws_tr).to_pylist(), a.paws),
+        "paws": M.paws_block(paws_rows := pq.read_table(paws_tr).to_pylist(), a.paws),
         "condaqa": M.condaqa_block(_jsonl(cq_tr)),
         "applies": M.applies_block(train, a.applies),
         "ood": M.ood_block(train, a.ood),
@@ -99,6 +100,16 @@ def main() -> None:
             report.setdefault("invalid_examples", {})[name] = validate_item(bad[0])
         items += [{**it, "meta": {**it["meta"], "block": name}} for it in kept if not validate_item(it)]
     items = M.balance_yes(items)
+    if a.exact:  # top up to exactly --total with unused PAWS-Wiki train items (user decision 2026-10-14)
+        need = a.total - len(items)
+        if need < 0:
+            raise SystemExit(f"{len(items)} items already exceed --total {a.total}")
+        fill = [it for it in M.paws_fill(paws_rows, {it["id"] for it in items}, need + 50)
+                if _key(it["state"]) not in keys and not validate_item(it)][:need]
+        items += [{**it, "meta": {**it["meta"], "block": "paws"}} for it in fill]
+        report["paws_fill"] = len(fill)
+        if len(items) != a.total:
+            raise SystemExit(f"could not reach exactly {a.total} items ({len(items)})")
     ids = [it["id"] for it in items]
     if len(ids) != len(set(ids)):
         raise SystemExit("duplicate item ids")

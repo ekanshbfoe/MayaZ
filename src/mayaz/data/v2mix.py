@@ -118,6 +118,28 @@ def paws_block(rows: list[dict], n: int) -> list[dict]:
     return out
 
 
+def paws_fill(rows: list[dict], used_ids: set[str], k: int) -> list[dict]:
+    """k more PAWS-Wiki train items not used yet, alternating gold (yes-rate stays at 0.5 ± 1 item), for topping
+    the mixture up to an exact size."""
+    pools = {"true": [], "false": []}
+    for r in sorted(rows, key=lambda r: str(r["id"])):
+        it = B.paws(r)
+        if f"v2/{it['id']}" not in used_ids:
+            pools[it["gold"]].append((r, it))
+    rng = random.Random("v2|paws_fill")
+    for v in pools.values():
+        rng.shuffle(v)
+    out = []
+    for i in range(k):
+        r, it = pools["true" if i % 2 == 0 else "false"][i // 2]
+        out.append(make_item(f"v2/{it['id']}", "paws", it["group"], "noul", it["state"], it["question"],
+                             [(o["key"], o["description"]) for o in it["options"]],
+                             smoothed(["true", "false"], it["gold"]), it["gold"], template="paws",
+                             cgroup="paws|" + hashlib.blake2b(r["sentence1"].encode(), digest_size=6).hexdigest(),
+                             fill=True))
+    return out
+
+
 def condaqa_block(rows: list[dict]) -> list[dict]:
     """CondaQA *train*, all usable rows; cgroup = (passage, question): the same question over the original,
     paraphrase, scope and affirmative edits (consistency where answers agree, margin where they differ)."""

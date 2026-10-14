@@ -22,3 +22,24 @@ The baseline modes L1-L8 come from `doc/V2_ROADMAP.md`. M0 Gate 1 numbers are in
   2. **Data:** the V1 base was cut from 44.5k to 26.9k items, and its labels were flattened. The calib-dev and wide-K label spaces keep their natural priors and many labels per source, so the model saw fewer examples per label.
   3. **Teacher:** M0 was also distilled from 68M (KD, +1.8 pt). V2 does not use that, because of the one-tier-at-a-time rule. This part of the gap is expected.
 - **Fix candidates:** lr 1e-4 or 2e-4 for 5 epochs, combined with data variant B (`train_b.jsonl`: natural labels, 31.5k base, smaller extra blocks). Each runs with and without the group terms.
+- **Outcome of g2-g4:**
+  - Hypothesis 1: lr 1e-4 / 5 epochs gave calib-dev +5 pt.
+  - Hypothesis 3: KD from the cross-fit 68M teachers (as for M0) gave a further +2 pt.
+  - The rest of the gap traced to F10, which is part of hypothesis 2.
+
+## F10: builder dedupe drops one option-count view per intent row (found in g4, 2026-10-14)
+
+- **Evidence.** M0 beats every g4 candidate at small K, not only at K=128:
+
+  | wide_k cell | M0 | g4 candidates |
+  |---|---|---|
+  | near2 | .94 | .90-.93 |
+  | near8 | .89 | .82-.86 |
+
+  So the gap is in-distribution intent accuracy, the same signal as calib-dev (clinc150 .919 for M0 vs .71-.79).
+- **Root cause.**
+  - V1 train renders every intent row twice, with different option counts: the same state and question with K=2 and K=20, for example, as in `banking77/train/1#2` and `#6-20`.
+  - `v2mix.base_subset` deduplicated on (state, question, type), ignoring the options, so it kept one view per row.
+  - Every V2 base (g1-g4) therefore had half of V1's banking77, clinc150, massive, cfpb, dbpedia14 and go_emotions, with 32% fewer items at 21-64 options.
+- **Fix** (commit `c116afe`): the dedupe key includes the option keys. `--legacy-dedupe` rebuilds the g1-g4 data byte for byte. The g5 variants h1-h4 carry the fix: banking77 4.2-5.1k items vs 2.6k in g4.
+- **Test:** `tests/data/test_v2mix.py::test_base_subset_keeps_every_option_count_view_of_a_row`.

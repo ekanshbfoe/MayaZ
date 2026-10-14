@@ -57,9 +57,9 @@ def main() -> None:
     gate.build_code(code)
     best = json.loads(Path(a.best).read_text())
     stage_best(code, best, Path(a.floor))
-    if a.data:
-        train.stage_data()
     cands = json.loads((ROOT / a.cands).read_text())
+    if a.data:
+        train.stage_data({c.get("train_file", "train.jsonl") for c in cands})
     job = {"backbone": train.BACKBONE, "cands": cands, "best_id": best["id"], "pip": gate.PIP, "limit": a.limit,
            "jevbench": not a.no_jevbench, "jevbench_sha": gate.JEVBENCH_SHA}
     k = ROOT / f"data/kaggle/v2gen_{a.gen}"

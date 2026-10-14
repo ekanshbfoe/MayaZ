@@ -21,12 +21,14 @@ gate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gate)
 
 
-def stage_data() -> None:
+def stage_data(only: set[str] | None = None) -> None:
+    """only: the train files the candidates use (keeps the upload small); None stages every train*.jsonl."""
     d = ROOT / "data/kaggle/v2_17m_data"
     if d.exists():
         shutil.rmtree(d)
     d.mkdir(parents=True)  # flat: Kaggle flattens a single top-level folder anyway
-    for f in [*sorted(p.name for p in (ROOT / "data/mayaz_v2_17m").glob("train*.jsonl")), "calib_dev.jsonl"]:
+    trains = sorted(p.name for p in (ROOT / "data/mayaz_v2_17m").glob("train*.jsonl"))
+    for f in [*(t for t in trains if only is None or t in only), "calib_dev.jsonl"]:
         shutil.copy(ROOT / "data/mayaz_v2_17m" / f, d / f)
     shutil.copy(ROOT / "data/mayaz_v2_17m/report.json", d / "v2_17m_report.json")
     (d / "dataset-metadata.json").write_text(json.dumps(

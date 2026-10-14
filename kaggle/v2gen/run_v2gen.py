@@ -129,6 +129,9 @@ def gate(cid, cand, workers):
     if JOB.get("jevbench") and not rc:
         rc = sh(f"{PY} {CODE}/scripts/jevbench_run.py --tier mayaz-17m --setting C --release {rel} "
                 f"--jevbench {JB} --out-root {WORK}/jevbench/{cid}", lf, genv, check=False)
+        # thousands of per-item raw files make the output download slow; one archive per candidate instead
+        for raw in glob.glob(f"{WORK}/jevbench/{cid}/*/raw"):
+            sh(f"tar czf {raw}.tgz -C {os.path.dirname(raw)} raw && rm -rf {raw}", lf, check=False)
     preds = f"{WORK}/gate1/{cid}/preds_mayaz-17m_s0.jsonl"
     if not rc and cand.get("targets") and os.path.exists(f"{best}/gate1_preds.jsonl"):
         os.makedirs(f"{WORK}/ratchet", exist_ok=True)

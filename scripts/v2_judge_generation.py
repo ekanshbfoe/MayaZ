@@ -59,6 +59,8 @@ def failed_reason(res: dict) -> str:
             parts.append("G1 regressed " + ", ".join(f"{s} {v['delta']:+.3f}" for s, v in c["worse"].items()))
         elif k == "G2_jevbench":
             parts.append(f"JevBench {c.get('delta', 0):+.3f} CI {c.get('ci95')}")
+        elif k == "calib_dev":
+            parts.append(f"calib-dev {c['acc_b']:.3f} vs {c['acc_a']:.3f}")
         elif k == "rss":
             parts.append(f"RSS {c.get('vmhwm_b_mb')} MB")
         else:
@@ -89,6 +91,13 @@ def main() -> None:
             res = {"verdict": verdict, "reason": g.get("status") if verdict == "FAIL" else "seed replicate"}
         else:
             res = ratchet(cid, targets, best, preds, jev, Path(a.floor))
+            # PLAN.md A2 criterion 6: in-distribution calib-dev accuracy must not regress beyond the seed floor
+            acc = (g.get("calib_dev") or {}).get("accuracy")
+            floor_cd = max(0.01, json.loads(Path(a.floor).read_text()).get("_calib_dev", 0.0)
+                           if Path(a.floor).exists() else 0.01)
+            ok_cd = acc is not None and acc >= best["calib_dev_acc"] - floor_cd
+            res["criteria"]["calib_dev"] = {"status": "PASS" if ok_cd else "FAIL", "acc_b": acc,
+                                            "acc_a": best["calib_dev_acc"], "floor": floor_cd}
             res["effective"] = effective(res)
             verdict = res["effective"]
             res["reason"] = failed_reason(res) if verdict == "FAIL" else ""
@@ -117,7 +126,7 @@ def main() -> None:
     promoted = max(passed, key=lambda j: (j["jevbench"] or 0, j["calib_dev_acc"] or 0)) if passed else None
     if promoted:
         new_best = {"id": promoted["cid"], "gate1_preds": promoted["preds"], "jev_run": promoted["jev_run"],
-                    "previous": best["id"], "gen": a.gen}
+                    "calib_dev_acc": promoted["calib_dev_acc"], "previous": best["id"], "gen": a.gen}
         Path(a.best).write_text(json.dumps(new_best, indent=1))
     with open(R / "results.tsv", "a") as f:
         for r in rows:

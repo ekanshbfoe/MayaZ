@@ -23,6 +23,7 @@ def main() -> None:
     ap.add_argument("--preds", nargs="+", required=True)
     ap.add_argument("--jev", nargs="*", default=[])
     ap.add_argument("--gate1", default="data/gate1")
+    ap.add_argument("--calib-dev", nargs="*", type=float, default=[], help="calib-dev accuracy of each seed")
     ap.add_argument("--out", default="research/v2-17m/noise_floor.json")
     a = ap.parse_args()
     items = [it for p in sorted((Path(a.gate1) / "suites").glob("*.jsonl")) for it in _jsonl(p)]
@@ -33,6 +34,9 @@ def main() -> None:
             errs.setdefault(k, []).append(v["error"])
     floor = {k: max(0.01, max(v) - min(v)) for k, v in errs.items()}
     out = {**floor, "_seeds": len(a.preds), "_errors": errs}
+    if a.calib_dev:
+        out["_calib_dev"] = max(a.calib_dev) - min(a.calib_dev)
+        out["_calib_dev_acc"] = a.calib_dev
     if a.jev:
         accs = [sum(r["correct"] for r in _jsonl(Path(j) / "results.jsonl")) / 231 for j in a.jev]
         out["_jevbench_acc"] = accs

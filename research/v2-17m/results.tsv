@@ -9,3 +9,8 @@ g3-kd	g3	F9 KD: variant B with the shipped 17M's cross-fit 68M distillation on t
 g3-kd-grp	g3	F9 KD + group terms (g2-b + KD)	wide_k,paws,condaqa,injection,ood	FAIL	0.442	wide_k=0.185 paws=0.155 condaqa=0.513 injection=0.248 ood=0.090	
 g3-kd-ht	g3	F9 KD + group terms + head-and-tail (g2-e + KD; g2-e had the best calib-dev .752)	wide_k,paws,condaqa,injection,ood,needle	FAIL	0.433	wide_k=0.227 paws=0.167 condaqa=0.502 injection=0.138 ood=0.084 needle=0.662	
 g3-kd-ht6	g3	as g3-kd-ht with 6 epochs (V2 data has fewer V1 items per epoch than V1)	wide_k,paws,condaqa,injection,ood,needle	FAIL	0.476	wide_k=0.201 paws=0.143 condaqa=0.514 injection=0.317 ood=0.099 needle=0.658	
+g2-a	g2	F9 opt: V1-17M lr/epochs + group terms, flattened data	wide_k,paws,condaqa,injection,ood	FAIL	0.429	wide_k=0.253 paws=0.153 condaqa=0.522 injection=0.260 ood=0.037	
+g2-b	g2	F9 opt+data: variant B (natural labels, 31.5k base) + group terms	wide_k,paws,condaqa,injection,ood	FAIL	0.437	wide_k=0.229 paws=0.175 condaqa=0.502 injection=0.430 ood=0.077	
+g2-c	g2	F9: variant B at the published Ettin-17M lr scale + group terms	wide_k,paws,condaqa,injection,ood	FAIL	0.481	wide_k=0.209 paws=0.387 condaqa=0.496 injection=0.268 ood=0.099	
+g2-d	g2	F9 ablation: variant B, no group terms	wide_k,paws,applies,ood,injection	FAIL	0.381	wide_k=0.215 paws=0.173 applies=0.121 ood=0.060 injection=0.172	
+g2-e	g2	variant B + group terms + head-and-tail	wide_k,paws,condaqa,injection,ood,needle	FAIL	0.424	wide_k=0.227 paws=0.176 condaqa=0.514 injection=0.263 ood=0.077 needle=0.633	

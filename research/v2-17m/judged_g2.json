@@ -1,0 +1,89 @@
+{
+ "gen": "g2",
+ "against": "M0",
+ "judged": [
+  {
+   "cid": "g2-a",
+   "verdict": "FAIL",
+   "reason": "G1 target wide_k +0.129, paws -0.338, condaqa -0.019, injection -0.448, ood -0.427; JevBench +0.004 CI [-0.06060606060606061, 0.06937229437229378]; calib-dev 0.733 vs 0.776",
+   "jevbench": 0.42857142857142855,
+   "calib_dev_acc": 0.7330798479087453,
+   "targets": [
+    "wide_k",
+    "paws",
+    "condaqa",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gate_g2/gate1/g2-a/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gate_g2/jevbench/g2-a/mayaz-17m-C"
+  },
+  {
+   "cid": "g2-b",
+   "verdict": "FAIL",
+   "reason": "G1 target wide_k +0.105, paws -0.315, condaqa -0.038, injection -0.278, ood -0.387; JevBench +0.013 CI [-0.05627705627705628, 0.07792207792207792]; calib-dev 0.736 vs 0.776",
+   "jevbench": 0.43722943722943725,
+   "calib_dev_acc": 0.7361216730038023,
+   "targets": [
+    "wide_k",
+    "paws",
+    "condaqa",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gate_g2/gate1/g2-b/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gate_g2/jevbench/g2-b/mayaz-17m-C"
+  },
+  {
+   "cid": "g2-c",
+   "verdict": "FAIL",
+   "reason": "G1 target wide_k +0.085, paws -0.104, condaqa -0.045, injection -0.440, ood -0.366; calib-dev 0.730 vs 0.776",
+   "jevbench": 0.4805194805194805,
+   "calib_dev_acc": 0.7300380228136882,
+   "targets": [
+    "wide_k",
+    "paws",
+    "condaqa",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gate_g2/gate1/g2-c/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gate_g2/jevbench/g2-c/mayaz-17m-C"
+  },
+  {
+   "cid": "g2-d",
+   "verdict": "FAIL",
+   "reason": "G1 target wide_k +0.091, paws -0.317, applies -0.283, ood -0.405, injection -0.537; JevBench -0.043 CI [-0.11255411255411256, 0.021645021645021644]; calib-dev 0.743 vs 0.776",
+   "jevbench": 0.38095238095238093,
+   "calib_dev_acc": 0.7429657794676806,
+   "targets": [
+    "wide_k",
+    "paws",
+    "applies",
+    "ood",
+    "injection"
+   ],
+   "preds": "runs/v2gate_g2/gate1/g2-d/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gate_g2/jevbench/g2-d/mayaz-17m-C"
+  },
+  {
+   "cid": "g2-e",
+   "verdict": "FAIL",
+   "reason": "G1 target wide_k +0.103, paws -0.315, condaqa -0.026, injection -0.445, ood -0.387, needle +0.008; JevBench +0.000 CI [-0.0735930735930736, 0.0735930735930736]; calib-dev 0.752 vs 0.776",
+   "jevbench": 0.42424242424242425,
+   "calib_dev_acc": 0.7520912547528517,
+   "targets": [
+    "wide_k",
+    "paws",
+    "condaqa",
+    "injection",
+    "ood",
+    "needle"
+   ],
+   "preds": "runs/v2gate_g2/gate1/g2-e/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gate_g2/jevbench/g2-e/mayaz-17m-C"
+  }
+ ],
+ "promoted": null,
+ "failed_in_a_row_reset": false
+}

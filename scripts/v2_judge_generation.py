@@ -1,0 +1,132 @@
+"""Judge one V2 generation after its gate kernel: ratchet every candidate against the current best, update the
+ledger and the best pointer, archive failures (doc/rules/v2.md §5; aggregates only).
+
+Usage: python scripts/v2_judge_generation.py --gen g1 --train-run runs/v2train_g1 --gate-run runs/v2gate_g1
+           [--best research/v2-17m/best.json] [--floor research/v2-17m/noise_floor.json]
+Inputs: the training kernel output (gen/generation.json, gen/cands/<cid>/train_summary.json, ckpt.pt, mayaz-17m/)
+and the gate kernel output (gate1/<cid>/preds_mayaz-17m_s0.jsonl, jevbench/<cid>/mayaz-17m-C/).
+best.json: {"id", "gate1_preds", "jev_run", "bench"} of M_{N-1} (M0 at the start).
+Per candidate: scripts/ratchet.py (Gate 1 targets from the candidate's "targets"; JevBench paired; RSS from the
+JevBench run; latency is PENDING until the local 10%-CPU bench of the promoted candidate). Promotion: among the
+candidates whose verdict is PASS (latency pending allowed), the one with the best JevBench accuracy, then calib-dev
+accuracy. FAIL candidates: train_summary, ratchet JSON and weights are copied to
+runs/failed_experiments/model_<cid>_<UTC>/ (gitignored). Writes research/v2-17m/judged_<gen>.json and appends
+results.tsv rows; the caller commits (PASS rows, FAIL rows with the "FAIL:" prefix).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+R = ROOT / "research/v2-17m"
+
+
+def ratchet(cid: str, targets: list[str], best: dict, cand_preds: Path, cand_jev: Path, floor: Path | None) -> dict:
+    out = ROOT / f"doc/runs/ratchet_{cid}.json"
+    cmd = [sys.executable, str(ROOT / "scripts/ratchet.py"), "--id", cid, "--target", ",".join(targets),
+           "--a-gate1", best["gate1_preds"], "--b-gate1", str(cand_preds), "--a-jev", best["jev_run"],
+           "--b-jev", str(cand_jev), "--out", str(out)]
+    if floor and floor.exists():
+        cmd += ["--noise-floor", str(floor)]
+    subprocess.run(cmd, check=False, env={**os.environ, "PYTHONPATH": str(ROOT / "src")})
+    return json.loads(out.read_text())
+
+
+def effective(res: dict) -> str:
+    """PASS when every criterion except the not-yet-run latency bench passes."""
+    st = {k: v["status"] for k, v in res["criteria"].items()}
+    if "FAIL" in st.values():
+        return "FAIL"
+    return "PASS" if all(v == "PASS" for k, v in st.items() if k != "latency") else "PENDING"
+
+
+def failed_reason(res: dict) -> str:
+    bad = [k for k, v in res["criteria"].items() if v["status"] == "FAIL"]
+    parts = []
+    for k in bad:
+        c = res["criteria"][k]
+        if k == "G1_target":
+            parts.append("G1 target " + ", ".join(f"{s} {v['delta']:+.3f}" for s, v in c.get("slices", {}).items())
+                         + (f" missing {c['missing']}" if c.get("missing") else ""))
+        elif k == "G1_others":
+            parts.append("G1 regressed " + ", ".join(f"{s} {v['delta']:+.3f}" for s, v in c["worse"].items()))
+        elif k == "G2_jevbench":
+            parts.append(f"JevBench {c.get('delta', 0):+.3f} CI {c.get('ci95')}")
+        elif k == "rss":
+            parts.append(f"RSS {c.get('vmhwm_b_mb')} MB")
+        else:
+            parts.append(k)
+    return "; ".join(parts)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--gen", required=True)
+    ap.add_argument("--train-run", required=True)
+    ap.add_argument("--gate-run", required=True)
+    ap.add_argument("--best", default=str(R / "best.json"))
+    ap.add_argument("--floor", default=str(R / "noise_floor.json"))
+    a = ap.parse_args()
+    tr, gr = Path(a.train_run), Path(a.gate_run)
+    best = json.loads(Path(a.best).read_text())
+    gen = json.loads((tr / "gen/generation.json").read_text())
+    rows, judged = [], []
+    ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    for g in gen:
+        cid = g["cid"]
+        targets = g.get("cand", {}).get("targets") or []
+        preds = gr / f"gate1/{cid}/preds_mayaz-17m_s0.jsonl"
+        jev = gr / f"jevbench/{cid}/mayaz-17m-C"
+        if g.get("status") != "ok" or not preds.exists() or not targets:
+            verdict = "NOT_JUDGED" if g.get("status") == "ok" and not targets else "FAIL"
+            res = {"verdict": verdict, "reason": g.get("status") if verdict == "FAIL" else "seed replicate"}
+        else:
+            res = ratchet(cid, targets, best, preds, jev, Path(a.floor))
+            res["effective"] = effective(res)
+            verdict = res["effective"]
+            res["reason"] = failed_reason(res) if verdict == "FAIL" else ""
+        jv = res.get("criteria", {}).get("G2_jevbench", {}).get("acc_b")
+        judged.append({"cid": cid, "verdict": verdict, "reason": res.get("reason", ""), "jevbench": jv,
+                       "calib_dev_acc": (g.get("calib_dev") or {}).get("accuracy"), "targets": targets,
+                       "preds": str(preds), "jev_run": str(jev)})
+        if verdict == "FAIL":
+            dst = ROOT / f"runs/failed_experiments/model_{cid}_{ts}"
+            dst.mkdir(parents=True, exist_ok=True)
+            src = tr / f"gen/cands/{cid}"
+            for f in ("train_summary.json", "ckpt.pt"):
+                if (src / f).exists():
+                    shutil.copy(src / f, dst / f)
+            if (src / "mayaz-17m").exists():
+                shutil.copytree(src / "mayaz-17m", dst / "mayaz-17m", dirs_exist_ok=True)
+            if (ROOT / f"doc/runs/ratchet_{cid}.json").exists():
+                shutil.copy(ROOT / f"doc/runs/ratchet_{cid}.json", dst / "ratchet.json")
+        key = ""
+        if "gate1_summary_b" in res:
+            key = " ".join(f"{s}={res['gate1_summary_b'][s]['error']:.3f}" for s in targets
+                           if s in res["gate1_summary_b"])
+        rows.append("\t".join([cid, a.gen, g.get("cand", {}).get("note", ""), ",".join(targets), verdict,
+                               "" if jv is None else f"{jv:.3f}", key, ""]))
+    passed = [j for j in judged if j["verdict"] == "PASS"]
+    promoted = max(passed, key=lambda j: (j["jevbench"] or 0, j["calib_dev_acc"] or 0)) if passed else None
+    if promoted:
+        new_best = {"id": promoted["cid"], "gate1_preds": promoted["preds"], "jev_run": promoted["jev_run"],
+                    "previous": best["id"], "gen": a.gen}
+        Path(a.best).write_text(json.dumps(new_best, indent=1))
+    with open(R / "results.tsv", "a") as f:
+        for r in rows:
+            f.write(r + "\n")
+    out = {"gen": a.gen, "against": best["id"], "judged": judged, "promoted": promoted and promoted["cid"],
+           "failed_in_a_row_reset": bool(promoted)}
+    (R / f"judged_{a.gen}.json").write_text(json.dumps(out, indent=1, default=float))
+    print(json.dumps({"promoted": out["promoted"], **{j["cid"]: j["verdict"] for j in judged}}, indent=1))
+
+
+if __name__ == "__main__":
+    main()

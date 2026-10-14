@@ -1,0 +1,6 @@
+{
+ "id": "M0",
+ "gate1_preds": "runs/v2gate_m0/gate1/m0/preds_mayaz-17m_s0.jsonl",
+ "jev_run": "runs/v2gate_m0/jevbench/m0/mayaz-17m-C",
+ "note": "shipped V1 17M; runs/ is local (gitignored), regenerate with scripts/kaggle_stage_v2gate.py --name m0"
+}

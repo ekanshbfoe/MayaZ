@@ -5,3 +5,7 @@ g1-m1-s2	g1	M1 noise floor seed 2		NOT_JUDGED
 g1-yn	g1	template logit adjustment + hedging band (L1)	paws,applies	FAIL	0.403	paws=0.398 applies=0.137	
 g1-grp	g1	group consistency + margin: negation edits, PAWS pairs, noise views, injection wordings (L2, L6, L7)	condaqa,noise,injection	FAIL	0.424	condaqa=0.504 noise=0.133 injection=0.237	
 g1-ht	g1	head-and-tail truncation (L3)	needle	FAIL	0.407	needle=0.633	
+g3-kd	g3	F9 KD: variant B with the shipped 17M's cross-fit 68M distillation on the base block (g2-d + KD)	wide_k,paws,applies,ood,injection	FAIL	0.420	wide_k=0.180 paws=0.157 applies=0.107 ood=0.068 injection=0.465	
+g3-kd-grp	g3	F9 KD + group terms (g2-b + KD)	wide_k,paws,condaqa,injection,ood	FAIL	0.442	wide_k=0.185 paws=0.155 condaqa=0.513 injection=0.248 ood=0.090	
+g3-kd-ht	g3	F9 KD + group terms + head-and-tail (g2-e + KD; g2-e had the best calib-dev .752)	wide_k,paws,condaqa,injection,ood,needle	FAIL	0.433	wide_k=0.227 paws=0.167 condaqa=0.502 injection=0.138 ood=0.084 needle=0.662	
+g3-kd-ht6	g3	as g3-kd-ht with 6 epochs (V2 data has fewer V1 items per epoch than V1)	wide_k,paws,condaqa,injection,ood,needle	FAIL	0.476	wide_k=0.201 paws=0.143 condaqa=0.514 injection=0.317 ood=0.099 needle=0.658	

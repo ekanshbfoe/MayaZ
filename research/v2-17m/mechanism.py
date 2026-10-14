@@ -51,6 +51,15 @@ G5_FACTORS = (
 )
 
 
+# g6 (against M1 = g5-h3-e6, data h3, 6 epochs): small CondaQA block x encoder lr x more noise views; each arm
+# declares the slice its high levels address (the ratchet needs every declared target to improve beyond its floor)
+G6_FACTORS = (
+    ("condaqa_n", {"condaqa_n": 0}, {"condaqa_n": 2000}, "condaqa"),      # A
+    ("lr_encoder", {"lr_encoder": 1e-4}, {"lr_encoder": 2e-4}, "wide_k"),  # B
+    ("noise", {"noise": 2000}, {"noise": 4000}, "noise"),                  # C
+)
+
+
 def full_factorial(k: int) -> list[tuple[int, ...]]:
     """2^k in +-1 coding: every main effect is free of two-factor aliasing."""
     return list(itertools.product((-1, 1), repeat=k))

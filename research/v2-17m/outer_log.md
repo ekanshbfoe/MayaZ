@@ -130,3 +130,13 @@ Main effects (full 2^3, no aliasing):
 - The count of failed generations in a row resets to 0.
 - **Caveat:** 8 comparisons in one generation, and JevBench is used for selection, both disclosed. The CondaQA criterion is no-regression, which h3-e6 meets at .526 vs .540.
 - **Next baseline:** M1's calib-dev .781, so the cut is .771.
+
+### g6 design (against M1; data base h3, 6 epochs, recipe of M1)
+Full 2^3:
+- A: a CondaQA block of 2,000 items (whole edit groups, `--condaqa-n`) vs none;
+- B: lr_encoder 2e-4 vs 1e-4;
+- C: 4,000 noise views vs 2,000.
+
+Each candidate declares as targets the slices its high levels address: A → condaqa (floor .01, M1 .526), B → wide_k, C → noise (floor .019, M1 .114).
+The all-low arm is M1's recipe at seed 1. It is a replicate for the floor and is not judged.
+Data files: h3 (A−C−), j2 (A−C+), j3 (A+C−), j4 (A+C+), exactly 50,000 items each.

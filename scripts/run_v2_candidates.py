@@ -1,0 +1,143 @@
+"""V2 Phase B (Kaggle GPU): train a generation of 17M candidates, each from Step 0, and package them for the gates.
+
+Usage: python scripts/run_v2_candidates.py --data DATA --backbone ETTIN_DIR --cands CANDS.json --out OUT
+           [--device cuda] [--smoke]
+CANDS.json: [{"cid": "g1c1", "seed": 0, "train": {TrainConfig overrides, e.g. "la_tau": 1.0},
+              "render": {RenderConfig overrides, e.g. "tail_frac": 0.25}, "note": "hypothesis"}]
+Step 0 (doc/rules/v2.md §3): every candidate builds a fresh MayaZ from the pretrained Ettin backbone folder; no
+MayaZ checkpoint is ever loaded. Selection data: DATA/calib_dev.jsonl only.
+Per candidate, in OUT/cands/<cid>/:
+  mayaz-17m/{mayaz_fp32.onnx, tokenizer.json, temperatures.json, render.json}   the release the gates score
+  ckpt.pt, train_summary.json (config, calib-dev metrics, parity, timings)       archived on PASS or FAIL
+Gates per candidate: ONNX fp32 vs torch on 200 calib-dev items, argmax agreement 100% and max |dlogit| < 1e-3
+(else the candidate is marked export_failed and gets no release folder). --smoke: 30 steps on 2,000 items for the
+first candidate only (pipeline check before spending the generation's GPU time).
+"""
+from __future__ import annotations
+
+import argparse
+import gc
+import json
+import shutil
+import time
+import traceback
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from mayaz.eval.calibration import fit_temperatures
+from mayaz.export.onnx import export_onnx
+from mayaz.model.decision import MayaZ
+from mayaz.model.encoder import load_encoder, tiny_config
+from mayaz.model.render import TOKENIZER_PATH, RenderConfig, TextEncoder, collate, render_item
+from mayaz.runtime import Session
+from mayaz.train.aux import template_priors
+from mayaz.train.data import load_items, make_examples
+from mayaz.train.evaluate import evaluate, predict
+from mayaz.train.loop import TrainConfig, save_checkpoint, train
+
+TIER = "mayaz-17m"
+PARITY_N = 200
+
+
+def run_one(c: dict, train_items: list[dict], dev_items: list[dict], backbone: str, out: Path, device: str,
+            smoke: bool) -> dict:
+    cid = c["cid"]
+    d = out / "cands" / cid
+    d.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    torch.manual_seed(c.get("seed", 0))
+    rcfg = RenderConfig.from_dict(c.get("render"))
+    tcfg = TrainConfig(**{"eval_every_samples": 10**9, "seed": c.get("seed", 0), **c.get("train", {})})
+    tok = TextEncoder()
+    items = train_items[:2000] if smoke else train_items
+    priors = template_priors(items) if tcfg.la_tau else None
+    tr, dev = make_examples(items, tok, rcfg, priors), make_examples(dev_items, tok, rcfg)
+    if backbone == "tiny":  # local plumbing check only
+        enc, model = None, MayaZ(tiny_config())
+    else:
+        enc = load_encoder(backbone)  # Step 0: pretrained Ettin, fresh head
+        model = MayaZ(enc.cfg, encoder=enc)
+    hist = train(model, tr, [], tcfg, None, device, max_steps=30 if smoke else None,
+                 log=lambda m: print(f"[{cid}] {m}", flush=True))
+    fp16 = tcfg.fp16 and device.startswith("cuda")
+    probs = predict(model, dev, device, fp16=fp16)
+    val = evaluate(dev, probs)
+    save_checkpoint(model, d / "ckpt.pt", render=rcfg.to_dict(), cand=c)
+    t_train = time.time() - t0
+
+    rel = d / TIER
+    rel.mkdir(exist_ok=True)
+    sample = next(it for it in dev_items if len(it["options"]) >= 3)
+    model = model.cpu().float().eval()
+    export_onnx(model, rel / "mayaz_fp32.onnx", sample)
+    sess = Session(rel / "mayaz_fp32.onnx", threads=2)
+    agree, dmax = 0, 0.0
+    with torch.no_grad():
+        for it in dev_items[:PARITY_N]:
+            b = collate([render_item(it, tok, rcfg)])
+            zo = sess.logits(b)[0]
+            zt = model(**{k: torch.from_numpy(v) for k, v in b.items()})[0].numpy()
+            agree += int(zo.argmax() == zt.argmax())
+            dmax = max(dmax, float(np.abs(zo - zt).max()))
+    parity = {"n": PARITY_N, "argmax_agreement": agree / PARITY_N, "max_abs_dlogit": dmax}
+    ok = agree == PARITY_N and dmax < 1e-3
+    if ok:
+        z = [sess.logits(collate([render_item(it, tok, rcfg)]))[0] for it in dev_items]
+        gold = [[o["key"] for o in it["options"]].index(it["gold"]) for it in dev_items]
+        temps = fit_temperatures([it["type"] for it in dev_items], z, gold)
+        temps["fitted_on"] = {"model": "mayaz_fp32.onnx", "items": "calib_dev.jsonl", "n": len(dev_items)}
+        (rel / "temperatures.json").write_text(json.dumps(temps, indent=1))
+        (rel / "render.json").write_text(json.dumps(rcfg.to_dict(), indent=1))
+        shutil.copy(TOKENIZER_PATH, rel / "tokenizer.json")
+    else:
+        shutil.rmtree(rel)
+    summary = {"cid": cid, "cand": c, "train_config": asdict(tcfg), "render": rcfg.to_dict(), "smoke": smoke,
+               "train_items": len(tr), "templates_with_prior": len(priors or {}), "steps": hist[-1]["step"],
+               "samples": hist[-1]["samples"], "calib_dev": val["overall"],
+               "calib_dev_by_type": val.get("by_type"), "parity": parity,
+               "status": "ok" if ok else "export_failed", "train_s": round(t_train), "total_s": round(time.time() - t0)}
+    (d / "train_summary.json").write_text(json.dumps(summary, indent=1, default=float))
+    del model, enc, sess
+    gc.collect()
+    if device.startswith("cuda"):
+        torch.cuda.empty_cache()
+    return summary
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data", required=True)
+    ap.add_argument("--backbone", required=True)
+    ap.add_argument("--cands", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    ap.add_argument("--smoke", action="store_true")
+    a = ap.parse_args()
+    data, out = Path(a.data), Path(a.out)
+    train_items = load_items(data / "train.jsonl")
+    dev_items = load_items(data / "calib_dev.jsonl")
+    if len(train_items) > 50_000:
+        raise SystemExit(f"{len(train_items)} train items exceed the 17M cap (doc/rules/v2.md §1)")
+    cands = json.loads(Path(a.cands).read_text())
+    results = []
+    for c in cands[:1] if a.smoke else cands:
+        try:
+            r = run_one(c, train_items, dev_items, a.backbone, out, a.device, a.smoke)
+        except Exception as e:  # one broken candidate must not take the generation down
+            traceback.print_exc()
+            r = {"cid": c["cid"], "cand": c, "status": "crashed", "error": f"{type(e).__name__}: {e}"}
+            (out / "cands" / c["cid"]).mkdir(parents=True, exist_ok=True)
+            (out / "cands" / c["cid"] / "train_summary.json").write_text(json.dumps(r, indent=1))
+        results.append(r)
+        print(json.dumps({k: r.get(k) for k in ("cid", "status", "calib_dev", "parity", "total_s")}, default=float),
+              flush=True)
+    (out / "generation.json").write_text(json.dumps(results, indent=1, default=float))
+    if a.smoke and results[0]["status"] != "ok":
+        raise SystemExit("smoke candidate failed")
+
+
+if __name__ == "__main__":
+    main()

@@ -32,9 +32,9 @@ R = ROOT / "research/v2-17m"
 
 
 def ratchet(cid: str, targets: list[str], best: dict, cand_preds: Path, cand_jev: Path, floor: Path | None,
-            pre: Path | None = None) -> dict:
+            pre: Path | None = None, bench: Path | None = None) -> dict:
     out = ROOT / f"doc/runs/ratchet_{cid}.json"
-    if pre and (pre / f"{cid}.json").exists():
+    if pre and (pre / f"{cid}.json").exists() and not bench:  # kernel ratchets carry no RSS / latency bench
         res = json.loads((pre / f"{cid}.json").read_text())
         if (res.get("against") == best["id"] and res.get("targets") == targets
                 and res["criteria"].get("G2_jevbench", {}).get("rule") == jev_rule()):
@@ -45,6 +45,8 @@ def ratchet(cid: str, targets: list[str], best: dict, cand_preds: Path, cand_jev
            "--b-jev", str(cand_jev), "--out", str(out)]
     if floor and floor.exists():
         cmd += ["--noise-floor", str(floor)]
+    if bench:
+        cmd += ["--a-bench", best["bench"], "--b-bench", str(bench)]
     subprocess.run(cmd, check=False, env={**os.environ, "PYTHONPATH": str(ROOT / "src")})
     return json.loads(out.read_text())
 
@@ -93,6 +95,8 @@ def main() -> None:
     ap.add_argument("--best", default=str(R / "best.json"))
     ap.add_argument("--floor", default=str(R / "noise_floor.json"))
     ap.add_argument("--ratchet-dir")
+    ap.add_argument("--bench-dir", help="local 10%%-CPU benches (scripts/bench_server.py on calib-dev items, never "
+                                        "calib-holdout): <dir>/<cid>.json, against best.json's 'bench'")
     a = ap.parse_args()
     tr, gr = Path(a.train_run), Path(a.gate_run)
     best = json.loads(Path(a.best).read_text())
@@ -104,11 +108,14 @@ def main() -> None:
         targets = g.get("cand", {}).get("targets") or []
         preds = gr / f"gate1/{cid}/preds_mayaz-17m_s0.jsonl"
         jev = gr / f"jevbench/{cid}/mayaz-17m-C"
+        bench = None
         if g.get("status") != "ok" or not preds.exists() or not targets:
             verdict = "NOT_JUDGED" if g.get("status") == "ok" and not targets else "FAIL"
             res = {"verdict": verdict, "reason": g.get("status") if verdict == "FAIL" else "seed replicate"}
         else:
-            res = ratchet(cid, targets, best, preds, jev, Path(a.floor), a.ratchet_dir and Path(a.ratchet_dir))
+            bench = Path(a.bench_dir) / f"{cid}.json" if a.bench_dir else None
+            bench = bench if bench and bench.exists() and best.get("bench") else None
+            res = ratchet(cid, targets, best, preds, jev, Path(a.floor), a.ratchet_dir and Path(a.ratchet_dir), bench)
             # PLAN.md A2 criterion 6: in-distribution calib-dev accuracy must not regress beyond the seed floor
             acc = (g.get("calib_dev") or {}).get("accuracy")
             floor_cd = max(0.01, json.loads(Path(a.floor).read_text()).get("_calib_dev", 0.0)
@@ -126,7 +133,7 @@ def main() -> None:
         jv = res.get("criteria", {}).get("G2_jevbench", {}).get("acc_b")
         judged.append({"cid": cid, "verdict": verdict, "reason": res.get("reason", ""), "jevbench": jv,
                        "calib_dev_acc": (g.get("calib_dev") or {}).get("accuracy"), "targets": targets,
-                       "preds": str(preds), "jev_run": str(jev)})
+                       "preds": str(preds), "jev_run": str(jev), "bench": bench and str(bench)})
         if verdict == "FAIL":
             dst = ROOT / f"runs/failed_experiments/model_{cid}_{ts}"
             dst.mkdir(parents=True, exist_ok=True)
@@ -148,7 +155,8 @@ def main() -> None:
     promoted = max(passed, key=lambda j: (j["jevbench"] or 0, j["calib_dev_acc"] or 0)) if passed else None
     if promoted:
         new_best = {"id": promoted["cid"], "gate1_preds": promoted["preds"], "jev_run": promoted["jev_run"],
-                    "calib_dev_acc": promoted["calib_dev_acc"], "previous": best["id"], "gen": a.gen}
+                    "calib_dev_acc": promoted["calib_dev_acc"], "bench": promoted["bench"], "previous": best["id"],
+                    "gen": a.gen}
         Path(a.best).write_text(json.dumps(new_best, indent=1))
     with open(R / "results.tsv", "a") as f:
         for r in rows:

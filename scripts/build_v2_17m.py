@@ -52,6 +52,8 @@ def main() -> None:
     ap.add_argument("--noise", type=int, default=3000)
     ap.add_argument("--inj-per-item", type=int, default=2)
     ap.add_argument("--exact", action="store_true", help="top up to exactly --total with PAWS-Wiki train items")
+    ap.add_argument("--no-flatten", action="store_true", help="V1 base keeps its natural label distribution")
+    ap.add_argument("--name", default="train.jsonl", help="output file name inside --out (data variants)")
     a = ap.parse_args()
     if a.total > CAP_17M:
         raise SystemExit(f"--total {a.total} exceeds the 17M cap {CAP_17M} (doc/rules/v2.md §1)")
@@ -69,7 +71,7 @@ def main() -> None:
     }
     rest = sum(len(v) for v in blocks.values())
     base_n = a.total - rest - a.noise
-    base = [M.nota_distractor(it) for it in M.base_subset(train, base_n)]
+    base = [M.nota_distractor(it) for it in M.base_subset(train, base_n, flatten=not a.no_flatten)]
     noisy = M.noise_block(base, a.noise)
     blocks = {"base": M.mark_noise_originals(base, noisy), "noise": noisy, **blocks}
 
@@ -116,7 +118,7 @@ def main() -> None:
     if len(items) > CAP_17M:
         raise SystemExit(f"{len(items)} items exceed the 17M cap {CAP_17M}")
     out.mkdir(parents=True, exist_ok=True)
-    with open(out / "train.jsonl", "w") as f:
+    with open(out / a.name, "w") as f:
         for it in sorted(items, key=lambda x: x["id"]):
             f.write(json.dumps(it, ensure_ascii=False) + "\n")
     with open(out / "calib_dev.jsonl", "w") as f:
@@ -130,11 +132,14 @@ def main() -> None:
         "templates": len({it["meta"]["template"] for it in items}),
         "cgroups": len({it["meta"].get("cgroup") for it in items} - {None}),
         "noul_yes_rate_by_template": {t: round(r, 3) for t, r in sorted(yr.items())},
-        "sha256": {"train": file_sha256(out / "train.jsonl"), "paws_train": file_sha256(paws_tr),
+        "variant": {"name": a.name, "flatten": not a.no_flatten, "paws": a.paws, "applies": a.applies, "ood": a.ood,
+                    "noise": a.noise, "inj_per_item": a.inj_per_item},
+        "sha256": {"train": file_sha256(out / a.name), "paws_train": file_sha256(paws_tr),
                    "condaqa_train": file_sha256(cq_tr), "v1_train": file_sha256(v1 / "train.jsonl")},
         "licences": {"paws_wiki": "free for any purpose (Google LLC)", "condaqa": "apache-2.0",
                      "v1": "see src/mayaz/data/sources.py"}})
-    (out / "report.json").write_text(json.dumps(report, indent=1))
+    (out / ("report.json" if a.name == "train.jsonl" else f"report_{Path(a.name).stem}.json")).write_text(
+        json.dumps(report, indent=1))
     print(json.dumps({k: report[k] for k in ("items", "by_block", "by_type", "dropped_overlap", "dropped_invalid")},
                      indent=1))
 

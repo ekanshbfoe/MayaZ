@@ -52,6 +52,10 @@ def run_one(c: dict, train_items: list[dict], dev_items: list[dict], backbone: s
     rcfg = RenderConfig.from_dict(c.get("render"))
     tcfg = TrainConfig(**{"eval_every_samples": 10**9, "seed": c.get("seed", 0), **c.get("train", {})})
     tok = TextEncoder()
+    if c.get("train_file"):  # a data variant inside --data (same cap, same overlap checks)
+        train_items = load_items(Path(c["data_dir"]) / c["train_file"])
+        if len(train_items) > 50_000:
+            raise ValueError(f"{c['train_file']}: {len(train_items)} items exceed the 17M cap")
     items = train_items[:2000] if smoke else train_items
     priors = template_priors(items) if tcfg.la_tau else None
     tr, dev = make_examples(items, tok, rcfg, priors), make_examples(dev_items, tok, rcfg)
@@ -124,6 +128,7 @@ def main() -> None:
     cands = json.loads(Path(a.cands).read_text())
     results = []
     for c in cands[:1] if a.smoke else cands:
+        c = {**c, "data_dir": str(data)}
         try:
             r = run_one(c, train_items, dev_items, a.backbone, out, a.device, a.smoke)
         except Exception as e:  # one broken candidate must not take the generation down

@@ -35,7 +35,7 @@ def main() -> None:
         if d.exists():
             shutil.rmtree(d)
         d.mkdir(parents=True)  # flat: Kaggle flattens a single top-level folder anyway
-        for f in ("train.jsonl", "calib_dev.jsonl"):
+        for f in [*sorted(p.name for p in (ROOT / "data/mayaz_v2_17m").glob("train*.jsonl")), "calib_dev.jsonl"]:
             shutil.copy(ROOT / "data/mayaz_v2_17m" / f, d / f)
         shutil.copy(ROOT / "data/mayaz_v2_17m/report.json", d / "v2_17m_report.json")
         (d / "dataset-metadata.json").write_text(json.dumps(

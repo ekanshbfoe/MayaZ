@@ -61,7 +61,7 @@ def with_template(it: dict) -> dict:
     return {**it, "meta": {**it["meta"], "template": template_of(it["source"], it["type"], it["question"])}}
 
 
-def base_subset(train: list[dict], total: int, seed: str = "v2|base") -> list[dict]:
+def base_subset(train: list[dict], total: int, seed: str = "v2|base", flatten: bool = True) -> list[dict]:
     """Downsample V1 train to `total` items: sources keep their V1 share, and within a source every gold label
     gets an equal cap (flattens label priors, rule 'label normalization'); exact duplicate questions on the same
     state are dropped first."""
@@ -78,6 +78,11 @@ def base_subset(train: list[dict], total: int, seed: str = "v2|base") -> list[di
     out = []
     for src, items in sorted(by_src.items()):
         quota = round(total * len(items) / n)
+        if not flatten:  # natural label distribution: a seeded random sample of the source
+            v = sorted(items, key=lambda x: x["id"])
+            random.Random(f"{seed}|{src}").shuffle(v)
+            out += [with_template(it) for it in v[:quota]]
+            continue
         by_lab = defaultdict(list)
         for it in sorted(items, key=lambda x: x["id"]):
             by_lab[it["gold"]].append(it)

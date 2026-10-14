@@ -123,11 +123,12 @@ def main() -> None:
     ap.add_argument("--gen-file", default="generation.json")
     a = ap.parse_args()
     data, out = Path(a.data), Path(a.out)
-    train_items = load_items(data / "train.jsonl")
+    cands = json.loads(Path(a.cands).read_text())
+    # the default train.jsonl is only needed (and only staged) when a candidate has no train_file of its own
+    train_items = load_items(data / "train.jsonl") if any(not c.get("train_file") for c in cands) else []
     dev_items = load_items(data / "calib_dev.jsonl")
     if len(train_items) > 50_000:
         raise SystemExit(f"{len(train_items)} train items exceed the 17M cap (doc/rules/v2.md §1)")
-    cands = json.loads(Path(a.cands).read_text())
     results = []
     for c in cands[:1] if a.smoke else cands:
         c = {**c, "data_dir": str(data)}

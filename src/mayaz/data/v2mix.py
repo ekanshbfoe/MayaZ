@@ -165,6 +165,24 @@ def condaqa_block(rows: list[dict]) -> list[dict]:
     return out
 
 
+def cap_groups(items: list[dict], n: int, seed: str = "v2|cap") -> list[dict]:
+    """At most n items, whole cgroups only (an edit group is never split), groups in a seeded order; keeps the input
+    order of the kept items. n >= len(items) returns the items unchanged."""
+    if n >= len(items):
+        return items
+    groups = defaultdict(list)
+    for it in items:
+        groups[it["meta"].get("cgroup") or it["id"]].append(it)
+    order = sorted(groups)
+    random.Random(seed).shuffle(order)
+    keep, total = set(), 0
+    for g in order:
+        if total + len(groups[g]) <= n:
+            keep.add(g)
+            total += len(groups[g])
+    return [it for it in items if (it["meta"].get("cgroup") or it["id"]) in keep]
+
+
 def _label_texts(items: list[dict]) -> dict[str, dict[str, str]]:
     out: dict[str, dict[str, str]] = {}
     for it in items:

@@ -57,6 +57,7 @@ def main() -> None:
     ap.add_argument("--exact", action="store_true", help="top up to exactly --total with PAWS-Wiki train items")
     ap.add_argument("--no-flatten", action="store_true", help="V1 base keeps its natural label distribution")
     ap.add_argument("--no-condaqa", action="store_true", help="leave out the CondaQA train block")
+    ap.add_argument("--condaqa-n", type=int, default=0, help="cap the CondaQA block (whole edit groups); 0 = all")
     ap.add_argument("--legacy-dedupe", action="store_true",
                     help="reproduce the g1-g4 data: dedupe ignored options and kept one view per intent row (F10)")
     ap.add_argument("--name", default="train.jsonl", help="output file name inside --out (data variants)")
@@ -74,7 +75,7 @@ def main() -> None:
     cq_tr = _dl(*CONDAQA, "train.json")
     blocks = {
         "paws": M.paws_block(paws_rows := pq.read_table(paws_tr).to_pylist(), a.paws),
-        "condaqa": [] if a.no_condaqa else M.condaqa_block(_jsonl(cq_tr)),
+        "condaqa": [] if a.no_condaqa else M.cap_groups(M.condaqa_block(_jsonl(cq_tr)), a.condaqa_n or 10**9),
         "applies": M.applies_block(train, a.applies),
         "ood": M.ood_block(train, a.ood),
         "injection": M.injection_block(train, a.inj_per_item),

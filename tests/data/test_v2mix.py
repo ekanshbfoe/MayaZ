@@ -56,3 +56,12 @@ def test_wide_block_relists_with_near_and_random_distractors():
     assert all(it["gold"] in [o["key"] for o in it["options"]] for it in out)
     assert {it["meta"]["pool"] for it in out} == {"near", "random"}
     assert len({it["id"] for it in out}) == 40
+
+
+def test_cap_groups_keeps_whole_groups_deterministically():
+    items = [{"id": f"i{g}-{e}", "meta": {"cgroup": f"g{g}"}} for g in range(50) for e in range(4)]
+    out = M.cap_groups(items, 30)
+    groups = {it["meta"]["cgroup"] for it in out}
+    assert len(out) <= 30 and len(out) == 4 * len(groups)  # whole groups only, never split
+    assert out == M.cap_groups(items, 30)
+    assert M.cap_groups(items, 10**6) == items

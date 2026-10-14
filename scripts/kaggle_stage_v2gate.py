@@ -62,7 +62,7 @@ def main() -> None:
     k.mkdir(parents=True)
     runner = (ROOT / "kaggle/v2gate/run_v2gate.py").read_text()
     (k / "run_v2gate.py").write_text(runner.replace("JOB = {}  # replaced by scripts/kaggle_stage_v2gate.py",
-                                                    f"JOB = {json.dumps(job)}"))
+                                                    f"JOB = {job!r}"))
     (k / "kernel-metadata.json").write_text(json.dumps({
         "id": f"{USER}/mayaz-v2gate-{a.name}", "title": f"mayaz-v2gate-{a.name}", "code_file": "run_v2gate.py",
         "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": False,

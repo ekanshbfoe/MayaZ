@@ -2,7 +2,10 @@
 ledger and the best pointer, archive failures (doc/rules/v2.md §5; aggregates only).
 
 Usage: python scripts/v2_judge_generation.py --gen g1 --train-run runs/v2train_g1 --gate-run runs/v2gate_g1
-           [--best research/v2-17m/best.json] [--floor research/v2-17m/noise_floor.json]
+           [--best research/v2-17m/best.json] [--floor research/v2-17m/noise_floor.json] [--ratchet-dir DIR]
+Fused kernel (kaggle/v2gen): --train-run and --gate-run are the same folder and --ratchet-dir RUN/ratchet reuses the
+ratchet JSONs computed in the kernel by the same scripts/ratchet.py, but only when their "against" equals the
+current best id (otherwise the ratchet is recomputed locally).
 Inputs: the training kernel output (gen/generation.json, gen/cands/<cid>/train_summary.json, ckpt.pt, mayaz-17m/)
 and the gate kernel output (gate1/<cid>/preds_mayaz-17m_s0.jsonl, jevbench/<cid>/mayaz-17m-C/).
 best.json: {"id", "gate1_preds", "jev_run", "bench"} of M_{N-1} (M0 at the start).
@@ -28,8 +31,14 @@ ROOT = Path(__file__).resolve().parents[1]
 R = ROOT / "research/v2-17m"
 
 
-def ratchet(cid: str, targets: list[str], best: dict, cand_preds: Path, cand_jev: Path, floor: Path | None) -> dict:
+def ratchet(cid: str, targets: list[str], best: dict, cand_preds: Path, cand_jev: Path, floor: Path | None,
+            pre: Path | None = None) -> dict:
     out = ROOT / f"doc/runs/ratchet_{cid}.json"
+    if pre and (pre / f"{cid}.json").exists():
+        res = json.loads((pre / f"{cid}.json").read_text())
+        if res.get("against") == best["id"] and res.get("targets") == targets:
+            out.write_text(json.dumps(res, indent=1, default=float))
+            return res
     cmd = [sys.executable, str(ROOT / "scripts/ratchet.py"), "--id", cid, "--target", ",".join(targets),
            "--a-gate1", best["gate1_preds"], "--b-gate1", str(cand_preds), "--a-jev", best["jev_run"],
            "--b-jev", str(cand_jev), "--out", str(out)]
@@ -75,6 +84,7 @@ def main() -> None:
     ap.add_argument("--gate-run", required=True)
     ap.add_argument("--best", default=str(R / "best.json"))
     ap.add_argument("--floor", default=str(R / "noise_floor.json"))
+    ap.add_argument("--ratchet-dir")
     a = ap.parse_args()
     tr, gr = Path(a.train_run), Path(a.gate_run)
     best = json.loads(Path(a.best).read_text())
@@ -90,7 +100,7 @@ def main() -> None:
             verdict = "NOT_JUDGED" if g.get("status") == "ok" and not targets else "FAIL"
             res = {"verdict": verdict, "reason": g.get("status") if verdict == "FAIL" else "seed replicate"}
         else:
-            res = ratchet(cid, targets, best, preds, jev, Path(a.floor))
+            res = ratchet(cid, targets, best, preds, jev, Path(a.floor), a.ratchet_dir and Path(a.ratchet_dir))
             # PLAN.md A2 criterion 6: in-distribution calib-dev accuracy must not regress beyond the seed floor
             acc = (g.get("calib_dev") or {}).get("accuracy")
             floor_cd = max(0.01, json.loads(Path(a.floor).read_text()).get("_calib_dev", 0.0)

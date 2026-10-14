@@ -1,0 +1,62 @@
+"""Stage one V2 generation (17M, Kaggle GPU): code + data datasets and the training kernel.
+
+Usage: python scripts/kaggle_stage_v2train.py --gen g1 --cands research/v2-17m/generations/g1.json [--code] [--data]
+Then:  kaggle datasets version -p data/kaggle/v2_code -r zip -m MSG      (with --code; create the first time)
+       kaggle datasets create|version -p data/kaggle/v2_17m_data -r zip  (with --data)
+       kaggle kernels push -p data/kaggle/v2train_<gen>
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import shutil
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+USER = "oceanhave"
+BACKBONE = "jhu-clsp/ettin-encoder-17m"
+_spec = importlib.util.spec_from_file_location("gate", ROOT / "scripts" / "kaggle_stage_v2gate.py")
+gate = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gate)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--gen", required=True)
+    ap.add_argument("--cands", required=True)
+    ap.add_argument("--code", action="store_true")
+    ap.add_argument("--data", action="store_true")
+    a = ap.parse_args()
+    if a.code:
+        gate.build_code(ROOT / "data/kaggle/v2_code")
+    if a.data:
+        d = ROOT / "data/kaggle/v2_17m_data"
+        if d.exists():
+            shutil.rmtree(d)
+        d.mkdir(parents=True)  # flat: Kaggle flattens a single top-level folder anyway
+        for f in ("train.jsonl", "calib_dev.jsonl"):
+            shutil.copy(ROOT / "data/mayaz_v2_17m" / f, d / f)
+        shutil.copy(ROOT / "data/mayaz_v2_17m/report.json", d / "v2_17m_report.json")
+        (d / "dataset-metadata.json").write_text(json.dumps(
+            {"title": "MayaZ v2 17m data", "id": f"{USER}/mayaz-v2-17m-data", "licenses": [{"name": "other"}],
+             "isPrivate": True}))
+    cands = json.loads((ROOT / a.cands).read_text())
+    job = {"backbone": BACKBONE, "cands": cands}
+    k = ROOT / f"data/kaggle/v2train_{a.gen}"
+    if k.exists():
+        shutil.rmtree(k)
+    k.mkdir(parents=True)
+    runner = (ROOT / "kaggle/v2train/run_v2train.py").read_text()
+    (k / "run_v2train.py").write_text(runner.replace("JOB = {}  # replaced by scripts/kaggle_stage_v2train.py",
+                                                     f"JOB = {job!r}"))
+    (k / "kernel-metadata.json").write_text(json.dumps({
+        "id": f"{USER}/mayaz-v2-train-{a.gen}", "title": f"mayaz-v2-train-{a.gen}", "code_file": "run_v2train.py",
+        "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": True,
+        "enable_internet": True, "dataset_sources": [f"{USER}/mayaz-v2-code", f"{USER}/mayaz-v2-17m-data"],
+        "competition_sources": [], "kernel_sources": [], "model_sources": []}, indent=1))
+    print("staged", k, [c["cid"] for c in cands])
+
+
+if __name__ == "__main__":
+    main()

@@ -4,5 +4,7 @@
  "jev_run": "runs/v2gate_m0/jevbench/m0/mayaz-17m-C",
  "note": "shipped V1 17M; runs/ is local (gitignored), regenerate with scripts/kaggle_stage_v2gate.py --name m0",
  "calib_dev_acc": 0.785171102661597,
- "calib_dev_source": "doc/runs/family_select_17m.json (S17_cf5 dev_acc)"
+ "calib_dev_source": "doc/runs/family_select_17m.json (S17_cf5 dev_acc)",
+ "calib_dev_bar": 0.776,
+ "calib_dev_bar_source": "M0 calib-holdout accuracy (doc/runs/family_select_17m.json holdout.winner); replaces the selection-biased calib-dev .785 as the baseline of the calib-dev criterion (engineer decision 2026-10-14)"
 }

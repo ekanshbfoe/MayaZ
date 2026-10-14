@@ -105,9 +105,13 @@ def main() -> None:
             acc = (g.get("calib_dev") or {}).get("accuracy")
             floor_cd = max(0.01, json.loads(Path(a.floor).read_text()).get("_calib_dev", 0.0)
                            if Path(a.floor).exists() else 0.01)
-            ok_cd = acc is not None and acc >= best["calib_dev_acc"] - floor_cd
-            res["criteria"]["calib_dev"] = {"status": "PASS" if ok_cd else "FAIL", "acc_b": acc,
-                                            "acc_a": best["calib_dev_acc"], "floor": floor_cd}
+            # baseline: best["calib_dev_bar"] when set (M0: its calib-holdout .776, because its calib-dev .785 won a
+            # selection on calib-dev; engineer decision 2026-10-14), else the best model's calib-dev accuracy
+            bar = best.get("calib_dev_bar", best["calib_dev_acc"])
+            ok_cd = acc is not None and acc >= bar - floor_cd
+            res["criteria"]["calib_dev"] = {"status": "PASS" if ok_cd else "FAIL", "acc_b": acc, "acc_a": bar,
+                                            "acc_a_calib_dev": best["calib_dev_acc"], "floor": floor_cd,
+                                            "threshold": bar - floor_cd}
             res["effective"] = effective(res)
             verdict = res["effective"]
             res["reason"] = failed_reason(res) if verdict == "FAIL" else ""

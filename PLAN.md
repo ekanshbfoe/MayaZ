@@ -146,6 +146,9 @@ It takes the predictions of M_N and M_{N−1} and the bench JSON, and writes `do
 4. **Memory:** peak RSS < 400 MB with one thread, under `--cpus=0.1 -m 512m`.
 5. **Latency:** p50/p95 no worse than M_{N−1} on a fixed bench set (`scripts/bench_server.py`), at the same input lengths. Long inputs are reported separately.
 6. **No regressions:** order invariance still 0 flips; internal calib-dev accuracy does not regress beyond the noise floor.
+   - Baseline correction (engineer decision 2026-10-14): against M0, the calib-dev baseline is M0's calib-holdout
+     accuracy .776, not its calib-dev .785, which won a selection on calib-dev. Pass: candidate calib-dev ≥ .776 − floor
+     (floor max(1 pt, seed spread) = 1 pt, so ≥ .766). A promoted M_N's own calib-dev becomes the next baseline.
 
 Gate 1 runs on Kaggle CPU (ONNX) after each generation. Gate 2 runs only on candidates that pass Gate 1.
 

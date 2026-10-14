@@ -51,6 +51,6 @@ That is **~30-35 min end to end, against ~90 min before**, and **~0.55 GPU-h aga
 
 Colab is worth adding in one case: when this Kaggle account's weekly quota runs out. A separate platform counts as an "alternate GPU account" under the user's directive, and Kaggle allows only one account per person. The cost is a manual "Run all" for each generation. A notebook would pull code and data from a private source and write `gen/` with the same layout, so the judge works unchanged.
 
-## Open question for the user: the calib-dev bar
+## The calib-dev bar (resolved 2026-10-14)
 
-M0's calib-dev accuracy (.785) is the score that **won a selection on calib-dev** among S17_v1 / S17_cf / S17_cf5 (.768 / .765 / .785). Its calib-holdout accuracy is .776. Candidates are compared with a selected maximum, so the bar is biased upward by roughly 1 pt. Changing the criterion is a decision for the engineer; it has not been changed.
+M0's calib-dev accuracy (.785) is the score that **won a selection on calib-dev** among S17_v1 / S17_cf / S17_cf5 (.768 / .765 / .785). Its calib-holdout accuracy is .776. Candidates are compared with a selected maximum, so the bar is biased upward by roughly 1 pt. Engineer decision: the baseline is M0's calib-holdout .776 (`research/v2-17m/best.json` `calib_dev_bar`), from g3 on.

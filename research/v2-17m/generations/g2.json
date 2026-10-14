@@ -1,0 +1,7 @@
+[
+ {"cid": "g2-a", "seed": 0, "train": {"lr_encoder": 1e-4, "epochs": 5, "consist_weight": 0.5, "margin_weight": 0.5}, "render": {}, "note": "F9 opt: V1-17M lr/epochs + group terms, flattened data", "targets": ["wide_k", "paws", "condaqa", "injection", "ood"]},
+ {"cid": "g2-b", "seed": 0, "train_file": "train_b.jsonl", "train": {"lr_encoder": 1e-4, "epochs": 5, "consist_weight": 0.5, "margin_weight": 0.5}, "render": {}, "note": "F9 opt+data: variant B (natural labels, 31.5k base) + group terms", "targets": ["wide_k", "paws", "condaqa", "injection", "ood"]},
+ {"cid": "g2-c", "seed": 0, "train_file": "train_b.jsonl", "train": {"lr_encoder": 2e-4, "epochs": 5, "consist_weight": 0.5, "margin_weight": 0.5}, "render": {}, "note": "F9: variant B at the published Ettin-17M lr scale + group terms", "targets": ["wide_k", "paws", "condaqa", "injection", "ood"]},
+ {"cid": "g2-d", "seed": 0, "train_file": "train_b.jsonl", "train": {"lr_encoder": 1e-4, "epochs": 5}, "render": {}, "note": "F9 ablation: variant B, no group terms", "targets": ["wide_k", "paws", "applies", "ood", "injection"]},
+ {"cid": "g2-e", "seed": 0, "train_file": "train_b.jsonl", "train": {"lr_encoder": 1e-4, "epochs": 5, "consist_weight": 0.5, "margin_weight": 0.5}, "render": {"tail_frac": 0.25}, "note": "variant B + group terms + head-and-tail", "targets": ["wide_k", "paws", "condaqa", "injection", "ood", "needle"]}
+]

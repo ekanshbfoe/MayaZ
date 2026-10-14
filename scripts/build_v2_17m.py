@@ -1,0 +1,132 @@
+"""V2 17M training mixture (doc/rules/v2.md §1: at most 50,000 items for the 17M tier; PLAN.md A5).
+
+Usage: python scripts/build_v2_17m.py [--v1 data/mayaz_v1] [--out data/mayaz_v2_17m] [--total 50000]
+           [--paws 6000] [--applies 3000] [--ood 3000] [--noise 3000] [--inj-per-item 2]
+Blocks (train splits only): V1 base (label-flattened downsample), PAWS-Wiki train, CondaQA train, "applies" yes/no,
+OOD / none-of-these, noisy views, injection wordings; NOTA as a distractor on 15% of base choice items; yes/no
+balanced to 0.45-0.55 per template. Every item is validated (mayaz.data.schema) and checked for exact state overlap
+with Gate 1, V1 calib/test/eval and the PAWS / CondaQA dev+test files (overlapping items are dropped, counts kept).
+Writes OUT/train.jsonl, OUT/calib_dev.jsonl (V1's, with templates) and OUT/report.json (aggregates only).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from collections import Counter
+from pathlib import Path
+
+from mayaz.data import v2mix as M
+from mayaz.data.dedupe import exact_key
+from mayaz.data.schema import validate_item
+from mayaz.diag import benchmarks as B
+from mayaz.diag.split import file_sha256
+from mayaz.text import state_text
+
+PAWS = ("google-research-datasets/paws", "161ece9501cf0a11f3e48bd356eaa82de46d6a09")
+CONDAQA = ("lasha-nlp/CONDAQA", "3c9caa2f2f6960711e7f4d2e800581def2b6c183")
+CAP_17M = 50_000
+
+
+def _jsonl(p: Path) -> list[dict]:
+    return [json.loads(x) for x in open(p) if x.strip()]
+
+
+def _dl(repo: str, rev: str, f: str) -> Path:
+    from huggingface_hub import hf_hub_download
+    return Path(hf_hub_download(repo, f, repo_type="dataset", revision=rev))
+
+
+def _key(state) -> str:
+    return exact_key(state_text(state), "")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--v1", default="data/mayaz_v1")
+    ap.add_argument("--gate1", default="data/gate1")
+    ap.add_argument("--out", default="data/mayaz_v2_17m")
+    ap.add_argument("--total", type=int, default=CAP_17M)
+    ap.add_argument("--paws", type=int, default=6000)
+    ap.add_argument("--applies", type=int, default=3000)
+    ap.add_argument("--ood", type=int, default=3000)
+    ap.add_argument("--noise", type=int, default=3000)
+    ap.add_argument("--inj-per-item", type=int, default=2)
+    a = ap.parse_args()
+    if a.total > CAP_17M:
+        raise SystemExit(f"--total {a.total} exceeds the 17M cap {CAP_17M} (doc/rules/v2.md §1)")
+    import pyarrow.parquet as pq
+    v1, out = Path(a.v1), Path(a.out)
+    train = _jsonl(v1 / "train.jsonl")
+    paws_tr = _dl(*PAWS, "labeled_final/train-00000-of-00001.parquet")
+    cq_tr = _dl(*CONDAQA, "train.json")
+    blocks = {
+        "paws": M.paws_block(pq.read_table(paws_tr).to_pylist(), a.paws),
+        "condaqa": M.condaqa_block(_jsonl(cq_tr)),
+        "applies": M.applies_block(train, a.applies),
+        "ood": M.ood_block(train, a.ood),
+        "injection": M.injection_block(train, a.inj_per_item),
+    }
+    rest = sum(len(v) for v in blocks.values())
+    base_n = a.total - rest - a.noise
+    base = [M.nota_distractor(it) for it in M.base_subset(train, base_n)]
+    noisy = M.noise_block(base, a.noise)
+    blocks = {"base": M.mark_noise_originals(base, noisy), "noise": noisy, **blocks}
+
+    # exact-state overlap with everything that is evaluated
+    held = [*(_jsonl(p) for p in sorted((Path(a.gate1) / "suites").glob("*.jsonl")))]
+    keys = {_key(it["state"]) for items in held for it in items}
+    for f in ("calib.jsonl", "test.jsonl"):
+        keys |= {_key(it["state"]) for it in _jsonl(v1 / f)}
+    for p in sorted((v1 / "eval").glob("*.jsonl")):
+        keys |= {_key(it["state"]) for it in _jsonl(p)}
+    for f in ("labeled_final/validation-00000-of-00001.parquet", "labeled_final/test-00000-of-00001.parquet"):
+        keys |= {_key(B.paws(r)["state"]) for r in pq.read_table(_dl(*PAWS, f)).to_pylist()}
+    for f in ("dev.json", "test.json"):
+        keys |= {_key(r["sentence1"]) for r in _jsonl(_dl(*CONDAQA, f))}
+    keys.discard(_key(""))
+    report = {"cap": CAP_17M, "blocks_before": {k: len(v) for k, v in blocks.items()}, "dropped_overlap": {},
+              "dropped_invalid": {}}
+    items = []
+    for name, v in blocks.items():
+        if name == "ood":  # unrelated states are reused train states on purpose; their option sets are train too
+            kept = v
+        else:
+            kept = [it for it in v if _key(it["state"]) not in keys]
+        report["dropped_overlap"][name] = len(v) - len(kept)
+        bad = [it for it in kept if validate_item(it)]
+        report["dropped_invalid"][name] = len(bad)
+        if bad:
+            report.setdefault("invalid_examples", {})[name] = validate_item(bad[0])
+        items += [{**it, "meta": {**it["meta"], "block": name}} for it in kept if not validate_item(it)]
+    items = M.balance_yes(items)
+    ids = [it["id"] for it in items]
+    if len(ids) != len(set(ids)):
+        raise SystemExit("duplicate item ids")
+    if len(items) > CAP_17M:
+        raise SystemExit(f"{len(items)} items exceed the 17M cap {CAP_17M}")
+    out.mkdir(parents=True, exist_ok=True)
+    with open(out / "train.jsonl", "w") as f:
+        for it in sorted(items, key=lambda x: x["id"]):
+            f.write(json.dumps(it, ensure_ascii=False) + "\n")
+    with open(out / "calib_dev.jsonl", "w") as f:
+        for it in _jsonl(v1 / "calib_dev.jsonl"):
+            f.write(json.dumps(M.with_template(it), ensure_ascii=False) + "\n")
+    yr = M.yes_rate_by_template(items)
+    report.update({
+        "items": len(items), "by_block": dict(Counter(it["meta"]["block"] for it in items)),
+        "by_type": dict(Counter(it["type"] for it in items)),
+        "by_bucket": dict(Counter(it["meta"]["bucket"] for it in items)),
+        "templates": len({it["meta"]["template"] for it in items}),
+        "cgroups": len({it["meta"].get("cgroup") for it in items} - {None}),
+        "noul_yes_rate_by_template": {t: round(r, 3) for t, r in sorted(yr.items())},
+        "sha256": {"train": file_sha256(out / "train.jsonl"), "paws_train": file_sha256(paws_tr),
+                   "condaqa_train": file_sha256(cq_tr), "v1_train": file_sha256(v1 / "train.jsonl")},
+        "licences": {"paws_wiki": "free for any purpose (Google LLC)", "condaqa": "apache-2.0",
+                     "v1": "see src/mayaz/data/sources.py"}})
+    (out / "report.json").write_text(json.dumps(report, indent=1))
+    print(json.dumps({k: report[k] for k in ("items", "by_block", "by_type", "dropped_overlap", "dropped_invalid")},
+                     indent=1))
+
+
+if __name__ == "__main__":
+    main()

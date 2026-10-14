@@ -1,0 +1,37 @@
+"""V2 mixture blocks: label flattening, yes/no balance, NOTA distractors stay valid items."""
+from mayaz.data import v2mix as M
+from mayaz.data.schema import validate_item
+
+
+def _choice(i, src, gold, keys=("a", "b", "c")):
+    return M.make_item(f"{src}/{i}", src, f"g{i}", "choice", f"state number {i} about things", "Which one?",
+                       [(k, None) for k in keys], M.smoothed(list(keys), gold), gold)
+
+
+def test_smoothed_target_is_valid():
+    it = _choice(0, "banking77", "b")
+    assert validate_item(it) == [] and it["target"]["b"] == 0.9
+
+
+def test_base_subset_flattens_labels():
+    train = [_choice(i, "banking77", "a" if i % 10 else "b") for i in range(100)]
+    out = M.base_subset(train, 20)
+    golds = [it["gold"] for it in out]
+    assert len(out) == 20 and golds.count("b") == 10  # equal per-label cap until the minority runs out
+
+
+def test_balance_yes_brings_template_into_band():
+    items = [M.make_item(f"n/{i}", "boolq", f"g{i}", "noul", "s", "q?", [("true", None), ("false", None)],
+                         M.smoothed(["true", "false"], "true" if i < 80 else "false"),
+                         "true" if i < 80 else "false", template="t") for i in range(100)]
+    out = M.balance_yes(items)
+    rate = sum(it["gold"] == "true" for it in out) / len(out)
+    assert 0.45 <= rate <= 0.55 and sum(it["gold"] == "false" for it in out) == 20
+
+
+def test_nota_distractor_keeps_item_valid():
+    hits = [M.nota_distractor(_choice(i, "banking77", "a")) for i in range(200)]
+    with_nota = [h for h in hits if h["meta"].get("nota_distractor")]
+    assert 10 < len(with_nota) < 60
+    assert all(validate_item(h) == [] for h in with_nota)
+    assert all(h["gold"] == "a" for h in with_nota)

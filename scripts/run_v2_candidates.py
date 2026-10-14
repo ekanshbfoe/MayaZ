@@ -1,7 +1,7 @@
 """V2 Phase B (Kaggle GPU): train a generation of 17M candidates, each from Step 0, and package them for the gates.
 
 Usage: python scripts/run_v2_candidates.py --data DATA --backbone ETTIN_DIR --cands CANDS.json --out OUT
-           [--device cuda] [--smoke]
+           [--device cuda] [--smoke] [--gen-file generation.json]
 CANDS.json: [{"cid": "g1c1", "seed": 0, "train": {TrainConfig overrides, e.g. "la_tau": 1.0},
               "render": {RenderConfig overrides, e.g. "tail_frac": 0.25}, "note": "hypothesis"}]
 Step 0 (doc/rules/v2.md §3): every candidate builds a fresh MayaZ from the pretrained Ettin backbone folder; no
@@ -11,7 +11,8 @@ Per candidate, in OUT/cands/<cid>/:
   ckpt.pt, train_summary.json (config, calib-dev metrics, parity, timings)       archived on PASS or FAIL
 Gates per candidate: ONNX fp32 vs torch on 200 calib-dev items, argmax agreement 100% and max |dlogit| < 1e-3
 (else the candidate is marked export_failed and gets no release folder). --smoke: 30 steps on 2,000 items for the
-first candidate only (pipeline check before spending the generation's GPU time).
+first candidate only (pipeline check before spending the generation's GPU time). --gen-file names the summary list
+written to OUT (one file per worker when several processes share OUT, one GPU each).
 """
 from __future__ import annotations
 
@@ -119,6 +120,7 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--gen-file", default="generation.json")
     a = ap.parse_args()
     data, out = Path(a.data), Path(a.out)
     train_items = load_items(data / "train.jsonl")
@@ -139,7 +141,7 @@ def main() -> None:
         results.append(r)
         print(json.dumps({k: r.get(k) for k in ("cid", "status", "calib_dev", "parity", "total_s")}, default=float),
               flush=True)
-    (out / "generation.json").write_text(json.dumps(results, indent=1, default=float))
+    (out / a.gen_file).write_text(json.dumps(results, indent=1, default=float))
     if a.smoke and results[0]["status"] != "ok":
         raise SystemExit("smoke candidate failed")
 

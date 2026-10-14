@@ -12,7 +12,8 @@ from pathlib import Path
 
 import torch
 
-from mayaz.train.data import Example, plan_epoch, to_batch
+from mayaz.train.aux import band_penalty, group_terms
+from mayaz.train.data import Example, consistency_units, plan_epoch, to_batch
 from mayaz.train.evaluate import MODEL_KEYS, evaluate, predict
 from mayaz.train.loss import soft_cross_entropy
 
@@ -32,6 +33,12 @@ class TrainConfig:
     fp16: bool = True  # CUDA only; T4 has no bf16
     seed: int = 0
     generated_epoch1_weight: float = 0.5  # synthetic items count half in epoch 1, fully after
+    # V2 auxiliary terms (mayaz.train.aux); all 0 = the V1 loss exactly
+    la_tau: float = 0.0  # training-time logit adjustment by the template prior
+    band_weight: float = 0.0  # yes/no hedging band penalty
+    consist_weight: float = 0.0  # symmetric KL between agreeing items of one cgroup
+    margin_weight: float = 0.0  # hinge margin between disagreeing items of one cgroup
+    margin: float = 1.0
 
 
 def item_weights(b: dict[str, torch.Tensor], epoch: int, cfg: TrainConfig) -> torch.Tensor:
@@ -64,6 +71,23 @@ def _optimizer(model, cfg: TrainConfig) -> torch.optim.Optimizer:
     return torch.optim.AdamW([{"params": ps, "lr": lr, "weight_decay": wd} for (lr, wd), ps in groups.items()])
 
 
+def aux_loss(logits: torch.Tensor, b: dict, exs: list[Example], epoch: int, cfg: TrainConfig,
+             device: str) -> torch.Tensor:
+    """Sum over the micro-batch of the weighted soft-CE plus the enabled V2 terms (not yet divided by n)."""
+    target, mask = b["target"].to(device), b["opt_mask"].to(device)
+    adjusted = logits.float() + cfg.la_tau * b["prior_adj"].to(device) if cfg.la_tau else logits
+    per_item = soft_cross_entropy(adjusted, target, mask)
+    w = item_weights(b, epoch, cfg).to(device)
+    if cfg.band_weight:
+        per_item = per_item + cfg.band_weight * band_penalty(logits, target, b["yes_idx"].to(device))
+    loss = (per_item * w).sum()
+    if cfg.consist_weight or cfg.margin_weight:
+        kl, hinge, _ = group_terms(logits, mask, b["gold"], [tuple(e.keys) for e in exs], [e.cgroup for e in exs],
+                                   cfg.margin)
+        loss = loss + cfg.consist_weight * kl + cfg.margin_weight * hinge
+    return loss
+
+
 def save_checkpoint(model, path: Path, **extra) -> None:
     torch.save({"model": model.state_dict(), "enc_cfg": asdict(model.enc_cfg), "head_cfg": asdict(model.head_cfg),
                 **extra}, path)
@@ -78,7 +102,9 @@ def train(model, train_ex: list[Example], val_ex: list[Example], cfg: TrainConfi
     fp16 = cfg.fp16 and device.startswith("cuda")
     model.to(device).train()
     lengths = [len(e.rendered.input_ids) for e in train_ex]
-    plans = [plan_epoch(lengths, cfg.step_samples, cfg.token_budget, cfg.seed, ep) for ep in range(cfg.epochs)]
+    grouped = cfg.consist_weight > 0 or cfg.margin_weight > 0
+    units = consistency_units(train_ex) if grouped else None
+    plans = [plan_epoch(lengths, cfg.step_samples, cfg.token_budget, cfg.seed, ep, units) for ep in range(cfg.epochs)]
     total = sum(len(p) for p in plans)
     if max_steps is not None:
         total = min(total, max_steps)
@@ -116,11 +142,11 @@ def train(model, train_ex: list[Example], val_ex: list[Example], cfg: TrainConfi
             opt.zero_grad(set_to_none=True)
             step_loss = 0.0
             for mb in mbs:
-                b = to_batch([train_ex[i] for i in mb])
+                exs = [train_ex[i] for i in mb]
+                b = to_batch(exs)
                 with torch.autocast("cuda", dtype=torch.float16, enabled=fp16):
                     logits = model(**{k: b[k].to(device) for k in MODEL_KEYS})
-                per_item = soft_cross_entropy(logits, b["target"].to(device), b["opt_mask"].to(device))
-                loss = (per_item * item_weights(b, epoch, cfg).to(device)).sum() / n
+                loss = aux_loss(logits, b, exs, epoch, cfg, device) / n
                 scaler.scale(loss).backward()
                 step_loss += loss.item()
             if not math.isfinite(step_loss):

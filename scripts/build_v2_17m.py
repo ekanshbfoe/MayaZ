@@ -21,6 +21,7 @@ from mayaz.data.schema import validate_item
 from mayaz.diag import benchmarks as B
 from mayaz.diag.split import file_sha256
 from mayaz.text import state_text
+from mayaz.train.distil import distil_items
 
 PAWS = ("google-research-datasets/paws", "161ece9501cf0a11f3e48bd356eaa82de46d6a09")
 CONDAQA = ("lasha-nlp/CONDAQA", "3c9caa2f2f6960711e7f4d2e800581def2b6c183")
@@ -54,6 +55,10 @@ def main() -> None:
     ap.add_argument("--exact", action="store_true", help="top up to exactly --total with PAWS-Wiki train items")
     ap.add_argument("--no-flatten", action="store_true", help="V1 base keeps its natural label distribution")
     ap.add_argument("--name", default="train.jsonl", help="output file name inside --out (data variants)")
+    ap.add_argument("--kd", help="cross-fit 68M teacher logits (teacher_logits_cf.jsonl): distil the V1 base block "
+                                 "as for the shipped 17M (target = a*t_v1 + (1-a)*softmax(z/tau), gold margin kept)")
+    ap.add_argument("--kd-alpha", type=float, default=0.5)
+    ap.add_argument("--kd-tau", type=float, default=2.0)
     a = ap.parse_args()
     if a.total > CAP_17M:
         raise SystemExit(f"--total {a.total} exceeds the 17M cap {CAP_17M} (doc/rules/v2.md §1)")
@@ -71,7 +76,12 @@ def main() -> None:
     }
     rest = sum(len(v) for v in blocks.values())
     base_n = a.total - rest - a.noise
-    base = [M.nota_distractor(it) for it in M.base_subset(train, base_n, flatten=not a.no_flatten)]
+    base = M.base_subset(train, base_n, flatten=not a.no_flatten)
+    kd_stats = None
+    if a.kd:  # out-of-fold teacher logits on V1 train items only (no calib / eval data involved)
+        logits = {(r := json.loads(x))["id"]: r for x in open(a.kd)}
+        base, kd_stats = distil_items(base, logits, a.kd_alpha, a.kd_tau)
+    base = [M.nota_distractor(it) for it in base]
     noisy = M.noise_block(base, a.noise)
     blocks = {"base": M.mark_noise_originals(base, noisy), "noise": noisy, **blocks}
 
@@ -87,7 +97,8 @@ def main() -> None:
     for f in ("dev.json", "test.json"):
         keys |= {_key(r["sentence1"]) for r in _jsonl(_dl(*CONDAQA, f))}
     keys.discard(_key(""))
-    report = {"cap": CAP_17M, "blocks_before": {k: len(v) for k, v in blocks.items()}, "dropped_overlap": {},
+    report = {"cap": CAP_17M, "kd": kd_stats and {**kd_stats, "alpha": a.kd_alpha, "tau": a.kd_tau},
+              "blocks_before": {k: len(v) for k, v in blocks.items()}, "dropped_overlap": {},
               "dropped_invalid": {}}
     items = []
     for name, v in blocks.items():

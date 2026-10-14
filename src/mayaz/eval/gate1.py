@@ -169,25 +169,44 @@ def summarize(items: list[dict], preds: dict[str, dict]) -> dict:
 
 def paired_bootstrap(items: list[dict], preds_a: dict, preds_b: dict, n: int = 500, seed: int = 0) -> dict:
     """Per slice: error of A and B, delta = B − A (negative = B better) and its 95% CI over group resamples."""
-    ja, jb = join(items, preds_a), join(items, preds_b)
+    return seed_bootstrap(items, [preds_a], preds_b, n, seed)
+
+
+def seed_bootstrap(items: list[dict], preds_as: list[dict], preds_b: dict, n: int = 500, seed: int = 0) -> dict:
+    """Like paired_bootstrap, with baseline A = the mean over several seed runs of one recipe (engineer decision
+    2026-10-15: a single selected run carries a winner's-curse bias). In every group resample the slice metric is
+    computed on each seed run and averaged, so nonlinear metrics stay exact; one seed reproduces paired_bootstrap."""
+    jas, jb = [join(items, p) for p in preds_as], join(items, preds_b)
     rng = np.random.default_rng(seed)
     out = {}
-    for s, rows_a in ja.items():
+    for s, rows_a in jas[0].items():
         if s not in SLICES:
             continue
-        rows_b = jb[s]
+        rows_as, rows_b = [ja[s] for ja in jas], jb[s]
         groups = sorted({r["it"]["group"] for r in rows_a})
         idx = defaultdict(list)
         for i, r in enumerate(rows_a):
             idx[r["it"]["group"]].append(i)
-        ea, eb = SLICES[s](rows_a)[0], SLICES[s](rows_b)[0]
+        eas = [SLICES[s](ra)[0] for ra in rows_as]
+        ea, eb = float(np.mean(eas)), SLICES[s](rows_b)[0]
         deltas = []
         for _ in range(n):
             pick = [i for g in rng.choice(len(groups), len(groups)) for i in idx[groups[g]]]
-            da = SLICES[s]([rows_a[i] for i in pick])[0]
+            das = [SLICES[s]([ra[i] for i in pick])[0] for ra in rows_as]
             db = SLICES[s]([rows_b[i] for i in pick])[0]
-            if da == da and db == db:
-                deltas.append(db - da)
+            if all(d == d for d in das) and db == db:
+                deltas.append(db - float(np.mean(das)))
         lo, hi = (np.percentile(deltas, [2.5, 97.5]) if deltas else (float("nan"), float("nan")))
-        out[s] = {"error_a": ea, "error_b": eb, "delta": eb - ea, "ci95": [float(lo), float(hi)]}
+        out[s] = {"error_a": ea, "error_b": eb, "delta": eb - ea, "ci95": [float(lo), float(hi)],
+                  "errors_a": [float(e) for e in eas], "seeds_a": len(eas)}
     return out
+
+
+def seed_floor(items: list[dict], preds_as: list[dict]) -> dict[str, float]:
+    """Per slice: SD of the error over the seed runs x sqrt(1 + 1/S), the spread of one new run around an S-seed
+    mean. Needs at least two seeds ({} otherwise)."""
+    if len(preds_as) < 2:
+        return {}
+    errs = [summarize(items, p) for p in preds_as]
+    k = len(preds_as)
+    return {s: float(np.std([e[s]["error"] for e in errs], ddof=1) * np.sqrt(1 + 1 / k)) for s in errs[0]}

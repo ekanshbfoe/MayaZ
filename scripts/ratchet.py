@@ -67,18 +67,22 @@ def jev_correct(run: Path) -> dict[str, bool]:
     return {r["task_id"]: bool(r.get("correct")) for r in _jsonl(run / "results.jsonl")}
 
 
-def judge_jev(a: Path, b: Path, n: int = 2000, seed: int = 0) -> dict:
-    ca, cb = jev_correct(a), jev_correct(b)
-    ids = sorted(set(ca) & set(cb))
-    if len(ids) != len(ca) or len(ids) != len(cb):
-        return {"status": "FAIL", "reason": f"item sets differ: {len(ca)} vs {len(cb)}, shared {len(ids)}"}
-    x = np.array([cb[i] for i in ids], float) - np.array([ca[i] for i in ids], float)
+def judge_jev(a: Path | list[Path], b: Path, n: int = 2000, seed: int = 0) -> dict:
+    """a: the baseline run, or several seed runs of the baseline recipe (per item, their mean correctness)."""
+    runs = a if isinstance(a, list) else [a]
+    cas, cb = [jev_correct(r) for r in runs], jev_correct(b)
+    ids = sorted(set(cb).intersection(*cas))
+    if any(len(ids) != len(c) for c in [*cas, cb]):
+        return {"status": "FAIL", "reason": f"item sets differ: {[len(c) for c in cas]} vs {len(cb)}, "
+                                            f"shared {len(ids)}"}
+    pa = np.mean([[c[i] for i in ids] for c in cas], axis=0)
+    x = np.array([cb[i] for i in ids], float) - pa
     rng = np.random.default_rng(seed)
     boots = [x[rng.integers(0, len(x), len(x))].mean() for _ in range(n)]
     lo, hi = np.percentile(boots, [2.5, 97.5])
-    hwm = max(_hwm(a / "memory.json"), _hwm(b / "memory.json"))
-    return {"status": "PASS" if lo > JEV_MIN_LO else "FAIL", "label": JEV, "n": len(ids),
-            "acc_a": float(np.mean([ca[i] for i in ids])), "acc_b": float(np.mean([cb[i] for i in ids])),
+    hwm = max(*(_hwm(r / "memory.json") for r in runs), _hwm(b / "memory.json"))
+    return {"status": "PASS" if lo > JEV_MIN_LO else "FAIL", "label": JEV, "n": len(ids), "seeds_a": len(cas),
+            "acc_a": float(pa.mean()), "acc_b": float(np.mean([cb[i] for i in ids])),
             "delta": float(x.mean()), "ci95": [float(lo), float(hi)],
             "rule": f"CI lower bound > {JEV_MIN_LO * 100:+.1f} pt",
             "vmhwm_max_mb_run": hwm}
@@ -114,9 +118,10 @@ def main() -> None:
     ap.add_argument("--id", required=True)
     ap.add_argument("--target", required=True, help="comma-separated Gate 1 slice(s) the candidate targets")
     ap.add_argument("--gate1", default="data/gate1")
-    ap.add_argument("--a-gate1", required=True)
+    ap.add_argument("--a-gate1", required=True, help="baseline predictions; comma-separated seed runs of the "
+                                                     "baseline recipe = compare against their mean")
     ap.add_argument("--b-gate1", required=True)
-    ap.add_argument("--a-jev")
+    ap.add_argument("--a-jev", help="baseline JevBench run(s), comma-separated like --a-gate1")
     ap.add_argument("--b-jev")
     ap.add_argument("--a-bench")
     ap.add_argument("--b-bench")
@@ -126,12 +131,17 @@ def main() -> None:
     a = ap.parse_args()
     floor = json.loads(Path(a.noise_floor).read_text()) if a.noise_floor else {}
     items = gate1_items(Path(a.gate1))
-    pa, pb = load_preds(a.a_gate1), load_preds(a.b_gate1)
-    boot = G.paired_bootstrap(items, pa, pb, n=a.n_boot)
+    pas, pb = [load_preds(p) for p in a.a_gate1.split(",")], load_preds(a.b_gate1)
+    floor_source = a.noise_floor or "default 1 pt"
+    if len(pas) >= 2:  # measured on the baseline recipe's own seeds (engineer decision 2026-10-15)
+        floor = {s: max(DEFAULT_FLOOR, f) for s, f in G.seed_floor(items, pas).items()}
+        floor_source = f"seed spread of {len(pas)} baseline runs: max(0.01, sd x sqrt(1 + 1/S))"
+    boot = G.seed_bootstrap(items, pas, pb, n=a.n_boot)
     crit = judge_gate1(boot, a.target.split(","), floor)
     jev_hwm = None
     if a.a_jev and a.b_jev:
-        crit["G2_jevbench"] = judge_jev(Path(a.a_jev), Path(a.b_jev))
+        a_jev = [Path(p) for p in a.a_jev.split(",")]
+        crit["G2_jevbench"] = judge_jev(a_jev if len(a_jev) > 1 else a_jev[0], Path(a.b_jev))
         jev_hwm = crit["G2_jevbench"].get("vmhwm_max_mb_run")
     else:
         crit["G2_jevbench"] = {"status": "PENDING"}
@@ -141,6 +151,7 @@ def main() -> None:
     else:
         crit["rss"] = crit["latency"] = {"status": "PENDING"}
     res = {"id": a.id, "verdict": verdict(crit), "targets": a.target.split(","), "noise_floor": floor or "default 1 pt",
+           "baseline": {"seeds": len(pas), "floor_source": floor_source},
            "criteria": crit, "gate1_summary_b": G.summarize(items, pb)}
     out = Path(a.out or f"doc/runs/ratchet_{a.id}.json")
     out.parent.mkdir(parents=True, exist_ok=True)

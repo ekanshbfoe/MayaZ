@@ -37,7 +37,8 @@ python scripts/select_v2.py --preds RUN/preds --baseline v1_baseline --out doc/r
 Metrics come from `mayaz.eval.metrics` (accuracy, KL from gold, Brier, ECE, `bucket_of` → {2, 3–5, 6–20, 21+}). Do not reimplement them.
 
 ## V2 ratchet (binding for V2 candidates, `doc/rules/v2.md` §4–5; `scripts/ratchet.py`)
-Each candidate M_N is compared with the previous best M_{N-1} on identical items. PASS needs all of:
+Each candidate M_N is compared with the previous best M_{N-1} on identical items. **Baseline = the best recipe's seed mean (engineer decision 2026-10-15).** M_{N-1} is represented by every seed run of its recipe (`best.json` `seeds`). Gate 1 deltas, the JevBench delta and the calib-dev bar are taken against the mean over those runs, and each slice's noise floor is measured from them: max(0.01, sd × √(1 + 1/S)), the spread of one new run around an S-seed mean. A single selected run carries a winner's-curse bias. With one seed the rules reduce to the previous single-run comparison.
+PASS needs all of:
 1. **Gate 1 (targeted micro-eval):** the targeted failure-mode metric improves; paired bootstrap 95% CI beyond the measured noise floor. Gate 1 sets come from benchmark dev splits or held-out train slices (`data/gate1/`), never diagnose or sealed halves.
 2. **Gate 1, other slices:** no other slice worse by more than its noise floor.
 3. **Gate 2, JevBench public 231** (setting C, "Self-run on JevBench public items, unofficial"; used for selection, disclosed): accuracy change CI lower bound > −6.5 pt (no-regression for 231 items); noul balanced accuracy, ECE and Brier reported.

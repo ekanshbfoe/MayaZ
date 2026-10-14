@@ -44,3 +44,20 @@ def test_bench_rss_and_latency():
 def test_verdict_pending_is_not_pass():
     assert R.verdict({"x": {"status": "PASS"}, "y": {"status": "PENDING"}}) == "PENDING"
     assert R.verdict({"x": {"status": "FAIL"}, "y": {"status": "PENDING"}}) == "FAIL"
+
+
+def test_jevbench_against_the_mean_of_seed_runs(tmp_path):
+    import json
+    def run(name, correct):
+        d = tmp_path / name
+        d.mkdir()
+        (d / "results.jsonl").write_text("".join(json.dumps({"task_id": f"t{i}", "correct": c}) + "\n"
+                                                 for i, c in enumerate(correct)))
+        return d
+    a1 = run("a1", [True] * 60 + [False] * 40)   # .60
+    a2 = run("a2", [True] * 40 + [False] * 60)   # .40
+    b = run("b", [True] * 50 + [False] * 50)     # .50
+    r = R.judge_jev([a1, a2], b)
+    assert abs(r["acc_a"] - 0.5) < 1e-9 and abs(r["delta"]) < 1e-9 and r["seeds_a"] == 2
+    single = R.judge_jev(a1, b)
+    assert abs(single["acc_a"] - 0.6) < 1e-9 and single["seeds_a"] == 1

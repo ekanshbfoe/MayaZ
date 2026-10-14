@@ -137,6 +137,8 @@ Build `data/gate1/` (gitignored) with `scripts/build_gate1.py`, reusing the norm
 ### A2. Ratchet harness: `scripts/ratchet.py` (new, aggregates only)
 It takes the predictions of M_N and M_{N−1} and the bench JSON, and writes `doc/runs/ratchet_<id>.json` with a PASS/FAIL per criterion.
 
+**Baseline = the best recipe's seed mean (engineer decision 2026-10-15).** M_{N-1} is represented by every seed run of its recipe (`best.json` `seeds`). Gate 1 deltas, the JevBench delta and the calib-dev bar are taken against the mean over those runs, and each slice's noise floor is measured from them: max(0.01, sd × √(1 + 1/S)), the spread of one new run around an S-seed mean. A single selected run carries a winner's-curse bias. With one seed the rules reduce to the previous single-run comparison.
+
 **Pass criteria** (rules §5, with the measured noise floor):
 1. **Targeted error goes down:** on the Gate 1 metric for the targeted mode, the paired bootstrap 95% CI shows improvement beyond the noise floor.
 2. **Gate 1 elsewhere:** no other Gate 1 metric gets worse by more than its noise floor.

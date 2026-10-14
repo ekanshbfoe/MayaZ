@@ -1,0 +1,82 @@
+"""Stage one V2 generation as a single fused Kaggle kernel (kaggle/v2gen/run_v2gen.py): parallel Step-0 training on
+every GPU, with Gate 1, JevBench and the ratchet against the current best run in the same kernel.
+
+Usage: python scripts/kaggle_stage_v2gen.py --gen g3 --cands research/v2-17m/generations/g3.json [--data]
+           [--best research/v2-17m/best.json] [--floor research/v2-17m/noise_floor.json] [--limit N] [--no-jevbench]
+Always rebuilds the private code dataset (mayaz-v2-code) so that best/ holds the current M_{N-1}: its Gate 1
+predictions, its JevBench run (results.jsonl, memory.json) and the noise floor. Then:
+       kaggle datasets version -p data/kaggle/v2_code -r zip -m MSG
+       kaggle datasets version -p data/kaggle/v2_17m_data -r zip -m MSG   (with --data)
+       kaggle kernels push -p data/kaggle/v2gen_<gen>
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import shutil
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load(name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+gate = _load("kaggle_stage_v2gate")
+train = _load("kaggle_stage_v2train")
+
+
+def stage_best(code: Path, best: dict, floor: Path) -> None:
+    b = code / "code/best"
+    b.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ROOT / best["gate1_preds"], b / "gate1_preds.jsonl")
+    (b / "jev").mkdir(exist_ok=True)
+    for f in ("results.jsonl", "memory.json"):
+        if (ROOT / best["jev_run"] / f).exists():
+            shutil.copy(ROOT / best["jev_run"] / f, b / "jev" / f)
+    shutil.copy(floor, b / "noise_floor.json")
+    (b / "best.json").write_text(json.dumps(best, indent=1))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--gen", required=True)
+    ap.add_argument("--cands", required=True)
+    ap.add_argument("--data", action="store_true")
+    ap.add_argument("--best", default=str(ROOT / "research/v2-17m/best.json"))
+    ap.add_argument("--floor", default=str(ROOT / "research/v2-17m/noise_floor.json"))
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--no-jevbench", action="store_true")
+    a = ap.parse_args()
+    code = ROOT / "data/kaggle/v2_code"
+    gate.build_code(code)
+    best = json.loads(Path(a.best).read_text())
+    stage_best(code, best, Path(a.floor))
+    if a.data:
+        train.stage_data()
+    cands = json.loads((ROOT / a.cands).read_text())
+    job = {"backbone": train.BACKBONE, "cands": cands, "best_id": best["id"], "pip": gate.PIP, "limit": a.limit,
+           "jevbench": not a.no_jevbench, "jevbench_sha": gate.JEVBENCH_SHA}
+    k = ROOT / f"data/kaggle/v2gen_{a.gen}"
+    if k.exists():
+        shutil.rmtree(k)
+    k.mkdir(parents=True)
+    runner = (ROOT / "kaggle/v2gen/run_v2gen.py").read_text()
+    marker = "JOB = {}  # replaced by scripts/kaggle_stage_v2gen.py"
+    assert marker in runner
+    (k / "run_v2gen.py").write_text(runner.replace(marker, f"JOB = {job!r}"))
+    (k / "kernel-metadata.json").write_text(json.dumps({
+        "id": f"{gate.USER}/mayaz-v2-gen-{a.gen}", "title": f"mayaz-v2-gen-{a.gen}", "code_file": "run_v2gen.py",
+        "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": True,
+        "enable_internet": True, "dataset_sources": [f"{gate.USER}/{gate.CODE_DS}", f"{gate.USER}/mayaz-v2-17m-data"],
+        "competition_sources": [], "kernel_sources": [], "model_sources": []}, indent=1))
+    print("staged", k, [c["cid"] for c in cands], "against", best["id"])
+
+
+if __name__ == "__main__":
+    main()

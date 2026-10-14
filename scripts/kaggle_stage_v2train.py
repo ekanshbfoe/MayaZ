@@ -21,6 +21,19 @@ gate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gate)
 
 
+def stage_data() -> None:
+    d = ROOT / "data/kaggle/v2_17m_data"
+    if d.exists():
+        shutil.rmtree(d)
+    d.mkdir(parents=True)  # flat: Kaggle flattens a single top-level folder anyway
+    for f in [*sorted(p.name for p in (ROOT / "data/mayaz_v2_17m").glob("train*.jsonl")), "calib_dev.jsonl"]:
+        shutil.copy(ROOT / "data/mayaz_v2_17m" / f, d / f)
+    shutil.copy(ROOT / "data/mayaz_v2_17m/report.json", d / "v2_17m_report.json")
+    (d / "dataset-metadata.json").write_text(json.dumps(
+        {"title": "MayaZ v2 17m data", "id": f"{USER}/mayaz-v2-17m-data", "licenses": [{"name": "other"}],
+         "isPrivate": True}))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--gen", required=True)
@@ -31,16 +44,7 @@ def main() -> None:
     if a.code:
         gate.build_code(ROOT / "data/kaggle/v2_code")
     if a.data:
-        d = ROOT / "data/kaggle/v2_17m_data"
-        if d.exists():
-            shutil.rmtree(d)
-        d.mkdir(parents=True)  # flat: Kaggle flattens a single top-level folder anyway
-        for f in [*sorted(p.name for p in (ROOT / "data/mayaz_v2_17m").glob("train*.jsonl")), "calib_dev.jsonl"]:
-            shutil.copy(ROOT / "data/mayaz_v2_17m" / f, d / f)
-        shutil.copy(ROOT / "data/mayaz_v2_17m/report.json", d / "v2_17m_report.json")
-        (d / "dataset-metadata.json").write_text(json.dumps(
-            {"title": "MayaZ v2 17m data", "id": f"{USER}/mayaz-v2-17m-data", "licenses": [{"name": "other"}],
-             "isPrivate": True}))
+        stage_data()
     cands = json.loads((ROOT / a.cands).read_text())
     job = {"backbone": BACKBONE, "cands": cands}
     k = ROOT / f"data/kaggle/v2train_{a.gen}"

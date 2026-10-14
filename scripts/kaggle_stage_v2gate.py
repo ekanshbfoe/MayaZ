@@ -22,7 +22,7 @@ CODE_DS = "mayaz-v2-code"
 PIP = ["onnxruntime==1.23.2", "tokenizers==0.23.3", "fastapi==0.141.1", "uvicorn==0.52.4"]
 JEVBENCH_SHA = "7625ecb1b075cfe4d09d34141d353325825eea1d"
 SCRIPTS = ("v2diag_evaluate.py", "jevbench_run.py", "jevbench_report.py", "train.py", "export_onnx.py",
-           "fit_temperatures.py", "run_v2_candidates.py")
+           "fit_temperatures.py", "run_v2_candidates.py", "ratchet.py")
 
 
 def build_code(out: Path) -> None:

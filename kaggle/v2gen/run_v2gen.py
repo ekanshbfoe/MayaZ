@@ -1,0 +1,192 @@
+"""Kaggle job (GPU): one V2 generation in one kernel: Step-0 training on every GPU at once, then Gate 1, Gate 2
+(JevBench) and the ratchet for each candidate as soon as it is trained (doc/rules/v2.md §3-5).
+
+The stager (scripts/kaggle_stage_v2gen.py) writes JOB at the top of this file. Inputs: private datasets mayaz-v2-code
+(code/: src, server/app, scripts, tests; gate1/suites; best/: M_{N-1} Gate 1 predictions, JevBench run, noise floor)
+and mayaz-v2-17m-data. Speed comes only from scheduling; the evaluation is unchanged:
+  - one trainer process per GPU (CUDA_VISIBLE_DEVICES), candidates dealt round-robin, Step 0 each (fresh backbone);
+  - while the GPUs train, finished candidates go through the same immutable evaluators as the separate gate kernel
+    (scripts/v2diag_evaluate.py on ONNX Runtime CPU, scripts/jevbench_run.py setting C, scripts/ratchet.py against
+    best/ with the noise floor), on the CPU cores the trainers leave free.
+Pre-flight as in run_v2train.py (GPU, renderer/loss/aux tests, 30-step smoke candidate). GPU utilisation is sampled
+every 30 s into gpu_util.csv to size the next generation.
+Outputs (/kaggle/working): gen/cands/<cid>/..., gen/generation.json, gate1/<cid>/, jevbench/<cid>/, ratchet/<cid>.json,
+timeline.json, logs. The local judge (scripts/v2_judge_generation.py --ratchet-dir) reuses ratchet/ when its
+"against" id matches research/v2-17m/best.json.
+"""
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+JOB = {}  # replaced by scripts/kaggle_stage_v2gen.py
+T0 = time.time()
+WORK = os.environ.get("V2_WORK", "/kaggle/working")
+INPUT = os.environ.get("V2_INPUT", "/kaggle/input")
+TEMP = os.environ.get("V2_TEMP", "/kaggle/temp")
+CODE = f"{TEMP}/mayaz"
+JB = f"{TEMP}/jevbench"
+PY = sys.executable
+CPUS = os.cpu_count() or 4
+TIMELINE = []
+
+
+def log(*a):
+    print(f"[v2gen] [{time.time() - T0:7.0f}s]", *a, flush=True)
+
+
+def mark(event, **kw):
+    TIMELINE.append({"t": round(time.time() - T0, 1), "event": event, **kw})
+
+
+def sh(cmd, logfile, env=None, check=True):
+    log("$", cmd)
+    with open(logfile, "a") as f:
+        p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+        for line in p.stdout:
+            print(line, end="", flush=True)
+            f.write(line)
+        p.wait()
+    if p.returncode and check:
+        raise SystemExit(f"command failed ({p.returncode}): {cmd}")
+    return p.returncode
+
+
+def one(pattern):
+    hits = sorted(glob.glob(pattern, recursive=True))
+    if not hits:
+        raise SystemExit(f"[v2gen] not found: {pattern}")
+    return hits[0]
+
+
+src = os.path.dirname(os.path.dirname(one(f"{INPUT}/**/scripts/run_v2_candidates.py")))
+shutil.copytree(src, CODE, dirs_exist_ok=True)
+data = os.path.dirname(one(f"{INPUT}/**/v2_17m_report.json"))
+gate1 = f"{CODE}/gate1"
+best = f"{CODE}/best"
+env = {**os.environ, "PYTHONPATH": f"{CODE}/src:{CODE}/server:{CODE}", "PYTHONDONTWRITEBYTECODE": "1"}
+genv = {**env, "OMP_NUM_THREADS": "1"}  # evaluators: one ONNX Runtime thread per worker, as in the gate kernel
+os.makedirs(WORK, exist_ok=True)
+pre = f"{WORK}/preflight.log"
+log("job", JOB, "| code", src, "| data", data, "| cpus", CPUS)
+if JOB.get("device", "cuda") == "cuda":
+    sh("nvidia-smi --query-gpu=name,memory.total --format=csv", pre)
+    n_gpu = len(subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.splitlines())
+else:
+    n_gpu = 0
+n_workers = max(1, min(n_gpu or 1, JOB.get("max_workers", 8), len(JOB["cands"])))
+if JOB.get("pip"):
+    sh(f"{PY} -m pip install -q " + " ".join(JOB["pip"]), pre)
+if JOB.get("tests", True):
+    sh(f"cd {CODE} && {PY} -m pytest -q -p no:cacheprovider -m gpu tests/model tests/train", pre, env)
+    sh(f"cd {CODE} && {PY} -m pytest -q -p no:cacheprovider tests/model/test_render.py "
+       f"tests/train/test_loss.py tests/train/test_data.py tests/train/test_aux.py", pre, env)
+if JOB["backbone"] == "tiny":
+    backbone = "tiny"
+else:
+    from huggingface_hub import snapshot_download
+
+    backbone = snapshot_download(JOB["backbone"], local_dir=f"{TEMP}/backbone",
+                                 allow_patterns=["config.json", "*.bin", "*.safetensors"])
+if JOB.get("jevbench"):
+    sh(f"git clone -q https://github.com/fstandhartinger/jevbench.git {JB}", pre)
+    sh(f"git -C {JB} checkout -q {JOB['jevbench_sha']}", pre)
+    sh(f"cd {JB} && {PY} -m pytest -q -p no:cacheprovider", pre, genv)
+dev = JOB.get("device", "cuda")
+base = f"cd {CODE} && {PY} scripts/run_v2_candidates.py --data {data} --backbone {backbone} --device {dev}"
+json.dump(JOB["cands"], open(f"{WORK}/cands.json", "w"), indent=1)
+if JOB.get("smoke", True):
+    sh(base + f" --cands {WORK}/cands.json --out {TEMP}/smoke --smoke", pre, env)
+mark("preflight_done", gpus=n_gpu, workers=n_workers)
+log(f"pre-flight passed; {len(JOB['cands'])} candidates on {n_workers} trainer(s)")
+
+# --- training: one process per GPU, candidates dealt round-robin ---
+util = None
+if n_gpu:
+    util = subprocess.Popen(f"nvidia-smi --query-gpu=timestamp,index,utilization.gpu,memory.used --format=csv -l 30 "
+                            f"> {WORK}/gpu_util.csv", shell=True)
+trainers = []
+for w in range(n_workers):
+    q = JOB["cands"][w::n_workers]
+    json.dump(q, open(f"{WORK}/cands_w{w}.json", "w"), indent=1)
+    wenv = {**env, "CUDA_VISIBLE_DEVICES": str(w)} if n_gpu else env
+    lf = open(f"{WORK}/train_w{w}.log", "w")
+    p = subprocess.Popen(base + f" --cands {WORK}/cands_w{w}.json --out {WORK}/gen --gen-file generation_w{w}.json",
+                         shell=True, stdout=lf, stderr=subprocess.STDOUT, env=wenv)
+    trainers.append((p, lf, [c["cid"] for c in q]))
+    mark("trainer_start", worker=w, cids=[c["cid"] for c in q])
+
+
+def gate(cid, cand, workers):
+    rel = f"{WORK}/gen/cands/{cid}"
+    lf = f"{WORK}/gate_{cid}.log"
+    t = time.time()
+    rc = sh(f"{PY} {CODE}/scripts/v2diag_evaluate.py --items {gate1} --release {rel} --tiers mayaz-17m "
+            f"--workers {workers} --limit {JOB.get('limit', 0)} --out {WORK}/gate1/{cid}", lf, genv, check=False)
+    if JOB.get("jevbench") and not rc:
+        rc = sh(f"{PY} {CODE}/scripts/jevbench_run.py --tier mayaz-17m --setting C --release {rel} "
+                f"--jevbench {JB} --out-root {WORK}/jevbench/{cid}", lf, genv, check=False)
+    preds = f"{WORK}/gate1/{cid}/preds_mayaz-17m_s0.jsonl"
+    if not rc and cand.get("targets") and os.path.exists(f"{best}/gate1_preds.jsonl"):
+        os.makedirs(f"{WORK}/ratchet", exist_ok=True)
+        cmd = (f"cd {CODE} && {PY} scripts/ratchet.py --id {cid} --target {','.join(cand['targets'])} "
+               f"--gate1 {gate1} --a-gate1 {best}/gate1_preds.jsonl --b-gate1 {preds} "
+               f"--noise-floor {best}/noise_floor.json --out {WORK}/ratchet/{cid}.json")
+        if JOB.get("jevbench"):
+            cmd += f" --a-jev {best}/jev --b-jev {WORK}/jevbench/{cid}/mayaz-17m-C"
+        sh(cmd, lf, env, check=False)  # exit 1/2 = FAIL/PENDING verdicts, not errors
+        r = f"{WORK}/ratchet/{cid}.json"
+        if os.path.exists(r):
+            d = json.load(open(r))
+            d["against"] = JOB.get("best_id")
+            json.dump(d, open(r, "w"), indent=1, default=float)
+    mark("gated", cid=cid, rc=rc, seconds=round(time.time() - t, 1), workers=workers)
+
+
+cands = {c["cid"]: c for c in JOB["cands"]}
+done = set()
+while True:
+    alive = [t for t in trainers if t[0].poll() is None]
+    ready = []
+    for cid in cands:
+        s = f"{WORK}/gen/cands/{cid}/train_summary.json"
+        if cid not in done and os.path.exists(s):
+            ready.append(cid)
+    for cid in ready:
+        try:
+            summ = json.load(open(f"{WORK}/gen/cands/{cid}/train_summary.json"))
+        except json.JSONDecodeError:  # still being written; next poll
+            continue
+        done.add(cid)
+        mark("trained", cid=cid, status=summ.get("status"), calib_dev=(summ.get("calib_dev") or {}).get("accuracy"))
+        log(cid, "trained:", summ.get("status"), (summ.get("calib_dev") or {}).get("accuracy"))
+        if summ.get("status") == "ok" and JOB.get("gate", True):
+            busy = sum(1 for t in trainers if t[0].poll() is None)
+            gate(cid, cands[cid], max(1, CPUS - busy * JOB.get("cpus_per_trainer", 1)))
+    if not alive and len(done) == len(cands):
+        break
+    if not alive and not ready:
+        missing = [c for c in cands if c not in done]
+        log("trainers finished without summaries for", missing)
+        break
+    if not ready:
+        time.sleep(15)
+for p, lf, cids in trainers:
+    lf.close()
+    mark("trainer_exit", cids=cids, rc=p.returncode)
+if util:
+    util.terminate()
+gen = []
+for w in range(n_workers):
+    f = f"{WORK}/gen/generation_w{w}.json"
+    gen += json.load(open(f)) if os.path.exists(f) else []
+order = {c["cid"]: i for i, c in enumerate(JOB["cands"])}
+gen.sort(key=lambda r: order.get(r["cid"], 1e9))
+json.dump(gen, open(f"{WORK}/gen/generation.json", "w"), indent=1, default=float)
+mark("done")
+json.dump({"job": JOB, "gpus": n_gpu, "workers": n_workers, "cpus": CPUS, "timeline": TIMELINE},
+          open(f"{WORK}/timeline.json", "w"), indent=1, default=float)
+log("done")

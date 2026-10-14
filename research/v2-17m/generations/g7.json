@@ -1,0 +1,156 @@
+[
+ {
+  "cid": "g7-rep-s2",
+  "seed": 2,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "M1 recipe replicate (seed spread for the floor); not judged",
+  "arm": {
+   "lr_encoder": 0.0001,
+   "seed": 2
+  },
+  "targets": []
+ },
+ {
+  "cid": "g7-lr3-s1",
+  "seed": 1,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0003,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "lr 3e-4; target wide_k pre-registered",
+  "arm": {
+   "lr_encoder": 0.0003,
+   "seed": 1
+  },
+  "targets": [
+   "wide_k"
+  ]
+ },
+ {
+  "cid": "g7-lr3-s2",
+  "seed": 2,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0003,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "lr 3e-4; target wide_k pre-registered",
+  "arm": {
+   "lr_encoder": 0.0003,
+   "seed": 2
+  },
+  "targets": [
+   "wide_k"
+  ]
+ },
+ {
+  "cid": "g7-rep-s4",
+  "seed": 4,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "M1 recipe replicate (seed spread for the floor); not judged",
+  "arm": {
+   "lr_encoder": 0.0001,
+   "seed": 4
+  },
+  "targets": []
+ },
+ {
+  "cid": "g7-lr2-s2",
+  "seed": 2,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0002,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "lr 2e-4 replicate (g6-h3-lr2 = seed 0); target wide_k pre-registered",
+  "arm": {
+   "lr_encoder": 0.0002,
+   "seed": 2
+  },
+  "targets": [
+   "wide_k"
+  ]
+ },
+ {
+  "cid": "g7-lr3-s0",
+  "seed": 0,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0003,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "lr 3e-4; target wide_k pre-registered",
+  "arm": {
+   "lr_encoder": 0.0003,
+   "seed": 0
+  },
+  "targets": [
+   "wide_k"
+  ]
+ },
+ {
+  "cid": "g7-rep-s3",
+  "seed": 3,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "M1 recipe replicate (seed spread for the floor); not judged",
+  "arm": {
+   "lr_encoder": 0.0001,
+   "seed": 3
+  },
+  "targets": []
+ },
+ {
+  "cid": "g7-lr2-s1",
+  "seed": 1,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0002,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "lr 2e-4 replicate (g6-h3-lr2 = seed 0); target wide_k pre-registered",
+  "arm": {
+   "lr_encoder": 0.0002,
+   "seed": 1
+  },
+  "targets": [
+   "wide_k"
+  ]
+ }
+]

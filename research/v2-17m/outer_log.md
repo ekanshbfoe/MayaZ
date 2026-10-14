@@ -140,3 +140,42 @@ Full 2^3:
 Each candidate declares as targets the slices its high levels address: A → condaqa (floor .01, M1 .526), B → wide_k, C → noise (floor .019, M1 .114).
 The all-low arm is M1's recipe at seed 1. It is a replicate for the floor and is not judged.
 Data files: h3 (A−C−), j2 (A−C+), j3 (A+C−), j4 (A+C+), exactly 50,000 items each.
+
+### g6 result: 0 keeps out of 7 judged (against M1)
+| cid | verdict | calib-dev | CondaQA err | wide_k err | noise err | injection err | JevBench |
+|---|---|---|---|---|---|---|---|
+| M1 = g5-h3-e6 (seed 0) | — | .781 | .526 | .143 | .114 | .105 | .429 |
+| g6-h3-lr1 (M1 recipe, seed 1) | replicate | .758 | .743 | .134 | .140 | .192 | .424 |
+| g6-h3-lr2 | FAIL (target wide_k −.024 < floor .036) | .775 | .535 | .119 | .118 | .140 | .437 |
+| g6-j2-lr1 | FAIL | .776 | .538 | .148 | .139 | .365 | .403 |
+| g6-j2-lr2 | FAIL | .767 | .551 | .137 | .119 | .122 | .437 |
+| g6-j3-lr1 | FAIL | .757 | .500 | .147 | .149 | .293 | .433 |
+| g6-j3-lr2 | FAIL | .761 | .524 | .118 | .121 | .432 | .459 |
+| g6-j4-lr1 | FAIL | .763 | .504 | .139 | .142 | .393 | .416 |
+| g6-j4-lr2 | FAIL | .765 | .499 | .137 | .112 | .387 | .463 |
+
+Main effects:
+- A, the CondaQA 2k block: injection error **+.17**, PAWS +.04, CondaQA −.08. The CondaQA figure is inflated by the replicate's .743. The block crowds out injection.
+- B, lr 2e-4: JevBench **+.030**, noise −.025, wide −.014, calib-dev +.004.
+- C, noise 4k: injection +.05, everything else within ±.01.
+
+**Finding: the seed spread of the current recipe is far above the g1 noise floor.** M1 and its seed-1 replicate differ by:
+
+| metric | M1 vs seed 1 | g1 floor |
+|---|---|---|
+| calib-dev | .023 | .008 |
+| CondaQA | .217 | .01 |
+| injection | .087 | .097 |
+| noise | .026 | .019 |
+
+M1 was the best of 8 runs, so its scores carry a winner's-curse bias, as M0's calib-dev .785 did. The ratchet is still safe: it cannot promote on noise. But against a lucky M1 it is biased toward FAIL, which is a plateau risk.
+
+The floor and the bar are the engineer's call, so they are not changed here. g7 measures the per-recipe seed spread that such a decision needs.
+
+### g7 design: replicates (measurement generation) plus an lr ladder
+All runs use data h3, 6 epochs and M1's group terms:
+- M1 recipe (lr 1e-4) at seeds 2, 3, 4: replicates, not judged. Together with M1 (seed 0) and g6-h3-lr1 (seed 1), that gives 5 seeds.
+- lr 2e-4 at seeds 1, 2: with g6-h3-lr2 (seed 0), 3 seeds.
+- lr 3e-4 at seeds 0, 1, 2.
+
+The lr runs pre-register target wide_k (the lr effect in g6: −.014; g6-h3-lr2 −.024). Replicates carry no targets, so a lucky seed of M1's own recipe can never be promoted.

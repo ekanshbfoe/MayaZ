@@ -36,7 +36,9 @@ def artifacts(tmp_path_factory):
 @pytest.fixture(scope="module")
 def client(artifacts):
     env = {"MAYAZ_MODEL": str(artifacts / "model.onnx"), "MAYAZ_TOKENIZER": str(TOKENIZER_PATH),
-           "MAYAZ_TEMPERATURES": str(artifacts / "temperatures.json"), "MAYAZ_MIN_CONFIDENCE": "0.5"}
+           "MAYAZ_TEMPERATURES": str(artifacts / "temperatures.json"), "MAYAZ_MIN_CONFIDENCE": "0.5",
+           # the RSS check measures this pytest process (torch and every earlier test loaded), not a server
+           "MAYAZ_RSS_BUDGET_MB": "100000"}
     old = {k: os.environ.get(k) for k in env}
     os.environ.update(env)
     from app.main import app

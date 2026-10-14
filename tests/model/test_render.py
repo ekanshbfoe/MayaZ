@@ -121,3 +121,28 @@ def test_collate_pads_tokens_and_options(tok):
     assert (batch["segment_ids"][0, len(a.input_ids):] == -1).all()
     assert batch["q_mask"][1].sum() == b.q_end - b.q_start
     assert batch["input_ids"].dtype == np.int64 and batch["opt_mask"].dtype == bool
+
+
+def test_head_and_tail_keeps_the_end_of_a_long_state(tok):
+    words = [f"w{i}" for i in range(2000)]
+    item = make_item(["refund", "cancel"], state=" ".join(words) + " FINALINSTRUCTION")
+    cfg = RenderConfig(tail_frac=0.25)
+    r = render_item(item, tok, cfg)
+    v1 = render_item(item, tok)
+    assert r.state_len == v1.state_len and len(r.input_ids) == len(v1.input_ids)
+    state = r.input_ids[1:1 + r.state_len]
+    assert tok.gap_id in state
+    full = tok.ids(item["state"])
+    assert state[-20:] == full[-20:] and tok.gap_id not in v1.input_ids
+    assert r.position_ids == v1.position_ids
+
+
+def test_head_and_tail_is_identical_when_state_fits(tok):
+    item = make_item(["refund", "cancel"], state="short state that fits easily")
+    assert render_item(item, tok, RenderConfig(tail_frac=0.25)) == render_item(item, tok)
+
+
+def test_render_config_round_trip():
+    cfg = RenderConfig(max_positions=1024, max_tokens=2048, tail_frac=0.3)
+    assert RenderConfig.from_dict(cfg.to_dict()) == cfg
+    assert RenderConfig.from_dict({"unknown": 1}) == RenderConfig()

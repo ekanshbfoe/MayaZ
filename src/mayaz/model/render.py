@@ -10,6 +10,7 @@ segment and position ids (option k sees the shared tokens and itself; shared tok
 """
 from __future__ import annotations
 
+import dataclasses
 import functools
 import re
 from dataclasses import dataclass
@@ -21,7 +22,7 @@ from tokenizers import Tokenizer
 from mayaz.text import state_text
 
 TOKENIZER_PATH = Path(__file__).resolve().parents[1] / "assets" / "tokenizer.json"
-OPT_TOKEN, CLOSE_TOKEN = "[unused0]", "[unused1]"
+OPT_TOKEN, CLOSE_TOKEN, GAP_TOKEN = "[unused0]", "[unused1]", "[unused2]"
 # Added-token strings the tokenizer would otherwise match inside user text; "[" + " " breaks the match.
 _SPECIAL = re.compile(r"\[(?=(?:CLS|SEP|PAD|MASK|UNK|unused\d+)\])")
 
@@ -34,6 +35,16 @@ class RenderConfig:
     opt_min: int = 8  # options are trimmed to a common cap no lower than this before the state is cut
     q_cap: int = 64
     min_state_tokens: int = 128
+    # V2 head-and-tail truncation: when the state is cut to s tokens, keep the last round(tail_frac * (s - 1))
+    # tokens after a [unused2] gap marker instead of cutting the end. 0.0 = V1 (head only, byte-identical).
+    tail_frac: float = 0.0
+
+    def to_dict(self) -> dict:
+        return dataclasses.asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict | None) -> RenderConfig:
+        return cls(**{k: v for k, v in (d or {}).items() if k in {f.name for f in dataclasses.fields(cls)}})
 
 
 DEFAULT_RENDER = RenderConfig()
@@ -58,7 +69,7 @@ class TextEncoder:
         self.tok.no_truncation()
         tid = self.tok.token_to_id
         self.cls_id, self.sep_id, self.pad_id, self.mask_id = tid("[CLS]"), tid("[SEP]"), tid("[PAD]"), tid("[MASK]")
-        self.opt_id, self.close_id = tid(OPT_TOKEN), tid(CLOSE_TOKEN)
+        self.opt_id, self.close_id, self.gap_id = tid(OPT_TOKEN), tid(CLOSE_TOKEN), tid(GAP_TOKEN)
         self._cache: dict[str, list[int]] = {}
 
     def ids(self, text: str) -> list[int]:
@@ -90,12 +101,21 @@ def _fit(state: list[int], q: list[int], opts: list[list[int]], cfg: RenderConfi
     return c, s
 
 
+def cut_state(state: list[int], s: int, tail_frac: float, gap_id: int) -> list[int]:
+    """The s state tokens that are kept: the head (V1), or head + [gap] + tail when the state is cut."""
+    if s >= len(state) or tail_frac <= 0 or s < 3:
+        return state[:s]
+    t = int(round(tail_frac * (s - 1)))
+    h = s - 1 - t
+    return [*state[:h], gap_id, *state[len(state) - t:]] if t else state[:s]
+
+
 def render_item(item: dict, tok: TextEncoder, cfg: RenderConfig = DEFAULT_RENDER) -> Rendered:
     state = tok.ids(state_text(item["state"]))
     q = tok.ids(item["question"].strip())[: cfg.q_cap]
     opts = [tok.ids(o["text"])[: cfg.opt_cap] for o in item["options"]]
     c, s = _fit(state, q, opts, cfg)
-    ids = [tok.cls_id, *state[:s], tok.sep_id, *q, tok.sep_id]
+    ids = [tok.cls_id, *cut_state(state, s, cfg.tail_frac, tok.gap_id), tok.sep_id, *q, tok.sep_id]
     q_start, q_end = s + 2, s + 2 + len(q)
     p0 = len(ids)
     pos, seg = list(range(p0)), [0] * p0

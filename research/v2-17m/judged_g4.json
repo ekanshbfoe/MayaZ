@@ -1,0 +1,136 @@
+{
+ "gen": "g4",
+ "against": "M0",
+ "judged": [
+  {
+   "cid": "g4-f1-e6",
+   "verdict": "FAIL",
+   "reason": "G1 target wide_k +0.067, paws -0.277, condaqa -0.025, injection -0.343, ood -0.391; calib-dev 0.766 vs 0.776",
+   "jevbench": 0.44155844155844154,
+   "calib_dev_acc": 0.7657794676806083,
+   "targets": [
+    "wide_k",
+    "paws",
+    "condaqa",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g4/gate1/g4-f1-e6/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g4/jevbench/g4-f1-e6/mayaz-17m-C"
+  },
+  {
+   "cid": "g4-f3-e5",
+   "verdict": "FAIL",
+   "reason": "G1 target wide_k +0.069, paws -0.337, condaqa -0.035, injection -0.180, ood -0.379; calib-dev 0.749 vs 0.776",
+   "jevbench": 0.4329004329004329,
+   "calib_dev_acc": 0.7490494296577946,
+   "targets": [
+    "wide_k",
+    "paws",
+    "condaqa",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g4/gate1/g4-f3-e5/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g4/jevbench/g4-f3-e5/mayaz-17m-C"
+  },
+  {
+   "cid": "g4-f1-e5",
+   "verdict": "FAIL",
+   "reason": "G1 target wide_k +0.029, paws -0.247, condaqa -0.030, injection -0.143, ood -0.380; calib-dev 0.741 vs 0.776",
+   "jevbench": 0.45021645021645024,
+   "calib_dev_acc": 0.7414448669201521,
+   "targets": [
+    "wide_k",
+    "paws",
+    "condaqa",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g4/gate1/g4-f1-e5/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g4/jevbench/g4-f1-e5/mayaz-17m-C"
+  },
+  {
+   "cid": "g4-f4-e6",
+   "verdict": "FAIL",
+   "reason": "G1 target wide_k +0.069, paws -0.282, condaqa -0.037, injection -0.052, ood -0.395; JevBench +0.004 CI [-0.06926406926406926, 0.08225108225108226]; calib-dev 0.765 vs 0.776",
+   "jevbench": 0.42857142857142855,
+   "calib_dev_acc": 0.7650190114068441,
+   "targets": [
+    "wide_k",
+    "paws",
+    "condaqa",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g4/gate1/g4-f4-e6/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g4/jevbench/g4-f4-e6/mayaz-17m-C"
+  },
+  {
+   "cid": "g4-f2-e5",
+   "verdict": "FAIL",
+   "reason": "G1 target wide_k +0.037, paws -0.331, condaqa -0.024, injection -0.247, ood -0.400; calib-dev 0.745 vs 0.776",
+   "jevbench": 0.4329004329004329,
+   "calib_dev_acc": 0.7452471482889734,
+   "targets": [
+    "wide_k",
+    "paws",
+    "condaqa",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g4/gate1/g4-f2-e5/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g4/jevbench/g4-f2-e5/mayaz-17m-C"
+  },
+  {
+   "cid": "g4-f2-e6",
+   "verdict": "FAIL",
+   "reason": "G1 target wide_k +0.066, paws -0.322, condaqa -0.037, injection -0.303, ood -0.392; calib-dev 0.744 vs 0.776",
+   "jevbench": 0.42857142857142855,
+   "calib_dev_acc": 0.7437262357414449,
+   "targets": [
+    "wide_k",
+    "paws",
+    "condaqa",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g4/gate1/g4-f2-e6/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g4/jevbench/g4-f2-e6/mayaz-17m-C"
+  },
+  {
+   "cid": "g4-f3-e6",
+   "verdict": "FAIL",
+   "reason": "G1 target wide_k +0.066, paws -0.307, condaqa -0.028, injection -0.115, ood -0.370; calib-dev 0.754 vs 0.776",
+   "jevbench": 0.45021645021645024,
+   "calib_dev_acc": 0.7536121673003803,
+   "targets": [
+    "wide_k",
+    "paws",
+    "condaqa",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g4/gate1/g4-f3-e6/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g4/jevbench/g4-f3-e6/mayaz-17m-C"
+  },
+  {
+   "cid": "g4-f4-e5",
+   "verdict": "FAIL",
+   "reason": "G1 target wide_k +0.030, paws -0.289, condaqa -0.022, injection -0.270, ood -0.365; calib-dev 0.748 vs 0.776",
+   "jevbench": 0.43722943722943725,
+   "calib_dev_acc": 0.7482889733840304,
+   "targets": [
+    "wide_k",
+    "paws",
+    "condaqa",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g4/gate1/g4-f4-e5/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g4/jevbench/g4-f4-e5/mayaz-17m-C"
+  }
+ ],
+ "promoted": null,
+ "failed_in_a_row_reset": false
+}

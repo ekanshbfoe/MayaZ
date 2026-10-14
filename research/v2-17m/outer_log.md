@@ -58,3 +58,34 @@ The mechanism is kept if g4 or g5 produces a keep or a factor effect above the f
 | f4 | + | + | + | 2,998 | 4,207 | 2,952 |
 
 The builder's `--exact` top-up refills freed slots with PAWS, and the base pool is capped at about 31.5k after overlap drops. So C+ is realised as "binary items swapped for noise views of base items" (`--noise 5000` / `3000`). C therefore measures that swap.
+
+### g4 result (8 candidates, 66 min wall time, ~1.1 GPU-h): 0 keeps
+| cid | calib-dev | wide_k Δ err | condaqa Δ err | injection Δ err | JevBench |
+|---|---|---|---|---|---|
+| g4-f1-e5 | .741 | +.029 | −.030 | −.143 | .450 |
+| g4-f1-e6 | .766 | +.067 | −.025 | −.343 | .442 |
+| g4-f2-e5 | .745 | +.037 | −.024 | −.247 | .433 |
+| g4-f2-e6 | .744 | +.066 | −.037 | −.303 | .429 |
+| g4-f3-e5 | .749 | +.069 | −.035 | −.180 | .433 |
+| g4-f3-e6 | .754 | +.066 | −.028 | −.115 | .450 |
+| g4-f4-e5 | .748 | +.030 | −.022 | −.270 | .437 |
+| g4-f4-e6 | .765 | +.069 | −.037 | −.052 | .429 |
+
+Main effects (mean high − mean low; `mechanism.main_effects`), against the single-run floors (calib-dev .01, wide_k .036, injection .097):
+
+| factor | calib-dev | wide_k err | injection err | JevBench |
+|---|---|---|---|---|
+| A wide lists 0 → 3,000 | −.002 | −.007 | −.023 | −.012 |
+| B NOTA .15 → 0 | +.005 | +.009 | **+.105** | −.001 |
+| C binary → noise views | +.007 | −.011 | +.009 | +.003 |
+| D epochs 5 → 6 | **+.011** | +.026 | +.007 | −.001 |
+
+- Two effects reach the floor: 6 epochs lifts calib-dev (+1.1 pt) but costs wide-K (+2.6 pt error, under the floor); NOTA off hurts injection.
+- Wide lists of K 24-64 did nothing for wide_k: the K=128 cells stay at .60-.74 against M0's .79-.81. CondaQA never moved beyond its floor in any of 21 V2 candidates.
+- Keep rule: an effect above the floor occurred, so mechanism 1 is kept for one more generation.
+
+### Root cause found while reading the g4 wide_k cells (new failure mode F10: builder dedupe)
+M0 beats every g4 candidate at small K too (near2 .94 vs .90-.93, near8 .89 vs .82-.86), so the gap is in-distribution, not only K=128 extrapolation.
+V1 train holds **two views of every intent row** (banking77, clinc150, massive, cfpb, dbpedia14, go_emotions): the same state and question with two different option counts (e.g. `banking77/train/1#2` with K=2 and `#6-20` with K=20; 4,881 such pairs in banking77 + clinc150 alone).
+`v2mix.base_subset` deduplicates on (state, question, type), ignoring the options, so it kept one view per row and **halved those six sources** (banking77 5,296 → 2,648, clinc150 4,466 → 2,231, …). That also explains the 32% shortfall at 21-64 options found in iteration 1.
+Fix: the dedupe key includes the option keys. This is an inner-loop data fix, applied to every g5 candidate, not a factor.

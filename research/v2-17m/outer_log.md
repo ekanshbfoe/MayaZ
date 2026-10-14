@@ -48,3 +48,13 @@ The inner loop proposes one or two recipe edits per candidate from the same few 
 The mechanism is kept if g4 or g5 produces a keep or a factor effect above the floor. Otherwise it is reverted, with the reason logged here.
 
 **Guards:** the metric, thresholds, splits and the 50k cap are unchanged. Every data variant is exactly 50,000 items from train splits, overlap-checked against Gate 1 / eval / calib by the builder.
+
+### Realised design (g4 data variants, exactly 50,000 items each; `data/mayaz_v2_17m/report_train_f*.json`)
+| variant | A wide | B NOTA off | C low binary | wide items | binary (PAWS + applies) | noise views |
+|---|---|---|---|---|---|---|
+| f1 | - | - | + | 0 | 4,788 | 4,921 |
+| f2 | + | - | - | 2,998 | 6,696 | 1,975 |
+| f3 | - | + | - | 0 | 7,731 | 1,970 |
+| f4 | + | + | + | 2,998 | 4,207 | 2,952 |
+
+The builder's `--exact` top-up refills freed slots with PAWS, and the base pool is capped at about 31.5k after overlap drops. So C+ is realised as "binary items swapped for noise views of base items" (`--noise 5000` / `3000`). C therefore measures that swap.

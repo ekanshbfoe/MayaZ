@@ -179,3 +179,11 @@ All runs use data h3, 6 epochs and M1's group terms:
 - lr 3e-4 at seeds 0, 1, 2.
 
 The lr runs pre-register target wide_k (the lr effect in g6: −.014; g6-h3-lr2 −.024). Replicates carry no targets, so a lucky seed of M1's own recipe can never be promoted.
+
+### g7 result and g8 design
+- g7: 0 keeps out of 5 judged. The per-recipe seed spread is in `seed_spread_g5-g7.json`.
+- lr 2e-4 beats M1's recipe on the mean: calib-dev .775 vs .770, JevBench .457 vs .418, wide_k .111 vs .129, CondaQA .525 vs .592.
+- lr 3e-4 destabilises injection and PAWS.
+- g7-lr2-s1 met its target (wide_k −.048) but lost to M1's lucky injection (.105) and OOD (.081) draws.
+- g8, on the lr 2e-4 recipe: 2^2 over A (all 4 injection training wordings, F11) and B (OOD 3,000 vs 2,000), two seeds per cell.
+- The all-low cell is an lr 2e-4 replicate at seeds 3 and 4 and is not judged; with them, the lr 2e-4 recipe has 5 seeds.

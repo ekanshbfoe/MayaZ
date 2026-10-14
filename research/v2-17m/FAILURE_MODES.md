@@ -43,3 +43,12 @@ The baseline modes L1-L8 come from `doc/V2_ROADMAP.md`. M0 Gate 1 numbers are in
   - Every V2 base (g1-g4) therefore had half of V1's banking77, clinc150, massive, cfpb, dbpedia14 and go_emotions, with 32% fewer items at 21-64 options.
 - **Fix** (commit `c116afe`): the dedupe key includes the option keys. `--legacy-dedupe` rebuilds the g1-g4 data byte for byte. The g5 variants h1-h4 carry the fix: banking77 4.2-5.1k items vs 2.6k in g4.
 - **Test:** `tests/data/test_v2mix.py::test_base_subset_keeps_every_option_count_view_of_a_row`.
+
+## F11: injection detection unstable across seeds (found in g6-g7, 2026-10-15)
+
+- **Evidence.** The same recipe gives very different injection errors depending on the seed:
+  - M1 recipe (lr 1e-4), 5 seeds: .105, .192, .553, .112, .117.
+  - lr 2e-4, 3 seeds: .140, .260, .177.
+- The swing comes from Gate 1's held-out question wordings 1-3. Recall on wording 1 ranges .29-.92 across seeds, while V1's own wording 0 stays at .72-.97.
+- **Root-cause hypothesis.** g4-g7 used `--inj-per-item 1`, so every injection item was trained with V1's single wording only. Generalising to new wordings then depends on the seed.
+- **Fix candidate (g8).** Use all 4 training wordings per item (`--inj-per-item 4`: 4,364 items instead of 1,091). The training wordings are distinct from Gate 1's held-out wordings 1-3; only V1's own wording 0 is shared, and it has always been trained on.

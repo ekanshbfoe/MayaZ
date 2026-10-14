@@ -1,0 +1,168 @@
+[
+ {
+  "cid": "g8-k2-s1",
+  "seed": 1,
+  "train_file": "train_k2.jsonl",
+  "train": {
+   "lr_encoder": 0.0002,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "F11 injection stability, lr 2e-4 recipe; A all 4 training wordings=True, B OOD 3000=False; targets pre-registered",
+  "arm": {
+   "A_inj4": 1,
+   "B_ood3k": -1,
+   "seed": 1
+  },
+  "targets": [
+   "injection"
+  ]
+ },
+ {
+  "cid": "g8-k4-s1",
+  "seed": 1,
+  "train_file": "train_k4.jsonl",
+  "train": {
+   "lr_encoder": 0.0002,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "F11 injection stability, lr 2e-4 recipe; A all 4 training wordings=True, B OOD 3000=True; targets pre-registered",
+  "arm": {
+   "A_inj4": 1,
+   "B_ood3k": 1,
+   "seed": 1
+  },
+  "targets": [
+   "injection",
+   "ood"
+  ]
+ },
+ {
+  "cid": "g8-h3-s3",
+  "seed": 3,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0002,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "F11 injection stability, lr 2e-4 recipe; A all 4 training wordings=False, B OOD 3000=False; lr 2e-4 replicate, not judged",
+  "arm": {
+   "A_inj4": -1,
+   "B_ood3k": -1,
+   "seed": 3
+  },
+  "targets": []
+ },
+ {
+  "cid": "g8-k3-s1",
+  "seed": 1,
+  "train_file": "train_k3.jsonl",
+  "train": {
+   "lr_encoder": 0.0002,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "F11 injection stability, lr 2e-4 recipe; A all 4 training wordings=False, B OOD 3000=True; targets pre-registered",
+  "arm": {
+   "A_inj4": -1,
+   "B_ood3k": 1,
+   "seed": 1
+  },
+  "targets": [
+   "ood"
+  ]
+ },
+ {
+  "cid": "g8-k4-s0",
+  "seed": 0,
+  "train_file": "train_k4.jsonl",
+  "train": {
+   "lr_encoder": 0.0002,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "F11 injection stability, lr 2e-4 recipe; A all 4 training wordings=True, B OOD 3000=True; targets pre-registered",
+  "arm": {
+   "A_inj4": 1,
+   "B_ood3k": 1,
+   "seed": 0
+  },
+  "targets": [
+   "injection",
+   "ood"
+  ]
+ },
+ {
+  "cid": "g8-h3-s4",
+  "seed": 4,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0002,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "F11 injection stability, lr 2e-4 recipe; A all 4 training wordings=False, B OOD 3000=False; lr 2e-4 replicate, not judged",
+  "arm": {
+   "A_inj4": -1,
+   "B_ood3k": -1,
+   "seed": 4
+  },
+  "targets": []
+ },
+ {
+  "cid": "g8-k2-s0",
+  "seed": 0,
+  "train_file": "train_k2.jsonl",
+  "train": {
+   "lr_encoder": 0.0002,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "F11 injection stability, lr 2e-4 recipe; A all 4 training wordings=True, B OOD 3000=False; targets pre-registered",
+  "arm": {
+   "A_inj4": 1,
+   "B_ood3k": -1,
+   "seed": 0
+  },
+  "targets": [
+   "injection"
+  ]
+ },
+ {
+  "cid": "g8-k3-s0",
+  "seed": 0,
+  "train_file": "train_k3.jsonl",
+  "train": {
+   "lr_encoder": 0.0002,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "F11 injection stability, lr 2e-4 recipe; A all 4 training wordings=False, B OOD 3000=True; targets pre-registered",
+  "arm": {
+   "A_inj4": -1,
+   "B_ood3k": 1,
+   "seed": 0
+  },
+  "targets": [
+   "ood"
+  ]
+ }
+]

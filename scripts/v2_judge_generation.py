@@ -5,7 +5,7 @@ Usage: python scripts/v2_judge_generation.py --gen g1 --train-run runs/v2train_g
            [--best research/v2-17m/best.json] [--floor research/v2-17m/noise_floor.json] [--ratchet-dir DIR]
 Fused kernel (kaggle/v2gen): --train-run and --gate-run are the same folder and --ratchet-dir RUN/ratchet reuses the
 ratchet JSONs computed in the kernel by the same scripts/ratchet.py, but only when their "against" equals the
-current best id (otherwise the ratchet is recomputed locally).
+current best id and their JevBench rule equals the current one (otherwise the ratchet is recomputed locally).
 Inputs: the training kernel output (gen/generation.json, gen/cands/<cid>/train_summary.json, ckpt.pt, mayaz-17m/)
 and the gate kernel output (gate1/<cid>/preds_mayaz-17m_s0.jsonl, jevbench/<cid>/mayaz-17m-C/).
 best.json: {"id", "gate1_preds", "jev_run", "bench"} of M_{N-1} (M0 at the start).
@@ -36,7 +36,8 @@ def ratchet(cid: str, targets: list[str], best: dict, cand_preds: Path, cand_jev
     out = ROOT / f"doc/runs/ratchet_{cid}.json"
     if pre and (pre / f"{cid}.json").exists():
         res = json.loads((pre / f"{cid}.json").read_text())
-        if res.get("against") == best["id"] and res.get("targets") == targets:
+        if (res.get("against") == best["id"] and res.get("targets") == targets
+                and res["criteria"].get("G2_jevbench", {}).get("rule") == jev_rule()):
             out.write_text(json.dumps(res, indent=1, default=float))
             return res
     cmd = [sys.executable, str(ROOT / "scripts/ratchet.py"), "--id", cid, "--target", ",".join(targets),
@@ -46,6 +47,13 @@ def ratchet(cid: str, targets: list[str], best: dict, cand_preds: Path, cand_jev
         cmd += ["--noise-floor", str(floor)]
     subprocess.run(cmd, check=False, env={**os.environ, "PYTHONPATH": str(ROOT / "src")})
     return json.loads(out.read_text())
+
+
+def jev_rule() -> str:
+    """The JevBench rule of the current scripts/ratchet.py (kernel ratchets made under an older rule are redone)."""
+    src = (ROOT / "scripts/ratchet.py").read_text()
+    lo = float(src.split("JEV_MIN_LO = ", 1)[1].split()[0])
+    return f"CI lower bound > {lo * 100:+.1f} pt"
 
 
 def effective(res: dict) -> str:

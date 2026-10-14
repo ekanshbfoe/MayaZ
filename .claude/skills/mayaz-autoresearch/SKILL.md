@@ -27,9 +27,20 @@ The evaluator (`scripts/score_predictions.py`, `mayaz.eval.metrics`), the data f
 1. Read `program.md`, `results.tsv` (what's been tried, what worked) and `git log` of the branch.
 2. Propose a **generation** of K changes (K = what fits one kernel within the per-kernel budget, typically 3–6), each a small diff to `recipe.py` with a one-line hypothesis. Avoid repeating something already in `results.tsv`.
 3. Stage them as one Kaggle job (the `scripts/run_experiments.py` pattern: several configs in one kernel, each with preflight + fixed budget, writing calib-dev predictions). Launch, then follow `mayaz-job-monitor`.
-4. Score each with the immutable evaluator. For each: improvement beyond the threshold → commit the recipe change (`ar: <hypothesis> (<metric> a→b)`, no co-author trailers); otherwise discard (it stays only as a `results.tsv` row). Crashes count as discards with the error noted.
+4. Score each with the immutable evaluator, then Gate 1 → Gate 2 (JevBench) → ratchet against M_{N-1} (`scripts/ratchet.py`, criteria in `mayaz-eval-gate`).
+   - **PASS:** commit the recipe change (`ar: <hypothesis> (<metric> a→b)`, no co-author trailers); it becomes M_N.
+   - **FAIL (non-destructive, `doc/rules/v2.md` §5):** commit the candidate state as `FAIL: <criterion and number>` (e.g. `FAIL: RAM 430 MB`), move its weights, logs and config to `runs/failed_experiments/model_<id>_<UTC timestamp>/` (gitignored), then restore the best recipe with a **new commit** (`git checkout <best> -- research/<tag>/recipe.py`). Never `git reset --hard`, never delete work.
+   - Crashes are FAILs with the error noted.
+   - **Step 0, always:** every candidate trains from a fresh `jhu-clsp/ettin-encoder-<tier>` backbone with a new head. Never initialise from a MayaZ checkpoint, never fine-tune over a failure.
 5. Append rows to `results.tsv` and a ledger line per generation (`mayaz-experiment-tracker`).
-6. Continue with the next generation without asking — **within the envelope**. Stop when the envelope or the max experiments is spent, the quota check fails, 3 generations in a row bring no keep (report a plateau), or an approval gate is hit.
+6. **Discovery step** (`PLAN.md`, Dynamic Failure Discovery & Anti-Plateau Protocol): mine the current best model's errors (aggregates only), cluster by type × template × K × length × source × noise × confidence; a new cluster clearly above average error becomes a diagnostic slice F9, F10, … in `research/<tag>/FAILURE_MODES.md`, joins Gate 1, and gets a Step-0 fix hypothesis.
+7. Continue with the next generation without asking. After 3 generations in a row without a PASS, start the anti-plateau protocol: hard-negative error slices into the mixture, structural knobs (segment embeddings, shared-state mask, margin penalties, listwise loss, length curriculum), and the bilevel outer loop (`mayaz-bilevel-autoresearch`) automatically.
+8. **Only stop** when: GPU hours run out (pause, ask the user to connect another account), capacity saturation is proven across all authorised mechanisms (gains within the noise floor over ≥ 2 bilevel cycles, written up), or a human signs off. A plateau or fixing the 8 V1 failure modes is not a stop.
+
+## Per-tier rules (`doc/rules/v2.md`)
+- One tier at a time, 17M first; no training or evaluation of 32M/68M until the engineer approves 17M.
+- Data caps: 17M ≤ 50,000 items, 32M ≤ 100,000, 68M ≤ 170,000.
+- Diagnose each tier independently; a fix from one tier is a hypothesis on the next.
 
 ## End of campaign
 Run `mayaz-eval-gate` on the best recipe at full scale (needs its own approval if > 3 h GPU), open calib_holdout once, write `research/<tag>/REPORT.md` (kept changes, discarded families, cost, final numbers, overfitting note: how many comparisons were made on calib-dev). Nothing is merged into `v2-research` or published without the user.

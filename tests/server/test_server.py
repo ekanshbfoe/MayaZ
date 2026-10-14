@@ -135,3 +135,17 @@ def test_server_requirements_are_pinned_and_match_export():
     dev = dict(line.split("==") for line in (ROOT / "requirements-dev.txt").read_text().splitlines()
                if "==" in line and not line.startswith("#"))
     assert pins["onnxruntime"] == dev["onnxruntime"] and pins["tokenizers"] == dev["tokenizers"]
+
+
+def test_model_reads_render_json(artifacts, tmp_path):
+    import json
+    import shutil
+
+    from app.inference import Model
+    from mayaz.model.render import DEFAULT_RENDER, RenderConfig
+    shutil.copy(artifacts / "model.onnx", tmp_path / "model.onnx")
+    m = Model(tmp_path / "model.onnx", TOKENIZER_PATH, artifacts / "temperatures.json")
+    assert m.render == DEFAULT_RENDER
+    (tmp_path / "render.json").write_text(json.dumps(RenderConfig(tail_frac=0.25).to_dict()))
+    m = Model(tmp_path / "model.onnx", TOKENIZER_PATH, artifacts / "temperatures.json")
+    assert m.render.tail_frac == 0.25

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from mayaz.model.render import TextEncoder, collate, render_item
+from mayaz.model.render import DEFAULT_RENDER, RenderConfig, TextEncoder, collate, render_item
 from mayaz.model.tournament import tournament
 from mayaz.runtime import Session, softmax, temperature_for
 from mayaz.text import option_text
@@ -31,10 +31,13 @@ class Model:
         self.session = Session(model_path, threads=1, providers=execution_providers())
         self.tok = TextEncoder(tokenizer_path)
         self.temps = json.loads(Path(temperatures_path).read_text())
+        # V2: a release may carry render.json (e.g. head-and-tail truncation) next to the model; V1 has none
+        rj = Path(model_path).with_name("render.json")
+        self.render = RenderConfig.from_dict(json.loads(rj.read_text())) if rj.exists() else DEFAULT_RENDER
         self.lock = threading.Lock()
 
     def _probs(self, item: dict) -> tuple[np.ndarray, int]:
-        r = render_item(item, self.tok)
+        r = render_item(item, self.tok, self.render)
         with self.lock:
             z = self.session.logits(collate([r], self.tok.pad_id))[0]
         return softmax(z, temperature_for(self.temps, item["type"], len(z))), len(r.input_ids)

@@ -1,0 +1,8 @@
+[
+ {"cid": "g1-m1-s0", "seed": 0, "train": {}, "render": {}, "note": "M1: V2 mixture, V1 loss (noise floor seed 0)", "targets": ["paws", "applies", "condaqa", "ood", "injection", "noise"]},
+ {"cid": "g1-m1-s1", "seed": 1, "train": {}, "render": {}, "note": "M1 noise floor seed 1", "targets": []},
+ {"cid": "g1-m1-s2", "seed": 2, "train": {}, "render": {}, "note": "M1 noise floor seed 2", "targets": []},
+ {"cid": "g1-yn", "seed": 0, "train": {"la_tau": 1.0, "band_weight": 0.1}, "render": {}, "note": "template logit adjustment + hedging band (L1)", "targets": ["paws", "applies"]},
+ {"cid": "g1-grp", "seed": 0, "train": {"consist_weight": 0.5, "margin_weight": 0.5}, "render": {}, "note": "group consistency + margin: negation edits, PAWS pairs, noise views, injection wordings (L2, L6, L7)", "targets": ["condaqa", "noise", "injection"]},
+ {"cid": "g1-ht", "seed": 0, "train": {}, "render": {"tail_frac": 0.25}, "note": "head-and-tail truncation (L3)", "targets": ["needle"]}
+]

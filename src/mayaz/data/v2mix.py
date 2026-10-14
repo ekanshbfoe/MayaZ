@@ -189,6 +189,41 @@ def applies_block(train: list[dict], n: int) -> list[dict]:
     return out
 
 
+WIDE_SOURCES = ("banking77", "clinc150")
+
+
+def _words(s: str) -> set[str]:
+    return {w for w in s.lower().replace("_", " ").split() if len(w) > 2}
+
+
+def wide_block(train: list[dict], n: int, ks: tuple[int, ...] = (24, 32, 48, 64)) -> list[dict]:
+    """Wide option lists (L4) from V1 train intent items: gold + K-1 other labels of the source, alternately the K-1
+    most word-similar labels (near) and a random draw. K stays within the schema's 64-option cap."""
+    labels = _label_texts(train)
+    pool = sorted((it for it in train if it["source"] in WIDE_SOURCES and it["type"] == "choice"
+                   and isinstance(it["state"], str)), key=lambda x: x["id"])
+    random.Random("v2|wide").shuffle(pool)
+    out = []
+    for i, it in enumerate(pool[:n]):
+        lab = labels[it["source"]]
+        k = min(ks[i % len(ks)], len(lab))
+        others = sorted(x for x in lab if x != it["gold"])
+        rng = random.Random(f"v2|wide|{it['id']}")
+        if i % 2:
+            pool_name = "random"
+            pick = rng.sample(others, k - 1)
+        else:
+            pool_name = "near"
+            gw = _words(it["gold"])
+            pick = sorted(others, key=lambda x: (-len(gw & _words(x)) / max(1, len(gw | _words(x))), x))[: k - 1]
+        keys = [it["gold"], *pick]
+        rng.shuffle(keys)
+        opts = [(x, _desc(lab[x], x)) for x in keys]
+        out.append(make_item(f"v2/wide/{it['id']}/{pool_name}{k}", it["source"], it["group"], "choice", it["state"],
+                             it["question"], opts, smoothed(keys, it["gold"]), it["gold"], pool=pool_name))
+    return out
+
+
 def ood_block(train: list[dict], n: int) -> list[dict]:
     """Outlier exposure from train: routing / intent option sets with an unrelated state. Without a none option the
     target is uniform (the answer is unknowable); with the reserved none-of-these option the target is that

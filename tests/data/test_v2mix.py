@@ -35,3 +35,15 @@ def test_nota_distractor_keeps_item_valid():
     assert 10 < len(with_nota) < 60
     assert all(validate_item(h) == [] for h in with_nota)
     assert all(h["gold"] == "a" for h in with_nota)
+
+
+def test_wide_block_relists_with_near_and_random_distractors():
+    keys = [f"label_{j}" for j in range(80)]
+    train = [_choice(i, "banking77", keys[i % 80], keys=keys[:5] if i % 2 else keys) for i in range(300)]
+    out = M.wide_block(train, 40, ks=(24, 64))
+    assert len(out) == 40
+    assert all(validate_item(it) == [] for it in out)
+    assert {len(it["options"]) for it in out} == {24, 64}
+    assert all(it["gold"] in [o["key"] for o in it["options"]] for it in out)
+    assert {it["meta"]["pool"] for it in out} == {"near", "random"}
+    assert len({it["id"] for it in out}) == 40

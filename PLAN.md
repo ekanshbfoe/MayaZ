@@ -67,14 +67,14 @@ eight failure modes:
 
 ## Dynamic Failure Discovery & Anti-Plateau Protocol (binding, 2026-10-14)
 1. **The 8 failure modes from V1 are a starting baseline, NOT a finish line or an exit checklist.** Addressing all 8 is not a reason to stop.
-2. **If JevBench accuracy plateaus, halting is strictly forbidden.** The anti-plateau protocol starts instead:
+2. **If JevBench accuracy plateaus, I am strictly forbidden from halting.** I must trigger the anti-plateau protocol:
    - mine hard-negative error slices;
    - exhaust all structural knobs (segment embeddings, shared-state masks, margin penalties);
    - let the bilevel outer loop rewrite the exploration strategy.
-3. **Error logs are analysed continuously** to discover new, unlisted failure modes and blind spots. Every new failure pattern gets a diagnostic slice, and its root cause is fixed from Step 0.
-4. **The only valid stopping conditions:**
+3. **I must continuously analyze error logs to discover new, unlisted failure modes** and blind spots. Every new failure pattern gets a diagnostic slice, and its root cause is fixed from Step 0.
+4. **The only valid stopping conditions are:**
    - running out of GPU hours;
-   - physical capacity saturation, proven across all authorised mechanisms;
+   - physical capacity saturation proven across all authorized mechanisms;
    - explicit human sign-off.
 
 How each point runs in practice:

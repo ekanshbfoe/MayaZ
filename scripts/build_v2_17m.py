@@ -52,6 +52,8 @@ def main() -> None:
     ap.add_argument("--ood", type=int, default=3000)
     ap.add_argument("--noise", type=int, default=3000)
     ap.add_argument("--inj-per-item", type=int, default=2)
+    ap.add_argument("--wide", type=int, default=0, help="wide option lists (K 24-64, near/random) from train intents")
+    ap.add_argument("--nota-rate", type=float, default=0.15, help="share of base choice items given a NOTA distractor")
     ap.add_argument("--exact", action="store_true", help="top up to exactly --total with PAWS-Wiki train items")
     ap.add_argument("--no-flatten", action="store_true", help="V1 base keeps its natural label distribution")
     ap.add_argument("--name", default="train.jsonl", help="output file name inside --out (data variants)")
@@ -74,6 +76,8 @@ def main() -> None:
         "ood": M.ood_block(train, a.ood),
         "injection": M.injection_block(train, a.inj_per_item),
     }
+    if a.wide:
+        blocks["wide"] = M.wide_block(train, a.wide)
     rest = sum(len(v) for v in blocks.values())
     base_n = a.total - rest - a.noise
     base = M.base_subset(train, base_n, flatten=not a.no_flatten)
@@ -81,7 +85,7 @@ def main() -> None:
     if a.kd:  # out-of-fold teacher logits on V1 train items only (no calib / eval data involved)
         logits = {(r := json.loads(x))["id"]: r for x in open(a.kd)}
         base, kd_stats = distil_items(base, logits, a.kd_alpha, a.kd_tau)
-    base = [M.nota_distractor(it) for it in base]
+    base = [M.nota_distractor(it, a.nota_rate) for it in base]
     noisy = M.noise_block(base, a.noise)
     blocks = {"base": M.mark_noise_originals(base, noisy), "noise": noisy, **blocks}
 
@@ -143,7 +147,8 @@ def main() -> None:
         "templates": len({it["meta"]["template"] for it in items}),
         "cgroups": len({it["meta"].get("cgroup") for it in items} - {None}),
         "noul_yes_rate_by_template": {t: round(r, 3) for t, r in sorted(yr.items())},
-        "variant": {"name": a.name, "flatten": not a.no_flatten, "paws": a.paws, "applies": a.applies, "ood": a.ood,
+        "variant": {"name": a.name, "flatten": not a.no_flatten, "wide": a.wide, "nota_rate": a.nota_rate,
+                    "kd": bool(a.kd), "paws": a.paws, "applies": a.applies, "ood": a.ood,
                     "noise": a.noise, "inj_per_item": a.inj_per_item},
         "sha256": {"train": file_sha256(out / a.name), "paws_train": file_sha256(paws_tr),
                    "condaqa_train": file_sha256(cq_tr), "v1_train": file_sha256(v1 / "train.jsonl")},

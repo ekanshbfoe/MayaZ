@@ -1,0 +1,14 @@
+# Immutable evaluators (doc/rules/v2.md §6). Change only with explicit user approval, then regenerate:
+#   sha256sum <files> > research/IMMUTABLE.sha256  (keep this header)
+026410aac1b7f0098734ae4c307ac5d24dff487379f209b21938c4567aa50bb5  scripts/jevbench_report.py
+24463512ab387f922d4067d79b9a466dc5d25dcf5302736eeb1ce766951001ce  scripts/score_predictions.py
+51494e95588197b8085ec2a5879eb799a46c92403ec384140a2e48b5ad340c33  src/mayaz/eval/calibration.py
+f537c8ac10f162d7d4262bd21f4818cfb7188e84adef01d5ec6af332acaaba17  src/mayaz/eval/heldout.py
+f449c9ce782ca03d42fc8d52c372adad800e09326e700d611d382277c48f8eba  src/mayaz/eval/__init__.py
+b2da80e757a7432a6422e6e0016333a8bb4547981b3cc339960a1f9d419377aa  src/mayaz/eval/metrics.py
+768979f933f3803b196f49b9b262223c49a5c96f10e7e7d535ac0a53e3c70f84  src/mayaz/eval/typed_decisions.py
+9f25a763f7d6b52b38be58e6c81e649ef5ef3e1ab9ac0761952c1fe750102194  src/mayaz/diag/benchmarks.py
+f34e50b8da06b8c3d0dbdef5097d4e28b5cc5a1c8c05f201cc5f9f655f946fe1  src/mayaz/diag/__init__.py
+f39b374dd2046b8eb00f9590411f8b7a7b64985f28a5abccfdbe476661c88f24  src/mayaz/diag/perturb.py
+e53340f2b00465653028b6c653b48bb46237c879984a86edc41407f4280fc6cf  src/mayaz/diag/split.py
+f9927b4893369a27e2cdd38b18885dd8234c975a0ef180665a0b55cade433818  src/mayaz/diag/suites.py

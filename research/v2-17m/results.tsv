@@ -38,3 +38,11 @@ g6-h3-lr1	g6	mechanism 1, g6 full 2^3 against M1 (g5-h3-e6); arm A CondaQA 2000=
 g6-j3-lr1	g6	mechanism 1, g6 full 2^3 against M1 (g5-h3-e6); arm A CondaQA 2000=True, B lr_encoder=0.0001, C noise 4000=False; targets = slices of the high levels	condaqa	FAIL	0.433	condaqa=0.500	
 g6-j2-lr1	g6	mechanism 1, g6 full 2^3 against M1 (g5-h3-e6); arm A CondaQA 2000=False, B lr_encoder=0.0001, C noise 4000=True; targets = slices of the high levels	noise	FAIL	0.403	noise=0.139	
 g6-j3-lr2	g6	mechanism 1, g6 full 2^3 against M1 (g5-h3-e6); arm A CondaQA 2000=True, B lr_encoder=0.0002, C noise 4000=False; targets = slices of the high levels	condaqa,wide_k	FAIL	0.459	condaqa=0.524 wide_k=0.118	
+g7-rep-s2	g7	M1 recipe replicate (seed spread for the floor); not judged		NOT_JUDGED			
+g7-lr3-s1	g7	lr 3e-4; target wide_k pre-registered	wide_k	FAIL	0.455	wide_k=0.109	
+g7-lr3-s2	g7	lr 3e-4; target wide_k pre-registered	wide_k	FAIL	0.459	wide_k=0.133	
+g7-rep-s4	g7	M1 recipe replicate (seed spread for the floor); not judged		NOT_JUDGED			
+g7-lr2-s2	g7	lr 2e-4 replicate (g6-h3-lr2 = seed 0); target wide_k pre-registered	wide_k	FAIL	0.459	wide_k=0.119	
+g7-lr3-s0	g7	lr 3e-4; target wide_k pre-registered	wide_k	FAIL	0.446	wide_k=0.149	
+g7-rep-s3	g7	M1 recipe replicate (seed spread for the floor); not judged		NOT_JUDGED			
+g7-lr2-s1	g7	lr 2e-4 replicate (g6-h3-lr2 = seed 0); target wide_k pre-registered	wide_k	FAIL	0.476	wide_k=0.095	

@@ -43,3 +43,6 @@ web/node_modules/
 **/sealed/
 **/pressure.jsonl
 **/preds_*.jsonl
+
+# staged public release (never committed here)
+/public_export/

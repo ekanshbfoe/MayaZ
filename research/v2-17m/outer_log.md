@@ -101,3 +101,32 @@ All variants: KD, NOTA .15, no wide block, PAWS 2,500 (+ PAWS-Wiki top-up), appl
 | h4 | + | + | 42,744 | 0 | 0 | 5,148 / 4,337 | 4,386 |
 
 Crossed with C: epochs 5/6, which gives 8 candidates. Targets are pre-registered as paws, injection and ood, the modes the kept blocks address and that improved beyond the floor in g3-g4. wide_k and CondaQA are held to no regression against M0 through G1_others. The hypothesis is that restoring the base recovers calib-dev and wide_k to M0's level, rather than beating it.
+
+### g5 result: 2 keeps out of 8 (first V2 keeps); M1 = g5-h3-e6
+| cid | verdict | calib-dev | wide_k err (M0 .124) | CondaQA err (M0 .540) | JevBench (M0 .424) |
+|---|---|---|---|---|---|
+| g5-h1-e5 | FAIL | .761 | .156 | .496 | .403 |
+| g5-h1-e6 | FAIL | .760 | .178 | .496 | .424 |
+| g5-h2-e5 | FAIL | .762 | .170 | .508 | .385 |
+| g5-h2-e6 | FAIL | .748 | .173 | .522 | .424 |
+| g5-h3-e5 | FAIL (CondaQA +.044) | .781 | .119 | .584 | .472 |
+| **g5-h3-e6** | **PASS, promoted** | .781 | .143 | .526 | .429 |
+| g5-h4-e5 | PASS | .783 | .134 | .548 | .424 |
+| g5-h4-e6 | FAIL (JevBench lower bound −7.8 pt) | .776 | .133 | .569 | .407 |
+
+Main effects (full 2^3, no aliasing):
+
+| factor | calib-dev | wide_k err | CondaQA err | JevBench |
+|---|---|---|---|---|
+| A CondaQA block off | **+.023** | **−.037** | **+.052** | +.024 |
+| B noise views off | −.004 | +.004 | +.011 | −.022 |
+| C 6 epochs | −.006 | +.012 | −.006 | .000 |
+
+- **The F10 fix together with dropping CondaQA restores in-distribution accuracy to M0's level** (calib-dev .776-.783 against M0's holdout .776), while keeping the V2 gains: PAWS error −.29 to −.31, injection −.52 to −.60, OOD −.37 to −.39.
+- The CondaQA block costs 2.3 pt of calib-dev and 3.7 pt of wide-K error, and buys only about 5 pt of CondaQA error.
+- **M1 = g5-h3-e6.** Among the two keeps, the tie-break chose it on JevBench .429 vs .424.
+- Bench at 10% CPU on calib-dev items: p50/p95 605/2,602 ms vs M0 604/2,710; peak RSS 299 MB (JevBench run) and 232 MB (server bench).
+- **Mechanism 1 is kept**, by its rule: g5 produced keeps. Window g1-g3: 0 keeps out of 13, about 3 GPU-h. Window g4-g5: 2 keeps out of 16, about 2.4 GPU-h.
+- The count of failed generations in a row resets to 0.
+- **Caveat:** 8 comparisons in one generation, and JevBench is used for selection, both disclosed. The CondaQA criterion is no-regression, which h3-e6 meets at .526 vs .540.
+- **Next baseline:** M1's calib-dev .781, so the cut is .771.

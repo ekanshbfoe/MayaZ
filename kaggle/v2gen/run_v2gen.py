@@ -115,7 +115,7 @@ for w in range(n_workers):
     wenv = {**env, "CUDA_VISIBLE_DEVICES": str(w)} if n_gpu else env
     lf = open(f"{WORK}/train_w{w}.log", "w")
     p = subprocess.Popen(base + f" --cands {WORK}/cands_w{w}.json --out {WORK}/gen --gen-file generation_w{w}.json",
-                         shell=True, stdout=lf, stderr=subprocess.STDOUT, env=wenv)
+                         shell=True, stdout=lf, stderr=subprocess.STDOUT, env=wenv, start_new_session=True)
     trainers.append((p, lf, [c["cid"] for c in q]))
     mark("trainer_start", worker=w, cids=[c["cid"] for c in q])
 
@@ -124,10 +124,11 @@ def gate(cid, cand, workers):
     rel = f"{WORK}/gen/cands/{cid}"
     lf = f"{WORK}/gate_{cid}.log"
     t = time.time()
-    rc = sh(f"{PY} {CODE}/scripts/v2diag_evaluate.py --items {gate1} --release {rel} --tiers mayaz-17m "
+    to = f"timeout {JOB.get('eval_timeout_s', 1800)}"  # a hung evaluator must not hold the GPU session open
+    rc = sh(f"{to} {PY} {CODE}/scripts/v2diag_evaluate.py --items {gate1} --release {rel} --tiers mayaz-17m "
             f"--workers {workers} --limit {JOB.get('limit', 0)} --out {WORK}/gate1/{cid}", lf, genv, check=False)
     if JOB.get("jevbench") and not rc:
-        rc = sh(f"{PY} {CODE}/scripts/jevbench_run.py --tier mayaz-17m --setting C --release {rel} "
+        rc = sh(f"{to} {PY} {CODE}/scripts/jevbench_run.py --tier mayaz-17m --setting C --release {rel} "
                 f"--jevbench {JB} --out-root {WORK}/jevbench/{cid}", lf, genv, check=False)
         # thousands of per-item raw files make the output download slow; one archive per candidate instead
         for raw in glob.glob(f"{WORK}/jevbench/{cid}/*/raw"):
@@ -135,7 +136,7 @@ def gate(cid, cand, workers):
     preds = f"{WORK}/gate1/{cid}/preds_mayaz-17m_s0.jsonl"
     if not rc and cand.get("targets") and os.path.exists(f"{best}/gate1_preds.jsonl"):
         os.makedirs(f"{WORK}/ratchet", exist_ok=True)
-        cmd = (f"cd {CODE} && {PY} scripts/ratchet.py --id {cid} --target {','.join(cand['targets'])} "
+        cmd = (f"cd {CODE} && {to} {PY} scripts/ratchet.py --id {cid} --target {','.join(cand['targets'])} "
                f"--gate1 {gate1} --a-gate1 {best}/gate1_preds.jsonl --b-gate1 {preds} "
                f"--noise-floor {best}/noise_floor.json --out {WORK}/ratchet/{cid}.json")
         if JOB.get("jevbench"):
@@ -151,19 +152,32 @@ def gate(cid, cand, workers):
 
 cands = {c["cid"]: c for c in JOB["cands"]}
 done = set()
+bad_reads = {}
+deadline = T0 + JOB.get("deadline_s", 4 * 3600)  # watchdog: a hung trainer must not run to Kaggle's 12 h limit
 while True:
     alive = [t for t in trainers if t[0].poll() is None]
+    if alive and time.time() > deadline:
+        log("deadline reached; killing trainers", [t[2] for t in alive])
+        mark("deadline", alive=[t[2] for t in alive])
+        for t in alive:
+            os.killpg(t[0].pid, 9)  # the shell and the trainer under it
+        alive = []
     ready = []
     for cid in cands:
         s = f"{WORK}/gen/cands/{cid}/train_summary.json"
         if cid not in done and os.path.exists(s):
             ready.append(cid)
+    progressed = False
     for cid in ready:
         try:
             summ = json.load(open(f"{WORK}/gen/cands/{cid}/train_summary.json"))
-        except json.JSONDecodeError:  # still being written; next poll
-            continue
+        except json.JSONDecodeError:  # still being written; retry on a later poll, give up after ~5 min
+            bad_reads[cid] = bad_reads.get(cid, 0) + 1
+            if bad_reads[cid] < 20 and alive:
+                continue
+            summ = {"status": "unreadable_summary"}
         done.add(cid)
+        progressed = True
         mark("trained", cid=cid, status=summ.get("status"), calib_dev=(summ.get("calib_dev") or {}).get("accuracy"))
         log(cid, "trained:", summ.get("status"), (summ.get("calib_dev") or {}).get("accuracy"))
         if summ.get("status") == "ok" and JOB.get("gate", True):
@@ -171,11 +185,11 @@ while True:
             gate(cid, cands[cid], max(1, CPUS - busy * JOB.get("cpus_per_trainer", 1)))
     if not alive and len(done) == len(cands):
         break
-    if not alive and not ready:
+    if not alive and not progressed:
         missing = [c for c in cands if c not in done]
         log("trainers finished without summaries for", missing)
         break
-    if not ready:
+    if not progressed:
         time.sleep(15)
 for p, lf, cids in trainers:
     lf.close()

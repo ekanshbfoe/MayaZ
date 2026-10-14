@@ -1,0 +1,128 @@
+{
+ "gen": "g5",
+ "against": "M0",
+ "judged": [
+  {
+   "cid": "g5-h1-e6",
+   "verdict": "FAIL",
+   "reason": "G1 target paws -0.045, injection -0.200, ood -0.381; G1 regressed wide_k +0.055; JevBench +0.000 CI [-0.06926406926406926, 0.06926406926406926]; calib-dev 0.760 vs 0.776",
+   "jevbench": 0.42424242424242425,
+   "calib_dev_acc": 0.7604562737642585,
+   "targets": [
+    "paws",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g5/gate1/g5-h1-e6/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g5/jevbench/g5-h1-e6/mayaz-17m-C",
+   "bench": null
+  },
+  {
+   "cid": "g5-h3-e5",
+   "verdict": "FAIL",
+   "reason": "G1 regressed condaqa +0.044",
+   "jevbench": 0.47186147186147187,
+   "calib_dev_acc": 0.7809885931558935,
+   "targets": [
+    "paws",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g5/gate1/g5-h3-e5/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g5/jevbench/g5-h3-e5/mayaz-17m-C",
+   "bench": null
+  },
+  {
+   "cid": "g5-h2-e5",
+   "verdict": "FAIL",
+   "reason": "G1 regressed wide_k +0.046; JevBench -0.039 CI [-0.09956709956709957, 0.030303030303030304]; calib-dev 0.762 vs 0.776",
+   "jevbench": 0.3852813852813853,
+   "calib_dev_acc": 0.7619771863117871,
+   "targets": [
+    "paws",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g5/gate1/g5-h2-e5/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g5/jevbench/g5-h2-e5/mayaz-17m-C",
+   "bench": null
+  },
+  {
+   "cid": "g5-h2-e6",
+   "verdict": "FAIL",
+   "reason": "G1 regressed wide_k +0.049; calib-dev 0.748 vs 0.776",
+   "jevbench": 0.42424242424242425,
+   "calib_dev_acc": 0.7475285171102661,
+   "targets": [
+    "paws",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g5/gate1/g5-h2-e6/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g5/jevbench/g5-h2-e6/mayaz-17m-C",
+   "bench": null
+  },
+  {
+   "cid": "g5-h4-e6",
+   "verdict": "FAIL",
+   "reason": "JevBench -0.017 CI [-0.07792207792207792, 0.047619047619047616]",
+   "jevbench": 0.4069264069264069,
+   "calib_dev_acc": 0.776425855513308,
+   "targets": [
+    "paws",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g5/gate1/g5-h4-e6/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g5/jevbench/g5-h4-e6/mayaz-17m-C",
+   "bench": null
+  },
+  {
+   "cid": "g5-h3-e6",
+   "verdict": "PASS",
+   "reason": "",
+   "jevbench": 0.42857142857142855,
+   "calib_dev_acc": 0.7809885931558935,
+   "targets": [
+    "paws",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g5/gate1/g5-h3-e6/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g5/jevbench/g5-h3-e6/mayaz-17m-C",
+   "bench": "runs/bench_g5/g5-h3-e6.json"
+  },
+  {
+   "cid": "g5-h4-e5",
+   "verdict": "PASS",
+   "reason": "",
+   "jevbench": 0.42424242424242425,
+   "calib_dev_acc": 0.7832699619771863,
+   "targets": [
+    "paws",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g5/gate1/g5-h4-e5/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g5/jevbench/g5-h4-e5/mayaz-17m-C",
+   "bench": "runs/bench_g5/g5-h4-e5.json"
+  },
+  {
+   "cid": "g5-h1-e5",
+   "verdict": "FAIL",
+   "reason": "JevBench -0.022 CI [-0.09090909090909091, 0.04772727272727213]; calib-dev 0.761 vs 0.776",
+   "jevbench": 0.4025974025974026,
+   "calib_dev_acc": 0.7612167300380228,
+   "targets": [
+    "paws",
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g5/gate1/g5-h1-e5/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g5/jevbench/g5-h1-e5/mayaz-17m-C",
+   "bench": null
+  }
+ ],
+ "promoted": "g5-h3-e6",
+ "failed_in_a_row_reset": true
+}

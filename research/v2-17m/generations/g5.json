@@ -1,0 +1,186 @@
+[
+ {
+  "cid": "g5-h1-e6",
+  "seed": 0,
+  "train_file": "train_h1.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "mechanism 1, g5 full 2^3 after the F10 dedupe fix (both V1 option-count views kept); arm A condaqa off=False, B noise off=False, C epochs=6; targets pre-registered as the modes the blocks address (paws, injection, ood); wide_k and condaqa are held to no-regression via G1_others",
+  "arm": {
+   "A_condaqa_off": -1,
+   "B_noise_off": -1,
+   "C_epochs": 1
+  },
+  "targets": [
+   "paws",
+   "injection",
+   "ood"
+  ]
+ },
+ {
+  "cid": "g5-h3-e5",
+  "seed": 0,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 5,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "mechanism 1, g5 full 2^3 after the F10 dedupe fix (both V1 option-count views kept); arm A condaqa off=True, B noise off=False, C epochs=5; targets pre-registered as the modes the blocks address (paws, injection, ood); wide_k and condaqa are held to no-regression via G1_others",
+  "arm": {
+   "A_condaqa_off": 1,
+   "B_noise_off": -1,
+   "C_epochs": -1
+  },
+  "targets": [
+   "paws",
+   "injection",
+   "ood"
+  ]
+ },
+ {
+  "cid": "g5-h2-e5",
+  "seed": 0,
+  "train_file": "train_h2.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 5,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "mechanism 1, g5 full 2^3 after the F10 dedupe fix (both V1 option-count views kept); arm A condaqa off=False, B noise off=True, C epochs=5; targets pre-registered as the modes the blocks address (paws, injection, ood); wide_k and condaqa are held to no-regression via G1_others",
+  "arm": {
+   "A_condaqa_off": -1,
+   "B_noise_off": 1,
+   "C_epochs": -1
+  },
+  "targets": [
+   "paws",
+   "injection",
+   "ood"
+  ]
+ },
+ {
+  "cid": "g5-h2-e6",
+  "seed": 0,
+  "train_file": "train_h2.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "mechanism 1, g5 full 2^3 after the F10 dedupe fix (both V1 option-count views kept); arm A condaqa off=False, B noise off=True, C epochs=6; targets pre-registered as the modes the blocks address (paws, injection, ood); wide_k and condaqa are held to no-regression via G1_others",
+  "arm": {
+   "A_condaqa_off": -1,
+   "B_noise_off": 1,
+   "C_epochs": 1
+  },
+  "targets": [
+   "paws",
+   "injection",
+   "ood"
+  ]
+ },
+ {
+  "cid": "g5-h4-e6",
+  "seed": 0,
+  "train_file": "train_h4.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "mechanism 1, g5 full 2^3 after the F10 dedupe fix (both V1 option-count views kept); arm A condaqa off=True, B noise off=True, C epochs=6; targets pre-registered as the modes the blocks address (paws, injection, ood); wide_k and condaqa are held to no-regression via G1_others",
+  "arm": {
+   "A_condaqa_off": 1,
+   "B_noise_off": 1,
+   "C_epochs": 1
+  },
+  "targets": [
+   "paws",
+   "injection",
+   "ood"
+  ]
+ },
+ {
+  "cid": "g5-h3-e6",
+  "seed": 0,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "mechanism 1, g5 full 2^3 after the F10 dedupe fix (both V1 option-count views kept); arm A condaqa off=True, B noise off=False, C epochs=6; targets pre-registered as the modes the blocks address (paws, injection, ood); wide_k and condaqa are held to no-regression via G1_others",
+  "arm": {
+   "A_condaqa_off": 1,
+   "B_noise_off": -1,
+   "C_epochs": 1
+  },
+  "targets": [
+   "paws",
+   "injection",
+   "ood"
+  ]
+ },
+ {
+  "cid": "g5-h4-e5",
+  "seed": 0,
+  "train_file": "train_h4.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 5,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "mechanism 1, g5 full 2^3 after the F10 dedupe fix (both V1 option-count views kept); arm A condaqa off=True, B noise off=True, C epochs=5; targets pre-registered as the modes the blocks address (paws, injection, ood); wide_k and condaqa are held to no-regression via G1_others",
+  "arm": {
+   "A_condaqa_off": 1,
+   "B_noise_off": 1,
+   "C_epochs": -1
+  },
+  "targets": [
+   "paws",
+   "injection",
+   "ood"
+  ]
+ },
+ {
+  "cid": "g5-h1-e5",
+  "seed": 0,
+  "train_file": "train_h1.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 5,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "mechanism 1, g5 full 2^3 after the F10 dedupe fix (both V1 option-count views kept); arm A condaqa off=False, B noise off=False, C epochs=5; targets pre-registered as the modes the blocks address (paws, injection, ood); wide_k and condaqa are held to no-regression via G1_others",
+  "arm": {
+   "A_condaqa_off": -1,
+   "B_noise_off": -1,
+   "C_epochs": -1
+  },
+  "targets": [
+   "paws",
+   "injection",
+   "ood"
+  ]
+ }
+]

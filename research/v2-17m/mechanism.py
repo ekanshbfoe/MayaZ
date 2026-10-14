@@ -43,10 +43,23 @@ def propose(history: list[dict], k: int, rng: np.random.Generator) -> list[dict]
     return [runs[i] for i in order][:k]
 
 
+# g5 (after the F10 dedupe fix): full 2^3 over the block budget that competes with the restored V1 base
+G5_FACTORS = (
+    ("condaqa", {"condaqa": True}, {"condaqa": False}),                     # A: CondaQA block off
+    ("noise", {"noise": 2000}, {"noise": 0}),                               # B: noise views off
+    ("epochs", {"epochs": 5}, {"epochs": 6}),                               # C: 6 epochs
+)
+
+
+def full_factorial(k: int) -> list[tuple[int, ...]]:
+    """2^k in +-1 coding: every main effect is free of two-factor aliasing."""
+    return list(itertools.product((-1, 1), repeat=k))
+
+
 def main_effects(results: list[dict], metric: str) -> dict[str, float]:
     """results: [{"arm": {...}, metric: value}] -> mean(high) - mean(low) per factor."""
     out = {}
-    for f in ("A_wide", "B_nota", "C_binary", "D_epochs"):
+    for f in results[0]["arm"]:
         hi = [r[metric] for r in results if r["arm"][f] > 0]
         lo = [r[metric] for r in results if r["arm"][f] < 0]
         out[f] = float(np.mean(hi) - np.mean(lo)) if hi and lo else float("nan")

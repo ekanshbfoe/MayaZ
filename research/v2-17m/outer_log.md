@@ -89,3 +89,15 @@ M0 beats every g4 candidate at small K too (near2 .94 vs .90-.93, near8 .89 vs .
 V1 train holds **two views of every intent row** (banking77, clinc150, massive, cfpb, dbpedia14, go_emotions): the same state and question with two different option counts (e.g. `banking77/train/1#2` with K=2 and `#6-20` with K=20; 4,881 such pairs in banking77 + clinc150 alone).
 `v2mix.base_subset` deduplicates on (state, question, type), ignoring the options, so it kept one view per row and **halved those six sources** (banking77 5,296 → 2,648, clinc150 4,466 → 2,231, …). That also explains the 32% shortfall at 21-64 options found in iteration 1.
 Fix: the dedupe key includes the option keys. This is an inner-loop data fix, applied to every g5 candidate, not a factor.
+
+### g5 design (mechanism 1 kept; full 2^3, every candidate has the F10 fix)
+All variants: KD, NOTA .15, no wide block, PAWS 2,500 (+ PAWS-Wiki top-up), applies 1,000, OOD 2,000, injection 1 per item; exactly 50,000 items (`report_train_h*.json`).
+
+| variant | A CondaQA off | B noise off | base | CondaQA | noise | base banking77 / clinc150 | base items with 21-64 options |
+|---|---|---|---|---|---|---|---|
+| h1 | - | - | 35,124 | 5,720 | 1,972 | 4,230 / 3,563 | 3,598 |
+| h2 | - | + | 37,104 | 5,720 | 0 | 4,468 / 3,763 | 3,795 |
+| h3 | + | - | 40,752 | 0 | 1,980 | 4,910 / 4,137 | 4,178 |
+| h4 | + | + | 42,744 | 0 | 0 | 5,148 / 4,337 | 4,386 |
+
+Crossed with C: epochs 5/6, which gives 8 candidates. Targets are pre-registered as paws, injection and ood, the modes the kept blocks address and that improved beyond the floor in g3-g4. wide_k and CondaQA are held to no regression against M0 through G1_others. The hypothesis is that restoring the base recovers calib-dev and wide_k to M0's level, rather than beating it.

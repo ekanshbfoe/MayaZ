@@ -56,6 +56,8 @@ def main() -> None:
     ap.add_argument("--nota-rate", type=float, default=0.15, help="share of base choice items given a NOTA distractor")
     ap.add_argument("--exact", action="store_true", help="top up to exactly --total with PAWS-Wiki train items")
     ap.add_argument("--no-flatten", action="store_true", help="V1 base keeps its natural label distribution")
+    ap.add_argument("--legacy-dedupe", action="store_true",
+                    help="reproduce the g1-g4 data: dedupe ignored options and kept one view per intent row (F10)")
     ap.add_argument("--name", default="train.jsonl", help="output file name inside --out (data variants)")
     ap.add_argument("--kd", help="cross-fit 68M teacher logits (teacher_logits_cf.jsonl): distil the V1 base block "
                                  "as for the shipped 17M (target = a*t_v1 + (1-a)*softmax(z/tau), gold margin kept)")
@@ -80,7 +82,7 @@ def main() -> None:
         blocks["wide"] = M.wide_block(train, a.wide)
     rest = sum(len(v) for v in blocks.values())
     base_n = a.total - rest - a.noise
-    base = M.base_subset(train, base_n, flatten=not a.no_flatten)
+    base = M.base_subset(train, base_n, flatten=not a.no_flatten, legacy_dedupe=a.legacy_dedupe)
     kd_stats = None
     if a.kd:  # out-of-fold teacher logits on V1 train items only (no calib / eval data involved)
         logits = {(r := json.loads(x))["id"]: r for x in open(a.kd)}

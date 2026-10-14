@@ -61,13 +61,17 @@ def with_template(it: dict) -> dict:
     return {**it, "meta": {**it["meta"], "template": template_of(it["source"], it["type"], it["question"])}}
 
 
-def base_subset(train: list[dict], total: int, seed: str = "v2|base", flatten: bool = True) -> list[dict]:
+def base_subset(train: list[dict], total: int, seed: str = "v2|base", flatten: bool = True,
+                legacy_dedupe: bool = False) -> list[dict]:
     """Downsample V1 train to `total` items: sources keep their V1 share, and within a source every gold label
-    gets an equal cap (flattens label priors, rule 'label normalization'); exact duplicate questions on the same
-    state are dropped first."""
+    gets an equal cap (flattens label priors, rule 'label normalization'); exact duplicates (same state, question
+    and option keys) are dropped first. V1 renders intent rows twice with different option counts; both views stay.
+    legacy_dedupe=True reproduces the g1-g4 data, which ignored the options and kept one view per row (F10)."""
     seen, uniq = set(), []
     for it in train:
         k = (it["state"] if isinstance(it["state"], str) else str(it["state"]), it["question"], it["type"])
+        if not legacy_dedupe:
+            k += (tuple(o["key"] for o in it["options"]),)
         if k not in seen:
             seen.add(k)
             uniq.append(it)

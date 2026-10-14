@@ -20,6 +20,15 @@ def test_base_subset_flattens_labels():
     assert len(out) == 20 and golds.count("b") == 10  # equal per-label cap until the minority runs out
 
 
+def test_base_subset_keeps_every_option_count_view_of_a_row():
+    # V1 renders each intent row twice with different option lists (e.g. K=2 and K=20); both are distinct items
+    two = _choice(1, "banking77", "a", keys=("a", "b"))
+    wide = {**_choice(1, "banking77", "a", keys=tuple("abcdefgh")), "id": "banking77/1#6-20"}
+    dup = {**two, "id": "banking77/1#dup"}  # same state, question and options: still a duplicate
+    out = M.base_subset([two, wide, dup], 3, flatten=False)
+    assert sorted(len(it["options"]) for it in out) == [2, 8]
+
+
 def test_balance_yes_brings_template_into_band():
     items = [M.make_item(f"n/{i}", "boolq", f"g{i}", "noul", "s", "q?", [("true", None), ("false", None)],
                          M.smoothed(["true", "false"], "true" if i < 80 else "false"),

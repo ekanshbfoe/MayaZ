@@ -1,1 +1,7 @@
 cid	gen	note	targets	verdict	jevbench	key_gate1	gpu_min
+g1-m1-s0	g1	M1: V2 mixture, V1 loss (noise floor seed 0)	paws,applies,condaqa,ood,injection,noise	FAIL	0.429	paws=0.276 applies=0.149 condaqa=0.540 ood=0.052 injection=0.185 noise=0.133	
+g1-m1-s1	g1	M1 noise floor seed 1		NOT_JUDGED			
+g1-m1-s2	g1	M1 noise floor seed 2		NOT_JUDGED			
+g1-yn	g1	template logit adjustment + hedging band (L1)	paws,applies	FAIL	0.403	paws=0.398 applies=0.137	
+g1-grp	g1	group consistency + margin: negation edits, PAWS pairs, noise views, injection wordings (L2, L6, L7)	condaqa,noise,injection	FAIL	0.424	condaqa=0.504 noise=0.133 injection=0.237	
+g1-ht	g1	head-and-tail truncation (L3)	needle	FAIL	0.407	needle=0.633	

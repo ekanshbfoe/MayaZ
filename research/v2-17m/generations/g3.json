@@ -1,0 +1,6 @@
+[
+ {"cid": "g3-kd", "seed": 0, "train_file": "train_kd.jsonl", "train": {"lr_encoder": 1e-4, "epochs": 5}, "render": {}, "note": "F9 KD: variant B with the shipped 17M's cross-fit 68M distillation on the base block (g2-d + KD)", "targets": ["wide_k", "paws", "applies", "ood", "injection"]},
+ {"cid": "g3-kd-grp", "seed": 0, "train_file": "train_kd.jsonl", "train": {"lr_encoder": 1e-4, "epochs": 5, "consist_weight": 0.5, "margin_weight": 0.5}, "render": {}, "note": "F9 KD + group terms (g2-b + KD)", "targets": ["wide_k", "paws", "condaqa", "injection", "ood"]},
+ {"cid": "g3-kd-ht", "seed": 0, "train_file": "train_kd.jsonl", "train": {"lr_encoder": 1e-4, "epochs": 5, "consist_weight": 0.5, "margin_weight": 0.5}, "render": {"tail_frac": 0.25}, "note": "F9 KD + group terms + head-and-tail (g2-e + KD; g2-e had the best calib-dev .752)", "targets": ["wide_k", "paws", "condaqa", "injection", "ood", "needle"]},
+ {"cid": "g3-kd-ht6", "seed": 0, "train_file": "train_kd.jsonl", "train": {"lr_encoder": 1e-4, "epochs": 6, "consist_weight": 0.5, "margin_weight": 0.5}, "render": {"tail_frac": 0.25}, "note": "as g3-kd-ht with 6 epochs (V2 data has fewer V1 items per epoch than V1)", "targets": ["wide_k", "paws", "condaqa", "injection", "ood", "needle"]}
+]

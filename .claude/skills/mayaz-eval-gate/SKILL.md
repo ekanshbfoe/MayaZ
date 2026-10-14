@@ -40,7 +40,7 @@ Metrics come from `mayaz.eval.metrics` (accuracy, KL from gold, Brier, ECE, `buc
 Each candidate M_N is compared with the previous best M_{N-1} on identical items. PASS needs all of:
 1. **Gate 1 (targeted micro-eval):** the targeted failure-mode metric improves; paired bootstrap 95% CI beyond the measured noise floor. Gate 1 sets come from benchmark dev splits or held-out train slices (`data/gate1/`), never diagnose or sealed halves.
 2. **Gate 1, other slices:** no other slice worse by more than its noise floor.
-3. **Gate 2, JevBench public 231** (setting C, "Self-run on JevBench public items, unofficial"; used for selection, disclosed): accuracy change CI lower bound > −2 pt; noul balanced accuracy, ECE and Brier reported.
+3. **Gate 2, JevBench public 231** (setting C, "Self-run on JevBench public items, unofficial"; used for selection, disclosed): accuracy change CI lower bound > −6.5 pt (no-regression for 231 items); noul balanced accuracy, ECE and Brier reported.
 4. **Peak RSS < 400 MB** on one CPU thread under `--cpus=0.1 -m 512m`.
 5. **Latency p50 and p95 not worse** than M_{N-1} on the fixed bench set at the same input lengths.
 6. Order invariance 0 flips; calib-dev accuracy not below M_{N-1} beyond the noise floor.

@@ -11,7 +11,8 @@ Criteria (all must PASS; missing inputs give PENDING, which is not a PASS):
   G1_target   every target slice: delta < -floor and the 95% CI upper bound < 0 (paired group bootstrap)
   G1_others   no other slice worse by more than its floor (delta > floor with the CI lower bound > 0 fails)
   order       order slice stays at 0 flips
-  G2_jevbench JevBench public accuracy change: paired bootstrap 95% CI lower bound > -2 pt
+  G2_jevbench JevBench public accuracy change: paired bootstrap 95% CI lower bound > -6.5 pt (no-regression test
+              sized to the 231-item CI of about +-6.5 pt; engineer decision 2026-10-14, was -2 pt)
   rss         VmHWM < 400 MB in the bench and in the JevBench run
   latency     overall p50 and p95 not above M_{N-1} by more than max(10%, 50 ms) (10% CPU timing noise)
 Exit status 0 = PASS, 1 = FAIL, 2 = PENDING. JevBench numbers carry "Self-run on JevBench public items, unofficial"
@@ -31,7 +32,7 @@ from mayaz.eval import gate1 as G
 JEV = "Self-run on JevBench public items, unofficial; used for V2 model selection (disclosed)"
 DEFAULT_FLOOR = 0.01
 RSS_MB = 400.0
-JEV_MIN_LO = -0.02
+JEV_MIN_LO = -0.065
 
 
 def _jsonl(p: Path) -> list[dict]:
@@ -78,7 +79,8 @@ def judge_jev(a: Path, b: Path, n: int = 2000, seed: int = 0) -> dict:
     hwm = max(_hwm(a / "memory.json"), _hwm(b / "memory.json"))
     return {"status": "PASS" if lo > JEV_MIN_LO else "FAIL", "label": JEV, "n": len(ids),
             "acc_a": float(np.mean([ca[i] for i in ids])), "acc_b": float(np.mean([cb[i] for i in ids])),
-            "delta": float(x.mean()), "ci95": [float(lo), float(hi)], "rule": "CI lower bound > -2 pt",
+            "delta": float(x.mean()), "ci95": [float(lo), float(hi)],
+            "rule": f"CI lower bound > {JEV_MIN_LO * 100:+.1f} pt",
             "vmhwm_max_mb_run": hwm}
 
 

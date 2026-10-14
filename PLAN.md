@@ -142,6 +142,9 @@ It takes the predictions of M_N and M_{N−1} and the bench JSON, and writes `do
 2. **Gate 1 elsewhere:** no other Gate 1 metric gets worse by more than its noise floor.
 3. **Gate 2, JevBench public 231:** accuracy does not regress (paired, setting C). Also reported: noul balanced accuracy, ECE/Brier, and the "Self-run…unofficial" label.
    - With only 231 items the CI is about ±6 pt, so the gate is "the CI lower bound of the change is > −2 pt".
+   - Loosened (engineer decision 2026-10-14): the gate is "CI lower bound > −6.5 pt", a true no-regression test for
+     231 items (−2 pt required about +4.5 pt of gain). M0 is a safety baseline; promotion still ranks passing
+     candidates by JevBench, so the ratchet keeps moving upward.
    - JevBench is used for selection, so every report says so.
 4. **Memory:** peak RSS < 400 MB with one thread, under `--cpus=0.1 -m 512m`.
 5. **Latency:** p50/p95 no worse than M_{N−1} on a fixed bench set (`scripts/bench_server.py`), at the same input lengths. Long inputs are reported separately.

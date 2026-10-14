@@ -93,6 +93,18 @@ How each point runs in practice:
   3. Explicit human sign-off.
 - `PLAN.md` at the repo root holds this protocol and the plan, committed atomically on `v2-research`.
 
+## Strategic data reserves (user decision 2026-10-14)
+- **HANS** (McCoy et al., ACL 2019; github.com/tommccoy1/hans; licence MIT per the repository, re-checked
+  before first use) is registered as a reserve, **not** part of the 17M starting mixture.
+  - Targets the lexical-overlap, subsequence and constituent heuristics, the same shortcut as the PAWS yes-bias.
+  - Deploy on 17M only through the Anti-Plateau protocol, if the 17M model keeps a lexical-overlap bias.
+    Trigger: Gate 1 `paws` balanced accuracy stays below 0.70, or the same-bag-of-words yes-rate gap stays above
+    10 pt, after the yes/no candidates.
+  - Otherwise hold it for the 32M and 68M tiers, with fresh per-tier discovery first.
+  - Use the HANS **train** split only; the evaluation split stays untouched as a possible extra Gate 1 slice.
+- **PAWS-QQP is excluded entirely** (QQP terms). The 17M mixture is exactly 50,000 items, with the 247-item
+  top-up taken from PAWS-Wiki train (`scripts/build_v2_17m.py --exact`).
+
 ## Phase A: CPU-only foundations (start immediately)
 
 ### A0. Bring the tooling in line with the rules

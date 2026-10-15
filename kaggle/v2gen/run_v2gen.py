@@ -89,7 +89,7 @@ if JOB["backbone"] == "tiny":
 else:
     from huggingface_hub import snapshot_download
 
-    backbone = snapshot_download(JOB["backbone"], local_dir=f"{TEMP}/backbone",
+    backbone = snapshot_download(JOB["backbone"], revision=JOB.get("backbone_revision"), local_dir=f"{TEMP}/backbone",
                                  allow_patterns=["config.json", "*.bin", "*.safetensors"])
 if JOB.get("jevbench"):
     sh(f"git clone -q https://github.com/fstandhartinger/jevbench.git {JB}", pre)
@@ -204,6 +204,10 @@ order = {c["cid"]: i for i, c in enumerate(JOB["cands"])}
 gen.sort(key=lambda r: order.get(r["cid"], 1e9))
 json.dump(gen, open(f"{WORK}/gen/generation.json", "w"), indent=1, default=float)
 mark("done")
-json.dump({"job": JOB, "gpus": n_gpu, "workers": n_workers, "cpus": CPUS, "timeline": TIMELINE},
+VCMD = "import torch, sys; print(torch.__version__, torch.version.cuda, sys.version.split()[0])"
+versions = subprocess.run([PY, "-c", VCMD], capture_output=True, text=True).stdout.split()
+json.dump({"job": JOB, "gpus": n_gpu, "workers": n_workers, "cpus": CPUS, "timeline": TIMELINE,
+           "env": {"torch": versions[:1], "cuda": versions[1:2], "python": versions[2:3],
+                   "backbone": JOB["backbone"], "backbone_revision": JOB.get("backbone_revision")}},
           open(f"{WORK}/timeline.json", "w"), indent=1, default=float)
 log("done")

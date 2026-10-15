@@ -16,6 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 USER = "oceanhave"
 BACKBONE = "jhu-clsp/ettin-encoder-17m"
+# R17: Step 0 is only reproducible on a fixed backbone; this commit trained g1-g9 (repo unchanged since 2025-07-16)
+BACKBONE_REVISION = "987607455c61e7a5bbc85f7758e0512ea6d0ae4c"
 _spec = importlib.util.spec_from_file_location("gate", ROOT / "scripts" / "kaggle_stage_v2gate.py")
 gate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gate)

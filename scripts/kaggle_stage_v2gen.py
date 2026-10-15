@@ -60,7 +60,8 @@ def main() -> None:
     cands = json.loads((ROOT / a.cands).read_text())
     if a.data:
         train.stage_data({c.get("train_file", "train.jsonl") for c in cands})
-    job = {"backbone": train.BACKBONE, "cands": cands, "best_id": best["id"], "pip": gate.PIP, "limit": a.limit,
+    job = {"backbone": train.BACKBONE, "backbone_revision": train.BACKBONE_REVISION,
+           "cands": cands, "best_id": best["id"], "pip": gate.PIP, "limit": a.limit,
            "jevbench": not a.no_jevbench, "jevbench_sha": gate.JEVBENCH_SHA}
     k = ROOT / f"data/kaggle/v2gen_{a.gen}"
     if k.exists():

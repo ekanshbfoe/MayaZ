@@ -187,3 +187,14 @@ The lr runs pre-register target wide_k (the lr effect in g6: −.014; g6-h3-lr2 
 - g7-lr2-s1 met its target (wide_k −.048) but lost to M1's lucky injection (.105) and OOD (.081) draws.
 - g8, on the lr 2e-4 recipe: 2^2 over A (all 4 injection training wordings, F11) and B (OOD 3,000 vs 2,000), two seeds per cell.
 - The all-low cell is an lr 2e-4 replicate at seeds 3 and 4 and is not judged; with them, the lr 2e-4 recipe has 5 seeds.
+
+### g8 result and g9 design
+- g8: 0 keeps out of 6 judged, the first generation judged against a seed-mean baseline.
+- F11: all 4 injection wordings fix injection stability on their own (k2: .032/.093). Combined with OOD 3k they do not (k4).
+- F12: PAWS is learned or not per seed at lr ≥ 2e-4 (the failed seeds hedge at chance), while lr 1e-4 is stable in 5 out of 5 seeds.
+- The injection floor measured from M1's recipe (.21) is so wide that the injection fix cannot count as a target; it counts only through stability in later baselines.
+- g9: two recipes on data k2, 6 epochs, 4 seeds each:
+  - lr 1.5e-4;
+  - lr 2e-4 with band penalty .5.
+- Both pre-register wide_k. With 4 seeds each, a promoted recipe arrives with its own replicated baseline.
+- Budget: about 2.25 h of the 10 h V2 week remain. That covers g9 and one more generation, and then V2 pauses for the next account or the 2026-10-17 reset.

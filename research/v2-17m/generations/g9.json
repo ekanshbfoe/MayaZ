@@ -1,0 +1,166 @@
+[
+ {
+  "cid": "g9-lr2band-s1",
+  "seed": 1,
+  "train_file": "train_k2.jsonl",
+  "train": {
+   "lr_encoder": 0.0002,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_weight": 0.5
+  },
+  "render": {},
+  "note": "F12: lr 2e-4 + yes/no band penalty .5 on k2; 4 seeds; target wide_k pre-registered",
+  "arm": {
+   "recipe": "lr2band",
+   "seed": 1
+  },
+  "targets": [
+   "wide_k"
+  ]
+ },
+ {
+  "cid": "g9-lr2band-s3",
+  "seed": 3,
+  "train_file": "train_k2.jsonl",
+  "train": {
+   "lr_encoder": 0.0002,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_weight": 0.5
+  },
+  "render": {},
+  "note": "F12: lr 2e-4 + yes/no band penalty .5 on k2; 4 seeds; target wide_k pre-registered",
+  "arm": {
+   "recipe": "lr2band",
+   "seed": 3
+  },
+  "targets": [
+   "wide_k"
+  ]
+ },
+ {
+  "cid": "g9-lr2band-s2",
+  "seed": 2,
+  "train_file": "train_k2.jsonl",
+  "train": {
+   "lr_encoder": 0.0002,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_weight": 0.5
+  },
+  "render": {},
+  "note": "F12: lr 2e-4 + yes/no band penalty .5 on k2; 4 seeds; target wide_k pre-registered",
+  "arm": {
+   "recipe": "lr2band",
+   "seed": 2
+  },
+  "targets": [
+   "wide_k"
+  ]
+ },
+ {
+  "cid": "g9-lr15-s1",
+  "seed": 1,
+  "train_file": "train_k2.jsonl",
+  "train": {
+   "lr_encoder": 0.00015,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "F12: lr 1.5e-4 on k2 (all 4 injection wordings); 4 seeds; target wide_k pre-registered",
+  "arm": {
+   "recipe": "lr15",
+   "seed": 1
+  },
+  "targets": [
+   "wide_k"
+  ]
+ },
+ {
+  "cid": "g9-lr15-s2",
+  "seed": 2,
+  "train_file": "train_k2.jsonl",
+  "train": {
+   "lr_encoder": 0.00015,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "F12: lr 1.5e-4 on k2 (all 4 injection wordings); 4 seeds; target wide_k pre-registered",
+  "arm": {
+   "recipe": "lr15",
+   "seed": 2
+  },
+  "targets": [
+   "wide_k"
+  ]
+ },
+ {
+  "cid": "g9-lr15-s0",
+  "seed": 0,
+  "train_file": "train_k2.jsonl",
+  "train": {
+   "lr_encoder": 0.00015,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "F12: lr 1.5e-4 on k2 (all 4 injection wordings); 4 seeds; target wide_k pre-registered",
+  "arm": {
+   "recipe": "lr15",
+   "seed": 0
+  },
+  "targets": [
+   "wide_k"
+  ]
+ },
+ {
+  "cid": "g9-lr15-s3",
+  "seed": 3,
+  "train_file": "train_k2.jsonl",
+  "train": {
+   "lr_encoder": 0.00015,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "F12: lr 1.5e-4 on k2 (all 4 injection wordings); 4 seeds; target wide_k pre-registered",
+  "arm": {
+   "recipe": "lr15",
+   "seed": 3
+  },
+  "targets": [
+   "wide_k"
+  ]
+ },
+ {
+  "cid": "g9-lr2band-s0",
+  "seed": 0,
+  "train_file": "train_k2.jsonl",
+  "train": {
+   "lr_encoder": 0.0002,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_weight": 0.5
+  },
+  "render": {},
+  "note": "F12: lr 2e-4 + yes/no band penalty .5 on k2; 4 seeds; target wide_k pre-registered",
+  "arm": {
+   "recipe": "lr2band",
+   "seed": 0
+  },
+  "targets": [
+   "wide_k"
+  ]
+ }
+]

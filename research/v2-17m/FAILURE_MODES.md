@@ -52,3 +52,22 @@ The baseline modes L1-L8 come from `doc/V2_ROADMAP.md`. M0 Gate 1 numbers are in
 - The swing comes from Gate 1's held-out question wordings 1-3. Recall on wording 1 ranges .29-.92 across seeds, while V1's own wording 0 stays at .72-.97.
 - **Root-cause hypothesis.** g4-g7 used `--inj-per-item 1`, so every injection item was trained with V1's single wording only. Generalising to new wordings then depends on the seed.
 - **Fix candidate (g8).** Use all 4 training wordings per item (`--inj-per-item 4`: 4,364 items instead of 1,091). The training wordings are distinct from Gate 1's held-out wordings 1-3; only V1's own wording 0 is shared, and it has always been trained on.
+- **Outcome (g8).** All 4 wordings (`train_k2`) cut injection error to .032/.093, with held-out-wording recall .91-.98 in both seeds. Combined with OOD 3k (`train_k4`) it collapsed again (.29/.70); the interaction is unresolved with two seeds.
+
+## F12: PAWS is learned or not depending on the seed, at encoder lr ≥ 2e-4 (found in g7-g8, 2026-10-15)
+
+- **Evidence.** PAWS error by encoder learning rate:
+
+  | encoder lr | PAWS error across seeds |
+  |---|---|
+  | 1e-4 (5 seeds) | .181-.262 |
+  | 2e-4 (7 seeds) | .196-.480 |
+  | 3e-4 (3 seeds) | .258-.465 |
+
+- **The failed seeds hedge rather than collapse.**
+  - Their yes-rate stays .47-.51, against a gold rate of .50.
+  - The share of P(yes) in .2-.8 rises from .16-.18 to .48-.57, and the error sits at chance.
+  - So the paraphrase distinction is simply not learned in those runs. It is an optimisation lottery at the higher learning rate.
+- **Fix candidates (g9).**
+  - lr 1.5e-4;
+  - lr 2e-4 with the yes/no band penalty (`band_weight` .5), which penalises probabilities in the hedging band.

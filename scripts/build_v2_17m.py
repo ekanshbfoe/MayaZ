@@ -26,6 +26,9 @@ from mayaz.train.distil import distil_items
 
 PAWS = ("google-research-datasets/paws", "161ece9501cf0a11f3e48bd356eaa82de46d6a09")
 CONDAQA = ("lasha-nlp/CONDAQA", "3c9caa2f2f6960711e7f4d2e800581def2b6c183")
+WANLI = ("alisawuffles/WANLI", "61c95318fd71c55b6ba355d76253254615f387ec")
+HELPSTEER2 = ("nvidia/HelpSteer2", "990b2711a36180dd19d9c94b8627844866f8982a")
+ROOT = Path(__file__).resolve().parents[1]
 CAP_17M = 50_000
 
 
@@ -36,6 +39,17 @@ def _jsonl(p: Path) -> list[dict]:
 def _dl(repo: str, rev: str, f: str) -> Path:
     from huggingface_hub import hf_hub_download
     return Path(hf_hub_download(repo, f, repo_type="dataset", revision=rev))
+
+
+def _fire_rate(items: list[dict]) -> dict[str, float]:
+    """Per block: share of items whose state exceeds the 512-position render budget, i.e. where select-then-read
+    changes the input (R1: it must fire in training, not only at serving)."""
+    from mayaz.model.render import DEFAULT_RENDER, TextEncoder, render_item
+    tok, by = TextEncoder(), {}
+    for it in items:
+        r = render_item(it, tok, DEFAULT_RENDER)
+        by.setdefault(it["meta"]["block"], []).append(r.state_len < len(tok.ids(state_text(it["state"]))))
+    return {b: round(sum(v) / len(v), 4) for b, v in sorted(by.items())}
 
 
 def _key(state) -> str:
@@ -62,6 +76,13 @@ def main() -> None:
     ap.add_argument("--legacy-dedupe", action="store_true",
                     help="reproduce the g1-g4 data: dedupe ignored options and kept one view per intent row (F10)")
     ap.add_argument("--name", default="train.jsonl", help="output file name inside --out (data variants)")
+    ap.add_argument("--wanli", type=int, default=0, help="WANLI train NLI items (judgement pool)")
+    ap.add_argument("--helpsteer2", type=int, default=0, help="HelpSteer2 train adequacy items (judgement pool)")
+    ap.add_argument("--musique", type=int, default=0, help="MuSiQue-Ans train long-state items (official release in "
+                                                           "data/raw/musique)")
+    ap.add_argument("--min-base", type=int, default=0, help="fail unless the V1 base keeps at least this many items "
+                                                             "(rev. 2: >= 35,000, R12)")
+    ap.add_argument("--proxy", default="data/proxy_dev", help="proxy dev set: held out like Gate 1 and calib")
     ap.add_argument("--kd", help="cross-fit 68M teacher logits (teacher_logits_cf.jsonl): distil the V1 base block "
                                  "as for the shipped 17M (target = a*t_v1 + (1-a)*softmax(z/tau), gold margin kept)")
     ap.add_argument("--kd-alpha", type=float, default=0.5)
@@ -83,6 +104,18 @@ def main() -> None:
     }
     if a.wide:
         blocks["wide"] = M.wide_block(train, a.wide)
+    if a.wanli:
+        blocks["wanli"] = M.wanli_block(_jsonl(_dl(*WANLI, "train.jsonl")), a.wanli)
+    if a.helpsteer2:
+        import gzip
+
+        def hs(f):
+            return [json.loads(x) for x in gzip.open(_dl(*HELPSTEER2, f), "rt")]
+        held_prompts = {r["prompt"] for r in hs("validation.jsonl.gz")}  # the proxy dev set's adequacy source
+        blocks["helpsteer2"] = M.helpsteer2_block(hs("train.jsonl.gz"), a.helpsteer2, held_prompts)
+    if a.musique:
+        blocks["musique"] = M.musique_block(_jsonl(ROOT / "data/raw/musique/data/musique_ans_v1.0_train.jsonl"),
+                                            a.musique)
     rest = sum(len(v) for v in blocks.values())
     base_n = a.total - rest - a.noise
     base = M.base_subset(train, base_n, flatten=not a.no_flatten, legacy_dedupe=a.legacy_dedupe)
@@ -95,7 +128,8 @@ def main() -> None:
     blocks = {"base": M.mark_noise_originals(base, noisy), "noise": noisy, **blocks}
 
     # exact-state overlap with everything that is evaluated
-    held = [*(_jsonl(p) for p in sorted((Path(a.gate1) / "suites").glob("*.jsonl")))]
+    held = [*(_jsonl(p) for p in sorted((Path(a.gate1) / "suites").glob("*.jsonl"))),
+            *(_jsonl(p) for p in sorted(Path(a.proxy).glob("proxy_dev_*.jsonl")))]
     keys = {_key(it["state"]) for items in held for it in items}
     for f in ("calib.jsonl", "test.jsonl"):
         keys |= {_key(it["state"]) for it in _jsonl(v1 / f)}
@@ -132,6 +166,10 @@ def main() -> None:
         report["paws_fill"] = len(fill)
         if len(items) != a.total:
             raise SystemExit(f"could not reach exactly {a.total} items ({len(items)})")
+    n_base = sum(it["meta"]["block"] == "base" for it in items)
+    if n_base < a.min_base:  # R12: the V1 base carries calib-dev and wide-K (F9/F10)
+        raise SystemExit(f"V1 base has {n_base} items after overlap/balance drops, below --min-base {a.min_base}")
+    report["select_fire_rate"] = _fire_rate(items)
     ids = [it["id"] for it in items]
     if len(ids) != len(set(ids)):
         raise SystemExit("duplicate item ids")

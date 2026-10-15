@@ -48,13 +48,16 @@ def prior_adjustment(item: dict, priors: dict[str, dict], keys: list[str]) -> np
     return np.array([math.log(p.get(k, 1e-6)) for k in keys])
 
 
-def band_penalty(logits: torch.Tensor, target: torch.Tensor, yes_idx: torch.Tensor) -> torch.Tensor:
-    """Per-item penalty [B]; zero for items without a yes option (yes_idx < 0) or with an undecided target."""
+def band_penalty(logits: torch.Tensor, target: torch.Tensor, yes_idx: torch.Tensor,
+                 gate: str = "target") -> torch.Tensor:
+    """Per-item penalty [B]; zero for items without a yes option (yes_idx < 0). gate="target": only items whose soft
+    target is decided (|q_yes - .5| > BAND); gate="gold": every yes/no item, because its gold label is decided even
+    when a teacher's soft target sits inside the band (R9: the target gate silently switches the penalty off there)."""
     has = yes_idx >= 0
     idx = yes_idx.clamp(min=0)[:, None]
     p_yes = torch.softmax(logits.float(), -1).gather(1, idx)[:, 0]
     q_yes = target.gather(1, idx)[:, 0]
-    decided = has & ((q_yes - 0.5).abs() > BAND)
+    decided = has if gate == "gold" else has & ((q_yes - 0.5).abs() > BAND)
     return torch.where(decided, torch.relu(BAND - (p_yes - 0.5).abs()) ** 2, torch.zeros_like(p_yes))
 
 

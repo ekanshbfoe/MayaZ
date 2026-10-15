@@ -36,6 +36,7 @@ class TrainConfig:
     # V2 auxiliary terms (mayaz.train.aux); all 0 = the V1 loss exactly
     la_tau: float = 0.0  # training-time logit adjustment by the template prior
     band_weight: float = 0.0  # yes/no hedging band penalty
+    band_gate: str = "target"  # "gold": apply it to every yes/no item, whatever its soft target (R9)
     consist_weight: float = 0.0  # symmetric KL between agreeing items of one cgroup
     margin_weight: float = 0.0  # hinge margin between disagreeing items of one cgroup
     margin: float = 1.0
@@ -119,7 +120,8 @@ def aux_loss(logits: torch.Tensor, b: dict, exs: list[Example], epoch: int, cfg:
     per_item = soft_cross_entropy(adjusted, target, mask)
     w = item_weights(b, epoch, cfg).to(device)
     if cfg.band_weight:
-        per_item = per_item + cfg.band_weight * band_penalty(logits, target, b["yes_idx"].to(device))
+        per_item = per_item + cfg.band_weight * band_penalty(logits, target, b["yes_idx"].to(device),
+                                                             cfg.band_gate)
     loss = (per_item * w).sum()
     if cfg.consist_weight or cfg.margin_weight:
         kl, hinge, _ = group_terms(logits, mask, b["gold"], [tuple(e.keys) for e in exs], [e.cgroup for e in exs],

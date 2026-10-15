@@ -76,3 +76,15 @@ def test_logit_adjustment_changes_only_training_loss():
     plain = aux_loss(logits, b, [], 2, TrainConfig(), "cpu")
     adjusted = aux_loss(logits, b, [], 2, TrainConfig(la_tau=1.0), "cpu")
     assert adjusted < plain  # the prior already explains "true", so less is left for the model to learn
+
+
+def test_band_penalty_gold_gate_ignores_hedged_soft_targets():
+    import torch
+
+    from mayaz.train.aux import band_penalty
+    logits = torch.tensor([[0.1, 0.0]])  # p_yes ~ .52: hedging
+    hedged_target = torch.tensor([[0.6, 0.4]])  # a teacher soft label inside the band
+    yes = torch.tensor([0])
+    assert band_penalty(logits, hedged_target, yes).item() == 0.0  # target gate: switched off (R9)
+    assert band_penalty(logits, hedged_target, yes, gate="gold").item() > 0.0  # gold gate: still penalised
+    assert band_penalty(logits, hedged_target, torch.tensor([-1]), gate="gold").item() == 0.0  # not yes/no

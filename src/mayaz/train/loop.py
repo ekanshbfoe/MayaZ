@@ -43,6 +43,7 @@ class TrainConfig:
     # V2 Phase 0 stability knobs (off = the previous training exactly)
     ema_frac: float = 0.0  # EMA of weights, horizon = this fraction of the run's optimiser steps; 0 = off
     llrd: float = 1.0  # layer-wise lr decay: encoder layer i gets lr_encoder * llrd**(n - 1 - i), embeddings llrd**n
+    balance_yes: bool = False  # spread each template's yes and no items evenly through every epoch
 
 
 class EMA:
@@ -69,6 +70,19 @@ class EMA:
         for k, p in model.named_parameters():
             if k in self.shadow:
                 p.copy_(self.shadow[k].to(p.dtype))
+
+
+def yes_no_labels(examples: list[Example]) -> list[str | None]:
+    """Per item "<template>|true" or "<template>|false" for yes/no items (template = meta.template, else the
+    source), else None."""
+    out = []
+    for e in examples:
+        if e.yes_idx < 0:
+            out.append(None)
+            continue
+        tpl = e.item.get("meta", {}).get("template") or e.item.get("source", "noul")
+        out.append(f"{tpl}|{e.keys[e.gold]}")
+    return out
 
 
 def item_weights(b: dict[str, torch.Tensor], epoch: int, cfg: TrainConfig) -> torch.Tensor:
@@ -146,7 +160,9 @@ def train(model, train_ex: list[Example], val_ex: list[Example], cfg: TrainConfi
     lengths = [len(e.rendered.input_ids) for e in train_ex]
     grouped = cfg.consist_weight > 0 or cfg.margin_weight > 0
     units = consistency_units(train_ex) if grouped else None
-    plans = [plan_epoch(lengths, cfg.step_samples, cfg.token_budget, cfg.seed, ep, units) for ep in range(cfg.epochs)]
+    balance = yes_no_labels(train_ex) if cfg.balance_yes else None
+    plans = [plan_epoch(lengths, cfg.step_samples, cfg.token_budget, cfg.seed, ep, units, balance)
+             for ep in range(cfg.epochs)]
     total = sum(len(p) for p in plans)
     if max_steps is not None:
         total = min(total, max_steps)

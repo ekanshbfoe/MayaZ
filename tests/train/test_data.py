@@ -69,3 +69,43 @@ def test_examples_carry_item_weight_and_generated_flag():
     assert [e.generated for e in exs] == [False, False, True]
     b = to_batch(exs)
     assert b["weight"].tolist() == [1.0, 0.5, 1.0] and b["generated"].tolist() == [False, False, True]
+
+
+def _yes_share_per_step(plan, labels, tpl="paws"):
+    out = []
+    for step in plan:
+        ids = [i for mb in step for i in mb if labels[i] and labels[i].startswith(tpl)]
+        if ids:
+            out.append(sum(labels[i].endswith("|true") for i in ids) / len(ids))
+    return out
+
+
+def test_balance_spreads_yes_and_no_evenly_through_the_epoch():
+    from mayaz.train.data import plan_epoch
+    n = 400
+    # clustered input: all "true" items first, a skewed order the seeded permutation alone leaves lumpy per step
+    labels = ["paws|true" if i < 200 else "paws|false" for i in range(n)]
+    lengths = [20] * n
+    plan = plan_epoch(lengths, 32, 10**6, seed=0, epoch=1, balance=labels)
+    shares = _yes_share_per_step(plan, labels)
+    assert max(abs(s - 0.5) for s in shares) <= 0.07  # every step close to the template's overall 50%
+    flat = sorted(i for st in plan for mb in st for i in mb)
+    assert flat == list(range(n))  # same items, each once
+    assert plan == plan_epoch(lengths, 32, 10**6, seed=0, epoch=1, balance=labels)  # deterministic
+
+
+def test_balance_none_is_the_previous_plan():
+    from mayaz.train.data import plan_epoch
+    lengths = list(range(10, 60))
+    assert plan_epoch(lengths, 8, 400, seed=3, epoch=2) == plan_epoch(lengths, 8, 400, seed=3, epoch=2, balance=None)
+
+
+def test_balance_keeps_units_whole():
+    from mayaz.train.data import plan_epoch
+    units = [[2 * u, 2 * u + 1] for u in range(100)]
+    labels = ["inj|true" if u < 70 else "inj|false" for u in range(100) for _ in range(2)]
+    plan = plan_epoch([10] * 200, 16, 10**6, seed=1, epoch=1, units=units, balance=labels)
+    where = {i: s for s, st in enumerate(plan) for mb in st for i in mb}
+    assert all(where[2 * u] == where[2 * u + 1] for u in range(100))
+    shares = _yes_share_per_step(plan, labels, "inj")
+    assert max(abs(s - 0.7) for s in shares) <= 0.15

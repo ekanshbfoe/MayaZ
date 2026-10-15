@@ -65,17 +65,51 @@ def micro_batches(idx: list[int], lengths: list[int], token_budget: int) -> list
     return out
 
 
+def balance_order(order: list[int], labels: list[str | None]) -> list[int]:
+    """Re-deal the slots each template's yes/no units occupy in a seeded order so its "true" and "false" units are
+    spread evenly (every stretch of the epoch holds the template's overall yes share). labels[u] = "<template>|true"
+    or "<template>|false" for a single-label unit, None otherwise; other units keep their positions."""
+    by_tpl: dict[str, list[int]] = {}
+    for pos, u in enumerate(order):
+        if labels[u] is not None:
+            by_tpl.setdefault(labels[u].rsplit("|", 1)[0], []).append(pos)
+    out = list(order)
+    for tpl, slots in by_tpl.items():
+        yes = [order[p] for p in slots if labels[order[p]] == f"{tpl}|true"]
+        no = [order[p] for p in slots if labels[order[p]] != f"{tpl}|true"]
+        merged = sorted([((i + 0.5) / len(yes), 0, u) for i, u in enumerate(yes)]
+                        + [((j + 0.5) / len(no), 1, u) for j, u in enumerate(no)])
+        for p, (_, _, u) in zip(slots, merged, strict=True):
+            out[p] = u
+    return out
+
+
+def unit_labels(units: list[list[int]], balance: list[str | None]) -> list[str | None]:
+    """A unit's yes/no label when all its items share one, else None."""
+    out = []
+    for u in units:
+        ls = {balance[i] for i in u}
+        out.append(ls.pop() if len(ls) == 1 else None)
+    return out
+
+
 def plan_epoch(lengths: list[int], step_samples: int, token_budget: int, seed: int, epoch: int,
-               units: list[list[int]] | None = None) -> list[list[list[int]]]:
+               units: list[list[int]] | None = None,
+               balance: list[str | None] | None = None) -> list[list[list[int]]]:
     """One epoch = a seeded permutation cut into optimizer steps of `step_samples` items; each step is split into
     length-sorted micro-batches under the padded-token budget (gradient accumulation).
     With `units` (V2 consistency groups), whole units are permuted and packed, so a group's items always share
-    one micro-batch; without units the plan is exactly V1's."""
+    one micro-batch; without units the plan is exactly V1's. With `balance` (per item "<template>|true/false" or
+    None), each template's yes and no items are spread evenly over the epoch (in-batch yes/no balance)."""
     if units is None:
         perm = np.random.default_rng([seed, epoch]).permutation(len(lengths)).tolist()
+        if balance is not None:
+            perm = balance_order(perm, balance)
         return [micro_batches(perm[s:s + step_samples], lengths, token_budget)
                 for s in range(0, len(perm), step_samples)]
     order = np.random.default_rng([seed, epoch]).permutation(len(units)).tolist()
+    if balance is not None:
+        order = balance_order(order, unit_labels(units, balance))
     steps, cur, n = [], [], 0
     for u in order:
         cur.append(units[u])

@@ -185,3 +185,14 @@ def test_llrd_one_is_the_previous_optimizer():
     model = MayaZ(tiny_config())
     lrs = _lrs_by_param(model, TrainConfig(lr_encoder=1e-4, lr_head=3e-4))
     assert {round(v, 12) for k, v in lrs.items() if k.startswith("encoder.")} == {1e-4}
+
+
+def test_balance_yes_trains_and_labels_only_yes_no_items(examples):
+    from mayaz.train.loop import yes_no_labels
+    labels = yes_no_labels(examples)
+    assert all((lab is None) == (e.yes_idx < 0) for lab, e in zip(labels, examples, strict=True))
+    torch.manual_seed(0)
+    model = MayaZ(tiny_config())
+    cfg = TrainConfig(epochs=1, step_samples=4, token_budget=4096, eval_every_samples=10**9, fp16=False,
+                      balance_yes=True)
+    assert train(model, examples, [], cfg, out_dir=None, device="cpu")[-1]["samples"] == len(examples)

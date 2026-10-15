@@ -119,6 +119,139 @@ def failed_reason(res: dict) -> str:
     return "; ".join(parts)
 
 
+def archive_failure(cid: str, tr: Path, ts: str, ratchet_json: Path | None = None) -> None:
+    """runs/failed_experiments/model_<cid>_<ts>/: summary, ratchet and only weights that load (WEIGHTS_PENDING lists
+    the rest for the background download)."""
+    dst = ROOT / f"runs/failed_experiments/model_{cid}_{ts}"
+    dst.mkdir(parents=True, exist_ok=True)
+    src = tr / f"gen/cands/{cid}"
+    if (src / "train_summary.json").exists():
+        shutil.copy(src / "train_summary.json", dst / "train_summary.json")
+    missing = []
+    if valid_weight(src / "ckpt.pt"):
+        shutil.copy(src / "ckpt.pt", dst / "ckpt.pt")
+    else:
+        missing.append("ckpt.pt")
+    if (src / "mayaz-17m").exists():  # release files; the ONNX only when it is a real model
+        shutil.copytree(src / "mayaz-17m", dst / "mayaz-17m", dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("*.onnx"))
+        onnx_src = src / "mayaz-17m/mayaz_fp32.onnx"
+        if valid_weight(onnx_src):
+            shutil.copy(onnx_src, dst / "mayaz-17m/mayaz_fp32.onnx")
+        else:
+            missing.append("mayaz-17m/mayaz_fp32.onnx")
+    if missing:
+        (dst / "WEIGHTS_PENDING").write_text("\n".join(missing) + "\n")
+    r = ratchet_json or ROOT / f"doc/runs/ratchet_{cid}.json"
+    if r.exists():
+        shutil.copy(r, dst / "ratchet.json")
+
+
+def group_recipes(gen: list[dict]) -> dict[str, list[dict]]:
+    """Trained runs grouped by recipe (same data, training and render config; the seed does not count), keyed by the
+    candidates' "recipe" name, else by the first run's cid. Crashed runs are left out."""
+    by_key: dict[str, list[dict]] = {}
+    for g in gen:
+        if g.get("status") == "ok":
+            by_key.setdefault(recipe_key(g.get("cand", {})), []).append(g)
+    return {(v[0]["cand"].get("recipe") or v[0]["cid"]): v for v in by_key.values()}
+
+
+def calib_dev_recipe(accs_a: list[float], accs_b: list[float]) -> dict:
+    """PLAN.md A2 criterion 6 on recipes: the candidate recipe's mean calib-dev accuracy may not fall below the
+    baseline recipe's mean by more than max(0.01, 1.4826 MAD x sqrt(1/S_a + 1/S_b)) (same rule as ratchet floors)."""
+    from mayaz.eval.gate1 import robust_scale
+
+    a, b = float(np.mean(accs_a)), float(np.mean(accs_b))
+    floor = max(0.01, robust_scale([accs_a, accs_b]) * float(np.sqrt(1 / len(accs_a) + 1 / len(accs_b))))
+    return {"status": "PASS" if b >= a - floor else "FAIL", "acc_a": a, "acc_b": b, "floor": floor,
+            "threshold": a - floor, "seeds_a": len(accs_a), "seeds_b": len(accs_b)}
+
+
+def pick_recipe(passed: list[dict]) -> dict:
+    """Promotion among passing recipes: proxy-dev mean, then calib-dev mean. JevBench never decides (engineer
+    decision 2026-10-15: it is a no-regression gate only)."""
+    return max(passed, key=lambda r: (r["proxy_dev"] if r.get("proxy_dev") is not None else -1, r["calib_dev"]))
+
+
+def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -> None:
+    """--by-recipe (engineer decisions 2026-10-15): each recipe's runs together against the baseline recipe's seeds
+    (best.json "seeds"), one ratchet per recipe, promotion by proxy-dev then calib-dev mean."""
+    seeds = best.get("seeds") or []
+    if len(seeds) < 2:
+        raise SystemExit("--by-recipe needs best.json 'seeds' with >= 2 runs of the baseline recipe")
+    rows, judged, passed = [], [], []
+    for rname, runs in group_recipes(gen).items():
+        targets = runs[0]["cand"].get("targets") or []
+        rid = rname if rname.startswith(f"{a.gen}-") else f"{a.gen}-{rname}"
+        cids = [g["cid"] for g in runs]
+        preds = [gr / f"gate1/{c}/preds_mayaz-17m_s0.jsonl" for c in cids]
+        jevs = [gr / f"jevbench/{c}/mayaz-17m-C" for c in cids]
+        calib = [(g.get("calib_dev") or {}).get("accuracy") for g in runs]
+        proxy = [(g.get("proxy_dev") or {}).get("accuracy") for g in runs]
+        if not targets or len(runs) < 2 or not all(p.exists() for p in preds):
+            verdict, res = "NOT_JUDGED", {"reason": "replicates only, < 2 runs, or missing Gate 1 predictions"}
+        else:
+            out = ROOT / f"doc/runs/ratchet_{rid}.json"
+            pre = Path(a.ratchet_dir) / f"{rname}.json" if a.ratchet_dir else None
+            res = json.loads(pre.read_text()) if pre and pre.exists() else None
+            if not (res and res.get("against") == best["id"] and res.get("candidate_runs") == len(runs)
+                    and res["criteria"].get("G2_jevbench", {}).get("rule") == jev_rule()):
+                cmd = [sys.executable, str(ROOT / "scripts/ratchet.py"), "--id", rid, "--target", ",".join(targets),
+                       "--a-gate1", ",".join(x["gate1_preds"] for x in seeds), "--b-gate1", ",".join(map(str, preds)),
+                       "--a-jev", ",".join(x["jev_run"] for x in seeds), "--b-jev", ",".join(map(str, jevs)),
+                       "--out", str(out)]
+                if best.get("anchor_jev"):
+                    cmd += ["--jev-anchor", ",".join(best["anchor_jev"])]
+                subprocess.run(cmd, check=False, env={**os.environ, "PYTHONPATH": str(ROOT / "src")})
+                res = json.loads(out.read_text())
+            else:
+                out.write_text(json.dumps(res, indent=1, default=float))
+            res["criteria"]["calib_dev"] = calib_dev_recipe([x["calib_dev_acc"] for x in seeds], calib)
+            verdict = effective(res)
+            res["reason"] = failed_reason(res) if verdict == "FAIL" else ""
+            out.write_text(json.dumps(res, indent=1, default=float))
+        jv = res.get("criteria", {}).get("G2_jevbench", {}).get("acc_b")
+        rec = {"recipe": rname, "id": rid, "runs": cids, "verdict": verdict, "reason": res.get("reason", ""),
+               "targets": targets, "calib_dev": float(np.mean(calib)),
+               "proxy_dev": float(np.mean(proxy)) if all(x is not None for x in proxy) else None, "jevbench": jv,
+               "preds": [str(p) for p in preds], "jev_runs": [str(j) for j in jevs]}
+        judged.append(rec)
+        if verdict in ("PASS", "PENDING"):
+            passed.append(rec)
+        for g in runs:
+            if verdict == "FAIL":
+                archive_failure(g["cid"], tr, ts, ROOT / f"doc/runs/ratchet_{rid}.json")
+            key = ""
+            if "gate1_summary_b" in res:
+                key = " ".join(f"{s}={res['gate1_summary_b'][s]['error']:.3f}" for s in targets
+                               if s in res["gate1_summary_b"])
+            rows.append("\t".join([g["cid"], a.gen, f"recipe {rname}: " + g["cand"].get("note", ""),
+                                   ",".join(targets), verdict, "" if jv is None else f"{jv:.3f}", key, ""]))
+    promoted = pick_recipe([r for r in passed if r["verdict"] == "PASS"]) if any(
+        r["verdict"] == "PASS" for r in passed) else None
+    if promoted:
+        new_seeds = [{"id": c, "gate1_preds": p, "jev_run": j, "calib_dev_acc": (g.get("calib_dev") or {})["accuracy"]}
+                     for c, p, j, g in zip(promoted["runs"], promoted["preds"], promoted["jev_runs"],
+                                           group_recipes(gen)[promoted["recipe"]], strict=True)]
+        anchor, anchor_acc = best.get("anchor_jev"), best.get("anchor_jev_acc", -1.0)
+        if (promoted["jevbench"] or 0) > anchor_acc:  # the drift guard follows the best JevBench mean ever promoted
+            anchor, anchor_acc = promoted["jev_runs"], promoted["jevbench"]
+        new_best = {"id": promoted["id"], "recipe": promoted["recipe"], "seeds": new_seeds,
+                    "gate1_preds": new_seeds[0]["gate1_preds"], "jev_run": new_seeds[0]["jev_run"],
+                    "calib_dev_acc": promoted["calib_dev"], "anchor_jev": anchor, "anchor_jev_acc": anchor_acc,
+                    "bench": best.get("bench"), "previous": best["id"], "gen": a.gen,
+                    "note": "recipe promotion (seed means); ship as a greedy soup judged soup-vs-soup (Phase 6)"}
+        Path(a.best).write_text(json.dumps(new_best, indent=1))
+    with open(R / "results.tsv", "a") as f:
+        for r in rows:
+            f.write(r + "\n")
+    out = {"gen": a.gen, "mode": "by-recipe", "against": best["id"], "recipes": judged,
+           "promoted": promoted and promoted["id"], "failed_in_a_row_reset": bool(promoted)}
+    (R / f"judged_{a.gen}.json").write_text(json.dumps(out, indent=1, default=float))
+    print(json.dumps({"promoted": out["promoted"], **{r["id"]: r["verdict"] for r in judged}}, indent=1))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--gen", required=True)
@@ -129,12 +262,16 @@ def main() -> None:
     ap.add_argument("--ratchet-dir")
     ap.add_argument("--bench-dir", help="local 10%%-CPU benches (scripts/bench_server.py on calib-dev items, never "
                                         "calib-holdout): <dir>/<cid>.json, against best.json's 'bench'")
+    ap.add_argument("--by-recipe", action="store_true", help="judge recipes on their seed means (rev. 2 rule)")
     a = ap.parse_args()
     tr, gr = Path(a.train_run), Path(a.gate_run)
     best = json.loads(Path(a.best).read_text())
     gen = json.loads((tr / "gen/generation.json").read_text())
-    rows, judged = [], []
     ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    if a.by_recipe:
+        judge_recipes(a, best, gen, tr, gr, ts)
+        return
+    rows, judged = [], []
     for g in gen:
         cid = g["cid"]
         targets = g.get("cand", {}).get("targets") or []
@@ -171,28 +308,7 @@ def main() -> None:
                        "calib_dev_acc": (g.get("calib_dev") or {}).get("accuracy"), "targets": targets,
                        "preds": str(preds), "jev_run": str(jev), "bench": bench and str(bench)})
         if verdict == "FAIL":
-            dst = ROOT / f"runs/failed_experiments/model_{cid}_{ts}"
-            dst.mkdir(parents=True, exist_ok=True)
-            src = tr / f"gen/cands/{cid}"
-            if (src / "train_summary.json").exists():
-                shutil.copy(src / "train_summary.json", dst / "train_summary.json")
-            missing = []
-            if valid_weight(src / "ckpt.pt"):
-                shutil.copy(src / "ckpt.pt", dst / "ckpt.pt")
-            else:
-                missing.append("ckpt.pt")
-            if (src / "mayaz-17m").exists():  # release files; the ONNX only when it is a real model
-                shutil.copytree(src / "mayaz-17m", dst / "mayaz-17m", dirs_exist_ok=True,
-                                ignore=shutil.ignore_patterns("*.onnx"))
-                onnx_src = src / "mayaz-17m/mayaz_fp32.onnx"
-                if valid_weight(onnx_src):
-                    shutil.copy(onnx_src, dst / "mayaz-17m/mayaz_fp32.onnx")
-                else:
-                    missing.append("mayaz-17m/mayaz_fp32.onnx")
-            if missing:  # filled later by the background weight download, which verifies the same way
-                (dst / "WEIGHTS_PENDING").write_text("\n".join(missing) + "\n")
-            if (ROOT / f"doc/runs/ratchet_{cid}.json").exists():
-                shutil.copy(ROOT / f"doc/runs/ratchet_{cid}.json", dst / "ratchet.json")
+            archive_failure(cid, tr, ts)
         key = ""
         if "gate1_summary_b" in res:
             key = " ".join(f"{s}={res['gate1_summary_b'][s]['error']:.3f}" for s in targets

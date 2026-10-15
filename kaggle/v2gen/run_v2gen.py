@@ -134,7 +134,7 @@ def gate(cid, cand, workers):
         for raw in glob.glob(f"{WORK}/jevbench/{cid}/*/raw"):
             sh(f"tar czf {raw}.tgz -C {os.path.dirname(raw)} raw && rm -rf {raw}", lf, check=False)
     preds = f"{WORK}/gate1/{cid}/preds_mayaz-17m_s0.jsonl"
-    if not rc and cand.get("targets") and os.path.exists(f"{best}/gate1_preds.jsonl"):
+    if not rc and cand.get("targets") and not JOB.get("by_recipe") and os.path.exists(f"{best}/gate1_preds.jsonl"):
         os.makedirs(f"{WORK}/ratchet", exist_ok=True)
         cmd = (f"cd {CODE} && {to} {PY} scripts/ratchet.py --id {cid} --target {','.join(cand['targets'])} "
                f"--gate1 {gate1} --a-gate1 {best}/gate1_preds.jsonl --b-gate1 {preds} "
@@ -191,6 +191,42 @@ while True:
         break
     if not progressed:
         time.sleep(15)
+def recipe_ratchets() -> None:
+    """rev. 2: one ratchet per recipe, all its trained runs against the staged baseline seeds (best/seeds/*) and the
+    JevBench anchor (best/anchor/*), same immutable scripts/ratchet.py; ratchet/<recipe>.json carries "against"."""
+    groups = {}
+    for c in JOB["cands"]:
+        if os.path.exists(f"{WORK}/gate1/{c['cid']}/preds_mayaz-17m_s0.jsonl") and c.get("targets"):
+            groups.setdefault(c["recipe"], []).append(c)
+    seeds = sorted(glob.glob(f"{best}/seeds/*/"))
+    anchor = sorted(glob.glob(f"{best}/anchor/*/jev"))
+    to = f"timeout {JOB.get('eval_timeout_s', 1800)}"
+    os.makedirs(f"{WORK}/ratchet", exist_ok=True)
+    for name, cs in groups.items():
+        if len(cs) < 2:
+            continue
+        t = time.time()
+        a_preds = ",".join(f"{sd}gate1_preds.jsonl" for sd in seeds)
+        b_preds = ",".join(f"{WORK}/gate1/{c['cid']}/preds_mayaz-17m_s0.jsonl" for c in cs)
+        cmd = (f"cd {CODE} && {to} {PY} scripts/ratchet.py --id {name} --target {','.join(cs[0]['targets'])} "
+               f"--gate1 {gate1} --a-gate1 {a_preds} --b-gate1 {b_preds} --out {WORK}/ratchet/{name}.json")
+        if JOB.get("jevbench"):
+            a_jev = ",".join(f"{sd}jev" for sd in seeds)
+            b_jev = ",".join(f"{WORK}/jevbench/{c['cid']}/mayaz-17m-C" for c in cs)
+            cmd += f" --a-jev {a_jev} --b-jev {b_jev}"
+            if anchor:
+                cmd += f" --jev-anchor {','.join(anchor)}"
+        sh(cmd, f"{WORK}/ratchet_{name}.log", env, check=False)
+        r = f"{WORK}/ratchet/{name}.json"
+        if os.path.exists(r):
+            d = json.load(open(r))
+            d["against"] = JOB.get("best_id")
+            json.dump(d, open(r, "w"), indent=1, default=float)
+        mark("recipe_ratchet", recipe=name, runs=len(cs), seconds=round(time.time() - t, 1))
+
+
+if JOB.get("by_recipe"):
+    recipe_ratchets()
 for p, lf, cids in trainers:
     lf.close()
     mark("trainer_exit", cids=cids, rc=p.returncode)

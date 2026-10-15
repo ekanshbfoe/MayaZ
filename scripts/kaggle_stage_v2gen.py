@@ -41,6 +41,17 @@ def stage_best(code: Path, best: dict, floor: Path) -> None:
             shutil.copy(ROOT / best["jev_run"] / f, b / "jev" / f)
     shutil.copy(floor, b / "noise_floor.json")
     (b / "best.json").write_text(json.dumps(best, indent=1))
+    # seed baseline + JevBench anchor for the in-kernel recipe ratchet (rev. 2; the judge reuses its output)
+    for name, runs in (("seeds", [(x["id"], x["gate1_preds"], x["jev_run"]) for x in best.get("seeds") or []]),
+                       ("anchor", [(f"a{i}", None, r) for i, r in enumerate(best.get("anchor_jev") or [])])):
+        for rid, preds, jev in runs:
+            d = b / name / rid
+            (d / "jev").mkdir(parents=True, exist_ok=True)
+            if preds:
+                shutil.copy(ROOT / preds, d / "gate1_preds.jsonl")
+            for f in ("results.jsonl", "memory.json"):
+                if (ROOT / jev / f).exists():
+                    shutil.copy(ROOT / jev / f, d / "jev" / f)
 
 
 def main() -> None:
@@ -60,7 +71,10 @@ def main() -> None:
     cands = json.loads((ROOT / a.cands).read_text())
     if a.data:
         train.stage_data({c.get("train_file", "train.jsonl") for c in cands})
-    job = {"backbone": train.BACKBONE, "backbone_revision": train.BACKBONE_REVISION,
+    by_recipe = all(c.get("recipe") for c in cands)
+    if by_recipe and len(best.get("seeds") or []) < 2:
+        raise SystemExit("recipe candidates need best.json 'seeds' (>= 2 baseline runs) for the in-kernel ratchet")
+    job = {"backbone": train.BACKBONE, "backbone_revision": train.BACKBONE_REVISION, "by_recipe": by_recipe,
            "cands": cands, "best_id": best["id"], "pip": gate.PIP, "limit": a.limit,
            "jevbench": not a.no_jevbench, "jevbench_sha": gate.JEVBENCH_SHA}
     k = ROOT / f"data/kaggle/v2gen_{a.gen}"

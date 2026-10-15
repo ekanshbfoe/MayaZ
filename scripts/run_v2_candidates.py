@@ -43,13 +43,25 @@ TIER = "mayaz-17m"
 PARITY_N = 200
 
 
+def build_model(c: dict, backbone: str):
+    """Step 0: the pretrained Ettin backbone (or the tiny test config) with a fresh head.
+    "head_seed" (optional) fixes the head's random init independently of "seed" (data order, dropout), so seeds of
+    one recipe share a head basin and can be weight-averaged (greedy soup; R6, Fable audit). Without "head_seed"
+    the init is exactly the legacy one (torch seeded with "seed")."""
+    seed = c.get("seed", 0)
+    torch.manual_seed(c.get("head_seed", seed))
+    model = MayaZ(tiny_config()) if backbone == "tiny" else MayaZ((enc := load_encoder(backbone)).cfg, encoder=enc)
+    if "head_seed" in c:
+        torch.manual_seed(seed)  # dropout and other training randomness follow the data seed
+    return model
+
+
 def run_one(c: dict, train_items: list[dict], dev_items: list[dict], backbone: str, out: Path, device: str,
             smoke: bool) -> dict:
     cid = c["cid"]
     d = out / "cands" / cid
     d.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    torch.manual_seed(c.get("seed", 0))
     rcfg = RenderConfig.from_dict(c.get("render"))
     tcfg = TrainConfig(**{"eval_every_samples": 10**9, "seed": c.get("seed", 0), **c.get("train", {})})
     tok = TextEncoder()
@@ -60,11 +72,7 @@ def run_one(c: dict, train_items: list[dict], dev_items: list[dict], backbone: s
     items = train_items[:2000] if smoke else train_items
     priors = template_priors(items) if tcfg.la_tau else None
     tr, dev = make_examples(items, tok, rcfg, priors), make_examples(dev_items, tok, rcfg)
-    if backbone == "tiny":  # local plumbing check only
-        enc, model = None, MayaZ(tiny_config())
-    else:
-        enc = load_encoder(backbone)  # Step 0: pretrained Ettin, fresh head
-        model = MayaZ(enc.cfg, encoder=enc)
+    model = build_model(c, backbone)  # Step 0: pretrained Ettin (or tiny for local checks), fresh head
     hist = train(model, tr, [], tcfg, None, device, max_steps=30 if smoke else None,
                  log=lambda m: print(f"[{cid}] {m}", flush=True))
     fp16 = tcfg.fp16 and device.startswith("cuda")
@@ -105,7 +113,7 @@ def run_one(c: dict, train_items: list[dict], dev_items: list[dict], backbone: s
                "calib_dev_by_type": val.get("by_type"), "parity": parity,
                "status": "ok" if ok else "export_failed", "train_s": round(t_train), "total_s": round(time.time() - t0)}
     (d / "train_summary.json").write_text(json.dumps(summary, indent=1, default=float))
-    del model, enc, sess
+    del model, sess
     gc.collect()
     if device.startswith("cuda"):
         torch.cuda.empty_cache()

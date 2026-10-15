@@ -54,3 +54,11 @@ g8-k4-s0	g8	F11 injection stability, lr 2e-4 recipe; A all 4 training wordings=T
 g8-h3-s4	g8	F11 injection stability, lr 2e-4 recipe; A all 4 training wordings=False, B OOD 3000=False; lr 2e-4 replicate, not judged		NOT_JUDGED			
 g8-k2-s0	g8	F11 injection stability, lr 2e-4 recipe; A all 4 training wordings=True, B OOD 3000=False; targets pre-registered	injection	FAIL	0.459	injection=0.032	
 g8-k3-s0	g8	F11 injection stability, lr 2e-4 recipe; A all 4 training wordings=False, B OOD 3000=True; targets pre-registered	ood	FAIL	0.429	ood=0.095	
+g9-lr2band-s1	g9	F12: lr 2e-4 + yes/no band penalty .5 on k2; 4 seeds; target wide_k pre-registered	wide_k	FAIL	0.437	wide_k=0.123	
+g9-lr2band-s3	g9	F12: lr 2e-4 + yes/no band penalty .5 on k2; 4 seeds; target wide_k pre-registered	wide_k	FAIL	0.455	wide_k=0.127	
+g9-lr2band-s2	g9	F12: lr 2e-4 + yes/no band penalty .5 on k2; 4 seeds; target wide_k pre-registered	wide_k	FAIL	0.416	wide_k=0.147	
+g9-lr15-s1	g9	F12: lr 1.5e-4 on k2 (all 4 injection wordings); 4 seeds; target wide_k pre-registered	wide_k	FAIL	0.442	wide_k=0.134	
+g9-lr15-s2	g9	F12: lr 1.5e-4 on k2 (all 4 injection wordings); 4 seeds; target wide_k pre-registered	wide_k	FAIL	0.446	wide_k=0.133	
+g9-lr15-s0	g9	F12: lr 1.5e-4 on k2 (all 4 injection wordings); 4 seeds; target wide_k pre-registered	wide_k	FAIL	0.420	wide_k=0.135	
+g9-lr15-s3	g9	F12: lr 1.5e-4 on k2 (all 4 injection wordings); 4 seeds; target wide_k pre-registered	wide_k	FAIL	0.446	wide_k=0.147	
+g9-lr2band-s0	g9	F12: lr 2e-4 + yes/no band penalty .5 on k2; 4 seeds; target wide_k pre-registered	wide_k	FAIL	0.433	wide_k=0.153	

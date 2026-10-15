@@ -18,6 +18,7 @@ from pathlib import Path
 from mayaz.data import v2mix as M
 from mayaz.data.dedupe import exact_key
 from mayaz.data.schema import validate_item
+from mayaz.data.sources import check_trainable
 from mayaz.diag import benchmarks as B
 from mayaz.diag.split import file_sha256
 from mayaz.text import state_text
@@ -134,6 +135,10 @@ def main() -> None:
     ids = [it["id"] for it in items]
     if len(ids) != len(set(ids)):
         raise SystemExit("duplicate item ids")
+    try:
+        check_trainable(items)  # R14: refuse eval-only, non-commercial or unregistered sources before writing
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
     if len(items) > CAP_17M:
         raise SystemExit(f"{len(items)} items exceed the 17M cap {CAP_17M}")
     out.mkdir(parents=True, exist_ok=True)

@@ -16,6 +16,22 @@ from mayaz.text import option_text, state_text
 
 MAX_STATE_CHARS = 4000
 
+ALLOWED_LICENCES = frozenset({"apache-2.0", "mit", "cc-by-4.0", "cc-by-3.0", "cc-by-sa-3.0", "cc-by-sa-4.0",
+                              "paws-any-purpose"})
+
+# V2 sources outside the V1 registry: name -> (licence, use). Licences from the dataset cards (R14, Fable audit).
+V2_SOURCES: dict[str, tuple[str, str]] = {
+    "paws": ("paws-any-purpose", "train"),  # PAWS-Wiki: "may be freely used for any purpose" (Google LLC)
+    "condaqa": ("apache-2.0", "train"),
+    "wanli": ("cc-by-4.0", "train"),
+    "helpsteer2": ("cc-by-4.0", "train"),
+    "musique": ("cc-by-4.0", "train"),
+    "docnli_squad": ("cc-by-sa-4.0", "train"),  # DocNLI rows of SQuAD origin only (engineer decision 2026-10-15)
+    "anli": ("cc-by-nc-4.0", "eval"),  # non-commercial: never trained on (engineer decision 2026-10-15)
+    "docnli": ("mixed", "eval"),  # whole DocNLI: ANLI and CNN/DailyMail origins are not permissive
+    "contractnli": ("cc-by-nc-sa-4.0", "eval"),
+}
+
 
 @dataclass
 class Row:
@@ -233,3 +249,20 @@ def typed_decisions_rows(raw: Iterable[dict], split: str) -> Iterator[Row]:
                       type=t, state=state, question=q["instructions"], options=options, gold=g["label"],
                       group=f"typed_decisions/{r['id']}",
                       gold_dist={k: float(g["probabilities"][k]) for k in keys})
+
+
+def check_trainable(items: Iterable[dict]) -> None:
+    """Raise unless every item's source is registered with a permissive licence and use == "train" (R14)."""
+    bad = {}
+    for it in items:
+        src = it["source"]
+        if src in SOURCES:
+            spec = SOURCES[src]
+            ok = spec.use == "train" and spec.licence in ALLOWED_LICENCES
+        else:
+            licence, use = V2_SOURCES.get(src, ("unregistered", "eval"))
+            ok = use == "train" and licence in ALLOWED_LICENCES
+        if not ok:
+            bad[src] = bad.get(src, 0) + 1
+    if bad:
+        raise ValueError(f"items from sources that may not be trained on: {bad}")

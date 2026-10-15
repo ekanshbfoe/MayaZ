@@ -28,6 +28,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from mayaz.data.sources import check_trainable
 from mayaz.eval.calibration import fit_temperatures
 from mayaz.export.onnx import export_onnx
 from mayaz.model.decision import MayaZ
@@ -69,6 +70,7 @@ def run_one(c: dict, train_items: list[dict], dev_items: list[dict], backbone: s
         train_items = load_items(Path(c["data_dir"]) / c["train_file"])
         if len(train_items) > 50_000:
             raise ValueError(f"{c['train_file']}: {len(train_items)} items exceed the 17M cap")
+    check_trainable(train_items)  # P10: the licence gate holds for every training path, not only the builder
     items = train_items[:2000] if smoke else train_items
     priors = template_priors(items) if tcfg.la_tau else None
     tr, dev = make_examples(items, tok, rcfg, priors), make_examples(dev_items, tok, rcfg)

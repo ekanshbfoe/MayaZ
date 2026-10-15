@@ -37,3 +37,10 @@ def test_without_head_seed_the_legacy_init_is_unchanged():
     legacy = MayaZ(tiny_config())
     new = RC.build_model({"seed": 5}, "tiny")
     assert _same(legacy.state_dict(), new.state_dict())
+
+
+def test_runner_refuses_training_items_from_eval_only_sources(tmp_path):
+    import pytest
+    items = [{"id": "x", "source": "sst5", "type": "score"}]  # eval-only, non-commercial
+    with pytest.raises(ValueError, match="sst5"):
+        RC.run_one({"cid": "c"}, items, [], "tiny", tmp_path, "cpu", True)

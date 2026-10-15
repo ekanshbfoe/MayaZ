@@ -6,7 +6,7 @@ Each release DIR holds mayaz_fp32.onnx, tokenizer.json and (V2) render.json, lik
 is rendered exactly as the server renders it (render.json when present, else the V1 default), argmax of the logits
 is the prediction (temperatures do not change argmax). K is at most 8 in the proxy, so no tournament is involved.
 Writes OUT/<name>.json: {"name", "n", "accuracy", "by_family", "by_half", "correct": {item_id: 0/1}}. Models already
-scored are skipped; every 50 items the run pauses while the CPU is at or above --max-temp degrees C.
+scored are skipped; before every item the run pauses while the CPU is at or above --max-temp degrees C.
 """
 from __future__ import annotations
 
@@ -44,9 +44,8 @@ def score(release: Path, items: list[dict], threads: int, max_temp: float = 68.0
     cfg = RenderConfig.from_dict(json.loads(rj.read_text())) if rj.exists() else RenderConfig()
     sess = Session(release / "mayaz_fp32.onnx", threads=threads)
     correct = {}
-    for i, it in enumerate(items):
-        if i % 50 == 0:
-            _cool(max_temp)  # within a model too: one model runs for minutes and heats the box
+    for it in items:
+        _cool(max_temp)  # before every item: one long item takes seconds and a model runs for minutes
         r = render_item(it, tok, cfg)
         z = sess.logits(collate([r], tok.pad_id))[0][: len(it["options"])]
         correct[it["id"]] = int(it["options"][int(np.argmax(z))]["key"] == it["gold"])

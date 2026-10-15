@@ -84,3 +84,33 @@ def test_seed_floor_is_sd_times_single_draw_factor():
     import math
     assert abs(f - 0.1414213562 * math.sqrt(1.5)) < 1e-6  # sd(.2, .4) = .1414, S = 2
     assert G.seed_floor(items, [a1]) == {}  # one seed: no spread to measure
+
+
+def test_recipe_bootstrap_with_one_candidate_run_equals_seed_bootstrap():
+    items, a1 = _paws_set(set(range(0, 40)))
+    _, a2 = _paws_set(set(range(0, 80)))
+    _, b = _paws_set(set(range(0, 50)))
+    r = G.recipe_bootstrap(items, [a1, a2], [b], n=100)["paws"]
+    s = G.seed_bootstrap(items, [a1, a2], b, n=100)["paws"]
+    assert r["delta"] == s["delta"] and r["ci95"] == s["ci95"] and r["seeds_b"] == 1
+
+
+def test_recipe_bootstrap_compares_mean_against_mean():
+    items, a1 = _paws_set(set(range(0, 40)))   # .20
+    _, a2 = _paws_set(set(range(0, 80)))       # .40
+    _, b1 = _paws_set(set(range(0, 20)))       # .10
+    _, b2 = _paws_set(set(range(0, 60)))       # .30
+    r = G.recipe_bootstrap(items, [a1, a2], [b1, b2], n=100)["paws"]
+    assert abs(r["error_a"] - 0.30) < 1e-9 and abs(r["error_b"] - 0.20) < 1e-9 and abs(r["delta"] + 0.10) < 1e-9
+
+
+def test_robust_scale_ignores_one_bimodal_seed():
+    # injection-like: four good seeds and one collapsed one; SD is dominated by the outlier, MAD is not
+    errs = [0.105, 0.112, 0.117, 0.192, 0.553]
+    import numpy as np
+    assert G.robust_scale([errs]) < 0.15 < float(np.std(errs, ddof=1))
+
+
+def test_failure_rate_counts_seeds_beyond_the_threshold():
+    assert G.failure_rate([0.18, 0.47, 0.20, 0.46], 0.40) == 0.5
+    assert G.failure_rate([0.18, 0.20], 0.40) == 0.0

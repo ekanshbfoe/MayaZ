@@ -174,39 +174,74 @@ def paired_bootstrap(items: list[dict], preds_a: dict, preds_b: dict, n: int = 5
 
 def seed_bootstrap(items: list[dict], preds_as: list[dict], preds_b: dict, n: int = 500, seed: int = 0) -> dict:
     """Like paired_bootstrap, with baseline A = the mean over several seed runs of one recipe (engineer decision
-    2026-10-15: a single selected run carries a winner's-curse bias). In every group resample the slice metric is
-    computed on each seed run and averaged, so nonlinear metrics stay exact; one seed reproduces paired_bootstrap."""
-    jas, jb = [join(items, p) for p in preds_as], join(items, preds_b)
+    2026-10-15: a single selected run carries a winner's-curse bias). One seed reproduces paired_bootstrap."""
+    return recipe_bootstrap(items, preds_as, [preds_b], n, seed)
+
+
+def recipe_bootstrap(items: list[dict], preds_as: list[dict], preds_bs: list[dict], n: int = 500,
+                     seed: int = 0) -> dict:
+    """Recipe vs recipe (engineer decision 2026-10-15: recipes are judged on their seed means). In every group
+    resample the slice metric is computed on each seed run of A and of B and averaged per side, so nonlinear metrics
+    stay exact; delta = mean B - mean A (negative = B better). One run per side reproduces paired_bootstrap."""
+    jas, jbs = [join(items, p) for p in preds_as], [join(items, p) for p in preds_bs]
     rng = np.random.default_rng(seed)
     out = {}
     for s, rows_a in jas[0].items():
         if s not in SLICES:
             continue
-        rows_as, rows_b = [ja[s] for ja in jas], jb[s]
+        rows_as, rows_bs = [ja[s] for ja in jas], [jb[s] for jb in jbs]
         groups = sorted({r["it"]["group"] for r in rows_a})
         idx = defaultdict(list)
         for i, r in enumerate(rows_a):
             idx[r["it"]["group"]].append(i)
-        eas = [SLICES[s](ra)[0] for ra in rows_as]
-        ea, eb = float(np.mean(eas)), SLICES[s](rows_b)[0]
+        eas, ebs = [SLICES[s](ra)[0] for ra in rows_as], [SLICES[s](rb)[0] for rb in rows_bs]
+        ea, eb = float(np.mean(eas)), float(np.mean(ebs))
         deltas = []
         for _ in range(n):
             pick = [i for g in rng.choice(len(groups), len(groups)) for i in idx[groups[g]]]
             das = [SLICES[s]([ra[i] for i in pick])[0] for ra in rows_as]
-            db = SLICES[s]([rows_b[i] for i in pick])[0]
-            if all(d == d for d in das) and db == db:
-                deltas.append(db - float(np.mean(das)))
+            dbs = [SLICES[s]([rb[i] for i in pick])[0] for rb in rows_bs]
+            if all(d == d for d in das + dbs):
+                deltas.append(float(np.mean(dbs)) - float(np.mean(das)))
         lo, hi = (np.percentile(deltas, [2.5, 97.5]) if deltas else (float("nan"), float("nan")))
         out[s] = {"error_a": ea, "error_b": eb, "delta": eb - ea, "ci95": [float(lo), float(hi)],
-                  "errors_a": [float(e) for e in eas], "seeds_a": len(eas)}
+                  "errors_a": [float(e) for e in eas], "seeds_a": len(eas),
+                  "errors_b": [float(e) for e in ebs], "seeds_b": len(ebs)}
     return out
 
 
 def seed_floor(items: list[dict], preds_as: list[dict]) -> dict[str, float]:
     """Per slice: SD of the error over the seed runs x sqrt(1 + 1/S), the spread of one new run around an S-seed
-    mean. Needs at least two seeds ({} otherwise)."""
+    mean. Needs at least two seeds ({} otherwise). Kept for reproducing g8-g9 verdicts; see recipe_floor."""
     if len(preds_as) < 2:
         return {}
     errs = [summarize(items, p) for p in preds_as]
     k = len(preds_as)
     return {s: float(np.std([e[s]["error"] for e in errs], ddof=1) * np.sqrt(1 + 1 / k)) for s in errs[0]}
+
+
+def robust_scale(groups: list[list[float]]) -> float:
+    """Per-seed spread from several recipes' seed errors: 1.4826 x MAD around each recipe's own median, pooled by
+    the recipes' (S - 1) (R15: a bimodal slice, e.g. one collapsed seed, must not inflate the floor)."""
+    num = den = 0.0
+    for g in groups:
+        if len(g) >= 2:
+            med = float(np.median(g))
+            num += 1.4826 * float(np.median([abs(x - med) for x in g])) * (len(g) - 1)
+            den += len(g) - 1
+    return num / den if den else 0.0
+
+
+def recipe_floor(items: list[dict], preds_as: list[dict], preds_bs: list[dict]) -> dict[str, float]:
+    """Per slice: robust per-seed spread (pooled over A and B) x sqrt(1/S_a + 1/S_b), the noise of a difference of
+    seed means. Needs at least two seeds on one side ({} otherwise)."""
+    if max(len(preds_as), len(preds_bs)) < 2:
+        return {}
+    ea, eb = [summarize(items, p) for p in preds_as], [summarize(items, p) for p in preds_bs]
+    f = np.sqrt(1 / len(ea) + 1 / len(eb))
+    return {s: float(robust_scale([[e[s]["error"] for e in ea], [e[s]["error"] for e in eb]]) * f) for s in ea[0]}
+
+
+def failure_rate(errors: list[float], threshold: float) -> float:
+    """Share of seed runs whose slice error exceeds `threshold` (a near-chance error: the seed did not learn it)."""
+    return float(np.mean([e > threshold for e in errors])) if errors else 0.0

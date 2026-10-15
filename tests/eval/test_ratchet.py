@@ -61,3 +61,28 @@ def test_jevbench_against_the_mean_of_seed_runs(tmp_path):
     assert abs(r["acc_a"] - 0.5) < 1e-9 and abs(r["delta"]) < 1e-9 and r["seeds_a"] == 2
     single = R.judge_jev(a1, b)
     assert abs(single["acc_a"] - 0.6) < 1e-9 and single["seeds_a"] == 1
+
+
+def test_stability_criterion_fails_when_more_seeds_collapse():
+    boot = {"paws": {"errors_a": [0.18, 0.2, 0.22, 0.21], "errors_b": [0.17, 0.46, 0.19, 0.47]},
+            "injection": {"errors_a": [0.1, 0.11, 0.55, 0.12], "errors_b": [0.1, 0.1, 0.1, 0.1]}}
+    c = R.judge_stability(boot)
+    assert c["status"] == "FAIL" and c["slices"]["paws"]["rate_b"] == 0.5
+    boot["paws"]["errors_b"] = [0.17, 0.19, 0.2, 0.21]
+    assert R.judge_stability(boot)["status"] == "PASS"
+
+
+def test_jevbench_anchor_is_paired_against_the_best_ever_run(tmp_path):
+    import json
+
+    def run(name, correct):
+        d = tmp_path / name
+        d.mkdir()
+        (d / "results.jsonl").write_text("".join(json.dumps({"task_id": f"t{i}", "correct": c}) + "\n"
+                                                 for i, c in enumerate(correct)))
+        return d
+    best = run("best", [True] * 60 + [False] * 40)
+    same = run("same", [True] * 60 + [False] * 40)
+    worse = run("worse", [True] * 45 + [False] * 55)  # loses 15 of the best-ever model's correct items
+    assert R.judge_anchor([best], [same])["status"] == "PASS"  # parity passes (paired: no binomial width)
+    assert R.judge_anchor([best], [worse])["status"] == "FAIL"

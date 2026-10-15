@@ -67,25 +67,51 @@ def jev_correct(run: Path) -> dict[str, bool]:
     return {r["task_id"]: bool(r.get("correct")) for r in _jsonl(run / "results.jsonl")}
 
 
-def judge_jev(a: Path | list[Path], b: Path, n: int = 2000, seed: int = 0) -> dict:
-    """a: the baseline run, or several seed runs of the baseline recipe (per item, their mean correctness)."""
-    runs = a if isinstance(a, list) else [a]
-    cas, cb = [jev_correct(r) for r in runs], jev_correct(b)
-    ids = sorted(set(cb).intersection(*cas))
-    if any(len(ids) != len(c) for c in [*cas, cb]):
-        return {"status": "FAIL", "reason": f"item sets differ: {[len(c) for c in cas]} vs {len(cb)}, "
-                                            f"shared {len(ids)}"}
+def judge_jev(a: Path | list[Path], b: Path | list[Path], n: int = 2000, seed: int = 0) -> dict:
+    """a, b: one run each, or several seed runs of a recipe (per item, their mean correctness)."""
+    runs, runs_b = (a if isinstance(a, list) else [a]), (b if isinstance(b, list) else [b])
+    cas, cbs = [jev_correct(r) for r in runs], [jev_correct(r) for r in runs_b]
+    ids = sorted(set(cbs[0]).intersection(*cas, *cbs[1:]))
+    if any(len(ids) != len(c) for c in [*cas, *cbs]):
+        return {"status": "FAIL", "reason": f"item sets differ: {[len(c) for c in cas]} vs {[len(c) for c in cbs]},"
+                                            f" shared {len(ids)}"}
     pa = np.mean([[c[i] for i in ids] for c in cas], axis=0)
-    x = np.array([cb[i] for i in ids], float) - pa
+    pb = np.mean([[c[i] for i in ids] for c in cbs], axis=0)
+    x = pb - pa
     rng = np.random.default_rng(seed)
     boots = [x[rng.integers(0, len(x), len(x))].mean() for _ in range(n)]
     lo, hi = np.percentile(boots, [2.5, 97.5])
-    hwm = max(*(_hwm(r / "memory.json") for r in runs), _hwm(b / "memory.json"))
+    hwm = max(*(_hwm(r / "memory.json") for r in [*runs, *runs_b]))
     return {"status": "PASS" if lo > JEV_MIN_LO else "FAIL", "label": JEV, "n": len(ids), "seeds_a": len(cas),
-            "acc_a": float(pa.mean()), "acc_b": float(np.mean([cb[i] for i in ids])),
+            "seeds_b": len(cbs), "acc_a": float(pa.mean()), "acc_b": float(pb.mean()),
             "delta": float(x.mean()), "ci95": [float(lo), float(hi)],
             "rule": f"CI lower bound > {JEV_MIN_LO * 100:+.1f} pt",
             "vmhwm_max_mb_run": hwm}
+
+
+# near-chance error on a yes/no slice = the seed did not learn it (F11/F12 collapses sit at .45-.80, learned .03-.33)
+FAIL_AT = {"paws": 0.40, "applies": 0.40, "injection": 0.40}
+
+
+def judge_stability(boot: dict) -> dict:
+    """R15: a recipe may not collapse on a yes/no slice in more of its seeds than the baseline recipe does."""
+    sl, ok = {}, True
+    for s, thr in FAIL_AT.items():
+        r = boot.get(s)
+        if not r or len(r.get("errors_b", [])) < 2:
+            continue
+        ra, rb = G.failure_rate(r["errors_a"], thr), G.failure_rate(r["errors_b"], thr)
+        sl[s] = {"threshold": thr, "rate_a": ra, "rate_b": rb}
+        ok &= rb <= ra
+    return {"status": "PASS" if ok else "FAIL", "slices": sl,
+            "note": "applies when the candidate side has >= 2 seed runs"}
+
+
+def judge_anchor(anchor: list[Path], b: list[Path]) -> dict:
+    """R16 drift guard: the candidate may not regress against the best-ever model's JevBench run(s) either, paired per
+    item like G2 (a fixed-number anchor would carry the full binomial width, about +-6.5 pt, and fail at parity)."""
+    r = judge_jev(anchor if len(anchor) > 1 else anchor[0], b if len(b) > 1 else b[0])
+    return {**r, "rule": f"vs best-ever run: CI lower bound > {JEV_MIN_LO * 100:+.1f} pt"}
 
 
 def _hwm(p: Path) -> float:
@@ -120,9 +146,11 @@ def main() -> None:
     ap.add_argument("--gate1", default="data/gate1")
     ap.add_argument("--a-gate1", required=True, help="baseline predictions; comma-separated seed runs of the "
                                                      "baseline recipe = compare against their mean")
-    ap.add_argument("--b-gate1", required=True)
+    ap.add_argument("--b-gate1", required=True, help="candidate predictions; comma-separated seed runs of the "
+                                                     "candidate recipe = judge the recipe on its mean")
     ap.add_argument("--a-jev", help="baseline JevBench run(s), comma-separated like --a-gate1")
-    ap.add_argument("--b-jev")
+    ap.add_argument("--b-jev", help="candidate JevBench run(s), comma-separated like --b-gate1")
+    ap.add_argument("--jev-anchor", help="best-ever model's JevBench run(s), comma-separated (R16 drift guard)")
     ap.add_argument("--a-bench")
     ap.add_argument("--b-bench")
     ap.add_argument("--noise-floor")
@@ -131,18 +159,23 @@ def main() -> None:
     a = ap.parse_args()
     floor = json.loads(Path(a.noise_floor).read_text()) if a.noise_floor else {}
     items = gate1_items(Path(a.gate1))
-    pas, pb = [load_preds(p) for p in a.a_gate1.split(",")], load_preds(a.b_gate1)
+    pas, pbs = [load_preds(p) for p in a.a_gate1.split(",")], [load_preds(p) for p in a.b_gate1.split(",")]
     floor_source = a.noise_floor or "default 1 pt"
-    if len(pas) >= 2:  # measured on the baseline recipe's own seeds (engineer decision 2026-10-15)
-        floor = {s: max(DEFAULT_FLOOR, f) for s, f in G.seed_floor(items, pas).items()}
-        floor_source = f"seed spread of {len(pas)} baseline runs: max(0.01, sd x sqrt(1 + 1/S))"
-    boot = G.seed_bootstrap(items, pas, pb, n=a.n_boot)
+    if max(len(pas), len(pbs)) >= 2:  # measured on the recipes' own seeds (engineer decisions 2026-10-15, R15)
+        floor = {s: max(DEFAULT_FLOOR, f) for s, f in G.recipe_floor(items, pas, pbs).items()}
+        floor_source = (f"seed spread of {len(pas)} baseline + {len(pbs)} candidate runs: "
+                        "max(0.01, 1.4826 MAD x sqrt(1/S_a + 1/S_b))")
+    boot = G.recipe_bootstrap(items, pas, pbs, n=a.n_boot)
     crit = judge_gate1(boot, a.target.split(","), floor)
+    if len(pbs) >= 2:
+        crit["G1_stability"] = judge_stability(boot)
     jev_hwm = None
     if a.a_jev and a.b_jev:
-        a_jev = [Path(p) for p in a.a_jev.split(",")]
-        crit["G2_jevbench"] = judge_jev(a_jev if len(a_jev) > 1 else a_jev[0], Path(a.b_jev))
+        a_jev, b_jev = [Path(p) for p in a.a_jev.split(",")], [Path(p) for p in a.b_jev.split(",")]
+        crit["G2_jevbench"] = judge_jev(a_jev if len(a_jev) > 1 else a_jev[0], b_jev if len(b_jev) > 1 else b_jev[0])
         jev_hwm = crit["G2_jevbench"].get("vmhwm_max_mb_run")
+        if a.jev_anchor is not None:
+            crit["G2_anchor"] = judge_anchor([Path(p) for p in a.jev_anchor.split(",")], b_jev)
     else:
         crit["G2_jevbench"] = {"status": "PENDING"}
     if a.a_bench and a.b_bench:
@@ -151,8 +184,14 @@ def main() -> None:
     else:
         crit["rss"] = crit["latency"] = {"status": "PENDING"}
     res = {"id": a.id, "verdict": verdict(crit), "targets": a.target.split(","), "noise_floor": floor or "default 1 pt",
-           "baseline": {"seeds": len(pas), "floor_source": floor_source},
-           "criteria": crit, "gate1_summary_b": G.summarize(items, pb)}
+           "baseline": {"seeds": len(pas), "floor_source": floor_source}, "candidate_runs": len(pbs),
+           "criteria": crit}
+    if len(pbs) == 1:
+        res["gate1_summary_b"] = G.summarize(items, pbs[0])
+    else:  # per-run summaries, and the recipe's mean error per slice
+        runs = [G.summarize(items, p) for p in pbs]
+        res["gate1_summary_bs"] = runs
+        res["gate1_summary_b"] = {s: {"error": float(np.mean([r[s]["error"] for r in runs]))} for s in runs[0]}
     out = Path(a.out or f"doc/runs/ratchet_{a.id}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=1, default=float))

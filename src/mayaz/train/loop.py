@@ -39,6 +39,34 @@ class TrainConfig:
     consist_weight: float = 0.0  # symmetric KL between agreeing items of one cgroup
     margin_weight: float = 0.0  # hinge margin between disagreeing items of one cgroup
     margin: float = 1.0
+    # V2 Phase 0 stability knobs (off = the previous training exactly)
+    ema_frac: float = 0.0  # EMA of weights, horizon = this fraction of the run's optimiser steps; 0 = off
+
+
+class EMA:
+    """Exponential moving average of the trainable weights (R18): decay scaled to the run, 1 - 1/(frac * total),
+    so a 600-step run gets ~0.99 instead of a fixed 0.999 whose 1,000-step window exceeds it; the per-step decay is
+    warm-up corrected, min(decay, (1 + t) / (10 + t)), so early weights do not dominate. fp32 shadow copy."""
+
+    def __init__(self, model, total_steps: int, frac: float):
+        self.decay = 1.0 - 1.0 / max(1.0, frac * total_steps)
+        self.shadow = {k: p.detach().float().clone() for k, p in model.named_parameters() if p.requires_grad}
+
+    def decay_at(self, step: int) -> float:
+        return min(self.decay, (1 + step) / (10 + step))
+
+    @torch.no_grad()
+    def update(self, model, step: int) -> None:
+        d = self.decay_at(step)
+        for k, p in model.named_parameters():
+            if k in self.shadow:
+                self.shadow[k].mul_(d).add_(p.detach().float(), alpha=1 - d)
+
+    @torch.no_grad()
+    def copy_to(self, model) -> None:
+        for k, p in model.named_parameters():
+            if k in self.shadow:
+                p.copy_(self.shadow[k].to(p.dtype))
 
 
 def item_weights(b: dict[str, torch.Tensor], epoch: int, cfg: TrainConfig) -> torch.Tensor:
@@ -110,6 +138,7 @@ def train(model, train_ex: list[Example], val_ex: list[Example], cfg: TrainConfi
         total = min(total, max_steps)
     opt = _optimizer(model, cfg)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, _lr_lambda(cfg, total))
+    ema = EMA(model, total, cfg.ema_frac) if cfg.ema_frac > 0 else None
     scaler = torch.amp.GradScaler("cuda", enabled=fp16)
     history: list[dict] = []
     samples = step = 0
@@ -156,6 +185,8 @@ def train(model, train_ex: list[Example], val_ex: list[Example], cfg: TrainConfi
             scaler.step(opt)
             scaler.update()
             sched.step()
+            if ema is not None:
+                ema.update(model, step)
             samples += n
             step += 1
             losses.append(step_loss)
@@ -169,6 +200,10 @@ def train(model, train_ex: list[Example], val_ex: list[Example], cfg: TrainConfi
                     next_eval += cfg.eval_every_samples
         if max_steps is not None and step >= max_steps:
             break
+    if ema is not None:  # the run's result is the averaged weights; the final checkpoint evaluates them
+        ema.copy_to(model)
+        if history and history[-1]["samples"] == samples:
+            history.pop()
     if not history or history[-1]["samples"] != samples:
         checkpoint(epoch)
     return history

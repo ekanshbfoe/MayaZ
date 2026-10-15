@@ -134,3 +134,29 @@ def test_soup_averages_weights_and_keeps_shape():
     k = next(k for k, v in a.items() if v.is_floating_point())
     assert torch.allclose(avg[k], a[k] + 1) and avg.keys() == a.keys()
     assert all(avg[k].shape == a[k].shape for k in a)
+
+
+def test_ema_decay_is_scaled_to_the_run_and_bias_corrected():
+    from mayaz.train.loop import EMA
+    m = torch.nn.Linear(2, 2)
+    e = EMA(m, total_steps=600, frac=0.1)  # horizon 60 steps -> decay 1 - 1/60
+    assert abs(e.decay - (1 - 1 / 60)) < 1e-12
+    assert e.decay_at(0) < 0.2 and e.decay_at(10**6) == e.decay  # warm-up correction early, full decay late
+    with torch.no_grad():
+        m.weight.fill_(1.0)
+    for t in range(2000):
+        e.update(m, t)
+    assert torch.allclose(e.shadow["weight"], torch.ones(2, 2), atol=1e-6)  # converges to constant weights
+
+
+def test_training_with_ema_ends_on_the_ema_weights(examples):
+    exs = examples[:8]
+    cfg = dict(epochs=3, step_samples=4, token_budget=4096, eval_every_samples=10**9, fp16=False)
+    torch.manual_seed(0)
+    plain = MayaZ(tiny_config())
+    train(plain, exs, [], TrainConfig(**cfg), out_dir=None, device="cpu")
+    torch.manual_seed(0)
+    ema = MayaZ(tiny_config())
+    train(ema, exs, [], TrainConfig(**cfg, ema_frac=0.2), out_dir=None, device="cpu")
+    diff = [not torch.equal(a, b) for a, b in zip(plain.state_dict().values(), ema.state_dict().values(), strict=True)]
+    assert any(diff)  # the final weights are the averaged ones, not the last step's

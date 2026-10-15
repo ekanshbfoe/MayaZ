@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -94,15 +95,19 @@ FAIL_AT = {"paws": 0.40, "applies": 0.40, "injection": 0.40}
 
 
 def judge_stability(boot: dict) -> dict:
-    """R15: a recipe may not collapse on a yes/no slice in more of its seeds than the baseline recipe does."""
+    """R15: a recipe may not collapse on a yes/no slice in more of its seeds than the baseline recipe's collapse share
+    allows at the candidate's seed count: collapses_b <= ceil(rate_a x S_b) (P3, Fable audit 0.1-0.3: comparing the
+    shares directly failed 1 of 4 against 1 of 5)."""
     sl, ok = {}, True
     for s, thr in FAIL_AT.items():
         r = boot.get(s)
         if not r or len(r.get("errors_b", [])) < 2:
             continue
         ra, rb = G.failure_rate(r["errors_a"], thr), G.failure_rate(r["errors_b"], thr)
-        sl[s] = {"threshold": thr, "rate_a": ra, "rate_b": rb}
-        ok &= rb <= ra
+        n_b = len(r["errors_b"])
+        count_b, allowed_b = round(rb * n_b), math.ceil(ra * n_b - 1e-9)
+        sl[s] = {"threshold": thr, "rate_a": ra, "rate_b": rb, "collapses_b": count_b, "allowed_b": allowed_b}
+        ok &= count_b <= allowed_b
     return {"status": "PASS" if ok else "FAIL", "slices": sl,
             "note": "applies when the candidate side has >= 2 seed runs"}
 

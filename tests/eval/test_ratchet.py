@@ -86,3 +86,15 @@ def test_jevbench_anchor_is_paired_against_the_best_ever_run(tmp_path):
     worse = run("worse", [True] * 45 + [False] * 55)  # loses 15 of the best-ever model's correct items
     assert R.judge_anchor([best], [same])["status"] == "PASS"  # parity passes (paired: no binomial width)
     assert R.judge_anchor([best], [worse])["status"] == "FAIL"
+
+
+def test_stability_compares_collapse_counts_at_the_candidate_seed_count():
+    # P3 (Fable 0.1-0.3): 1 collapse in 5 baseline seeds allows ceil(0.2 x 4) = 1 collapse in 4 candidate seeds
+    boot = {"injection": {"errors_a": [0.105, 0.192, 0.553, 0.112, 0.117], "errors_b": [0.027, 0.138, 0.223, 0.807]}}
+    c = R.judge_stability(boot)
+    assert c["status"] == "PASS" and c["slices"]["injection"]["allowed_b"] == 1
+    boot["injection"]["errors_b"] = [0.027, 0.5, 0.223, 0.807]  # 2 collapses: more than the baseline's share allows
+    assert R.judge_stability(boot)["status"] == "FAIL"
+    boot["injection"]["errors_a"] = [0.1, 0.11, 0.12, 0.1, 0.1]  # baseline never collapses: none allowed
+    boot["injection"]["errors_b"] = [0.027, 0.1, 0.223, 0.807]
+    assert R.judge_stability(boot)["status"] == "FAIL"

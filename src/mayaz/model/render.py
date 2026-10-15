@@ -62,6 +62,10 @@ class Rendered:
     state_len: int
 
 
+CACHE_MAX_TEXT_CHARS = 2_000  # longer texts are tokenised on every call, never cached
+CACHE_MAX_TOTAL_CHARS = 2_000_000  # ~20 MB of cached ids at most; the cache is cleared when it would exceed this
+
+
 class TextEncoder:
     def __init__(self, path: str | Path = TOKENIZER_PATH):
         self.tok = Tokenizer.from_file(str(path))
@@ -71,13 +75,22 @@ class TextEncoder:
         self.cls_id, self.sep_id, self.pad_id, self.mask_id = tid("[CLS]"), tid("[SEP]"), tid("[PAD]"), tid("[MASK]")
         self.opt_id, self.close_id, self.gap_id = tid(OPT_TOKEN), tid(CLOSE_TOKEN), tid(GAP_TOKEN)
         self._cache: dict[str, list[int]] = {}
+        self._cache_chars = 0
 
     def ids(self, text: str) -> list[int]:
-        if text not in self._cache:
-            if len(self._cache) > 200_000:
+        hit = self._cache.get(text)
+        if hit is not None:
+            return hit
+        ids = self.tok.encode(_SPECIAL.sub("[ ", text), add_special_tokens=False).ids
+        # R2: only short, repeated strings (option texts, questions, short states) are worth caching; a server sees
+        # unique long states, which would grow RSS without bound (~200 KB per 20k-char state)
+        if len(text) <= CACHE_MAX_TEXT_CHARS:
+            if self._cache_chars + len(text) > CACHE_MAX_TOTAL_CHARS:
                 self._cache.clear()
-            self._cache[text] = self.tok.encode(_SPECIAL.sub("[ ", text), add_special_tokens=False).ids
-        return self._cache[text]
+                self._cache_chars = 0
+            self._cache[text] = ids
+            self._cache_chars += len(text)
+        return ids
 
 
 def _fit(state: list[int], q: list[int], opts: list[list[int]], cfg: RenderConfig) -> tuple[int, int]:

@@ -146,3 +146,22 @@ def test_render_config_round_trip():
     cfg = RenderConfig(max_positions=1024, max_tokens=2048, tail_frac=0.3)
     assert RenderConfig.from_dict(cfg.to_dict()) == cfg
     assert RenderConfig.from_dict({"unknown": 1}) == RenderConfig()
+
+
+def test_tokenizer_cache_is_bounded_for_long_texts(tok):
+    # R2: a server sees many unique long states; caching them grows RSS without bound
+    tok._cache.clear()
+    long_state = "word " * 1000  # 5,000 chars
+    assert tok.ids(long_state) == tok.ids(long_state)  # still correct
+    assert long_state not in tok._cache
+    short = "Which option applies?"
+    tok.ids(short)
+    assert short in tok._cache
+
+
+def test_tokenizer_cache_total_chars_capped(tok):
+    tok._cache.clear()
+    from mayaz.model import render
+    for i in range(50):
+        tok.ids(f"{i} " + "x" * (render.CACHE_MAX_TEXT_CHARS - 10))
+    assert tok._cache_chars <= render.CACHE_MAX_TOTAL_CHARS

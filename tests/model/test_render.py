@@ -165,3 +165,56 @@ def test_tokenizer_cache_total_chars_capped(tok):
     for i in range(50):
         tok.ids(f"{i} " + "x" * (render.CACHE_MAX_TEXT_CHARS - 10))
     assert tok._cache_chars <= render.CACHE_MAX_TOTAL_CHARS
+
+
+SEL = RenderConfig(select=True)
+FILLER = "The quarterly report lists routine facility updates and staffing notes for the regional office."
+
+
+def _long_state(needle: str, n: int = 120, at: int = 60) -> str:
+    sents = [f"{FILLER} Section {i}." for i in range(n)]
+    sents.insert(at, needle)
+    return " ".join(sents)
+
+
+def test_select_leaves_short_states_byte_identical(tok):
+    it = make_item(["refund", "card lost", "x"])
+    assert render_item(it, tok, SEL) == render_item(it, tok)
+
+
+def test_select_keeps_head_and_the_query_matching_sentence(tok):
+    needle = "Refunds for damaged espresso machines require a photo of the broken grinder."
+    it = make_item(["photo of the grinder required", "no refund possible"], state=_long_state(needle),
+                   question="What does a refund for a damaged espresso machine require?")
+    plain, sel = render_item(it, tok), render_item(it, tok, SEL)
+    state_ids = tok.ids(it["state"])
+    assert sel.state_len <= plain.state_len  # never more state than the budget
+    kept = sel.input_ids[1:1 + sel.state_len]
+    assert kept[:32] == state_ids[:32]  # the head (titles, headers) is always kept
+    needle_ids = tok.ids(" " + needle)  # in-document: tokenised with its leading space
+    assert any(kept[i:i + len(needle_ids)] == needle_ids for i in range(len(kept)))  # mid-document clause found
+    assert not any(plain.input_ids[i:i + len(needle_ids)] == needle_ids for i in range(len(plain.input_ids)))
+    assert tok.gap_id in kept  # cuts are marked
+
+
+def test_select_is_deterministic_and_keeps_original_order(tok):
+    needle = "Clause 7: travel expenses above 500 euros need director approval."
+    it = make_item(["director approval", "no approval"], state=_long_state(needle, at=90),
+                   question="Who must approve travel expenses above 500 euros?")
+    a, b = render_item(it, tok, SEL), render_item(it, tok, SEL)
+    assert a == b
+    kept = a.input_ids[1:1 + a.state_len]
+    pos = [i for i in range(len(kept)) if kept[i:i + 3] == tok.ids("Section 1")[:3]]
+    assert pos == sorted(pos)
+
+
+def test_select_handles_states_without_sentence_breaks(tok):
+    import json
+    blob = json.dumps({f"field_{i}": ["value"] * 20 for i in range(400)})  # one giant "sentence"
+    it = make_item(["field_7", "field_9"], state=blob, question="Which field holds the status?")
+    r = render_item(it, tok, SEL)
+    assert 0 < r.state_len <= render_item(it, tok).state_len
+
+
+def test_select_config_round_trips_through_render_json():
+    assert RenderConfig.from_dict(SEL.to_dict()) == SEL

@@ -38,6 +38,11 @@ class RenderConfig:
     # V2 head-and-tail truncation: when the state is cut to s tokens, keep the last round(tail_frac * (s - 1))
     # tokens after a [unused2] gap marker instead of cutting the end. 0.0 = V1 (head only, byte-identical).
     tail_frac: float = 0.0
+    # V2 select-then-read (rev. 2 roadmap 0.6): when the state is over its budget, keep the first head_keep tokens
+    # and the BM25-best sentences for the question + option texts, in original order with [unused2] at each cut.
+    # Off = the previous render exactly; on, states within budget are still rendered byte-identically.
+    select: bool = False
+    head_keep: int = 64
 
     def to_dict(self) -> dict:
         return dataclasses.asdict(self)
@@ -114,6 +119,75 @@ def _fit(state: list[int], q: list[int], opts: list[list[int]], cfg: RenderConfi
     return c, s
 
 
+_SENT = re.compile(r"(?<=[.!?;:])\s+|\n+")
+_WORD = re.compile(r"[a-z0-9]+")
+_STOP = frozenset("a an the of to and or in on for is are was were be been by with as at from that this these those "
+                  "it its which what who whom how does do did can may must should would will than then there their "
+                  "they he she his her we our you your not no if any all".split())
+UNIT_MAX = 200  # a "sentence" longer than this many tokens (JSON, code, unpunctuated text) is cut into windows
+UNIT_WINDOW = 64
+
+
+def _units(text: str, tok: TextEncoder) -> list[tuple[str, list[int]]]:
+    """Sentence units of the state with their token ids; over-long units become UNIT_WINDOW-token windows."""
+    out = []
+    for i, sent in enumerate(u for u in _SENT.split(text) if u.strip()):
+        ids = tok.ids(sent if i == 0 else " " + sent)
+        if len(ids) <= UNIT_MAX:
+            out.append((sent, ids))
+        else:
+            words = sent.split()
+            per = max(1, len(words) * UNIT_WINDOW // len(ids))
+            for j in range(0, len(words), per):
+                chunk = " ".join(words[j:j + per])
+                out.append((chunk, tok.ids(" " + chunk)))
+    return out
+
+
+def select_state(text: str, query: str, tok: TextEncoder, budget: int, head_keep: int) -> list[int]:
+    """BM25 select-then-read: the head units (first head_keep tokens) plus the best-scoring units for the query, in
+    original order, separated by tok.gap_id where units were skipped; at most `budget` ids. IDF is computed within
+    the document (no shipped corpus), ties break by position, so the selection is deterministic."""
+    units = _units(text, tok)
+    if not units:
+        return []
+    words = [_WORD.findall(u.lower()) for u, _ in units]
+    q = {w for w in _WORD.findall(query.lower()) if w not in _STOP}
+    n, avg = len(units), max(1.0, sum(len(w) for w in words) / len(units))
+    df: dict[str, int] = {}
+    for ws in words:
+        for w in set(ws) & q:
+            df[w] = df.get(w, 0) + 1
+    scores = []
+    for ws in words:
+        tf: dict[str, int] = {}
+        for w in ws:
+            if w in q:
+                tf[w] = tf.get(w, 0) + 1
+        norm = 1.2 * (0.25 + 0.75 * len(ws) / avg)  # BM25, k1 = 1.2, b = 0.75
+        scores.append(sum(np.log(1 + (n - df[w] + 0.5) / (df[w] + 0.5)) * f * 2.2 / (f + norm) for w, f in tf.items()))
+    keep, used, i = set(), 0, 0
+    while i < n and used < head_keep and used + len(units[i][1]) <= budget:
+        keep.add(i)
+        used += len(units[i][1])
+        i += 1
+    for j in sorted(range(i, n), key=lambda j: (-scores[j], j)):
+        if scores[j] <= 0:
+            break
+        if used + len(units[j][1]) + 1 <= budget:  # +1: the gap marker this unit may need
+            keep.add(j)
+            used += len(units[j][1]) + 1
+    out, prev = [], -1
+    for j in sorted(keep):
+        if prev >= 0 and j != prev + 1:
+            out.append(tok.gap_id)
+        out += units[j][1]
+        prev = j
+    if prev != n - 1 and out and len(out) < budget:
+        out.append(tok.gap_id)  # the rest of the document was cut
+    return out[:budget]
+
+
 def cut_state(state: list[int], s: int, tail_frac: float, gap_id: int) -> list[int]:
     """The s state tokens that are kept: the head (V1), or head + [gap] + tail when the state is cut."""
     if s >= len(state) or tail_frac <= 0 or s < 3:
@@ -128,7 +202,13 @@ def render_item(item: dict, tok: TextEncoder, cfg: RenderConfig = DEFAULT_RENDER
     q = tok.ids(item["question"].strip())[: cfg.q_cap]
     opts = [tok.ids(o["text"])[: cfg.opt_cap] for o in item["options"]]
     c, s = _fit(state, q, opts, cfg)
-    ids = [tok.cls_id, *cut_state(state, s, cfg.tail_frac, tok.gap_id), tok.sep_id, *q, tok.sep_id]
+    if cfg.select and s < len(state) and s >= 3:
+        query = " ".join([item["question"], *(o["text"] for o in item["options"])])
+        kept = select_state(state_text(item["state"]), query, tok, s, cfg.head_keep) or state[:s]
+    else:
+        kept = cut_state(state, s, cfg.tail_frac, tok.gap_id)
+    ids = [tok.cls_id, *kept, tok.sep_id, *q, tok.sep_id]
+    s = len(kept)
     q_start, q_end = s + 2, s + 2 + len(q)
     p0 = len(ids)
     pos, seg = list(range(p0)), [0] * p0

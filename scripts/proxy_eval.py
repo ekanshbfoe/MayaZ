@@ -32,9 +32,9 @@ def _cpu_temp() -> float:
 
 
 def _cool(max_temp: float) -> None:
-    """Pause while the CPU is at or above max_temp, until it is 5 degrees below (local box limit: 70 degrees C)."""
+    """Pause while the CPU is at or above max_temp, until it is 3 degrees below (local box limit: 70 degrees C)."""
     if _cpu_temp() >= max_temp:
-        while _cpu_temp() >= max_temp - 5:
+        while _cpu_temp() >= max_temp - 3:
             time.sleep(15)
 
 

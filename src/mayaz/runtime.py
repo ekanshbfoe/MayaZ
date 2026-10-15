@@ -20,6 +20,9 @@ class Session:
         self.options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
         self.options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         self.options.enable_cpu_mem_arena = False  # no arena growth across request shapes (512 MB box)
+        # memory patterns over-reserve on dynamic shapes: peak 367-381 MB vs 341-343 MB at 1,536 tokens x 64 options
+        # with identical latency (Phase 0.5 microbenchmark, runs/microbench_m1.json; Fable R3)
+        self.options.enable_mem_pattern = False
         self.sess = ort.InferenceSession(str(path), self.options, providers=providers or ["CPUExecutionProvider"])
         self.provider = self.sess.get_providers()[0]  # the one actually used (CUDA may fall back to CPU)
 

@@ -141,3 +141,11 @@ def test_embed8_matches_int8_closely(items, fp32, tmp_path):
 def test_session_is_single_threaded(fp32):
     s = Session(fp32)
     assert s.options.intra_op_num_threads == 1 and s.options.inter_op_num_threads == 1
+
+
+def test_runtime_session_disables_arena_and_memory_patterns(fp32):
+    # 0.5 microbenchmark: ORT's memory-pattern planner over-reserves on dynamic shapes (peak 367-381 MB vs 341-343 MB
+    # at 1,536 tokens x 64 options); the served session runs with both the arena and memory patterns off
+    from mayaz.runtime import Session
+    s = Session(fp32)
+    assert s.options.enable_cpu_mem_arena is False and s.options.enable_mem_pattern is False

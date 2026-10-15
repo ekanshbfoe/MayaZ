@@ -209,18 +209,24 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
     for rname, runs in group_recipes(gen).items():
         targets = runs[0]["cand"].get("targets") or []
         rid = rname if rname.startswith(f"{a.gen}-") else f"{a.gen}-{rname}"
+        # P11: a run without Gate 1 predictions or a complete JevBench run is dropped from its recipe, not fatal
+        dropped = [g["cid"] for g in runs
+                   if not (gr / f"gate1/{g['cid']}/preds_mayaz-17m_s0.jsonl").exists()
+                   or not (gr / f"jevbench/{g['cid']}/mayaz-17m-C/results.jsonl").exists()]
+        runs = [g for g in runs if g["cid"] not in dropped]
         cids = [g["cid"] for g in runs]
         preds = [gr / f"gate1/{c}/preds_mayaz-17m_s0.jsonl" for c in cids]
         jevs = [gr / f"jevbench/{c}/mayaz-17m-C" for c in cids]
         calib = [(g.get("calib_dev") or {}).get("accuracy") for g in runs]
         proxy = [(g.get("proxy_dev") or {}).get("accuracy") for g in runs]
-        if not targets or len(runs) < 2 or not all(p.exists() for p in preds):
-            verdict, res = "NOT_JUDGED", {"reason": "replicates only, < 2 runs, or missing Gate 1 predictions"}
+        if not targets or len(runs) < 2:
+            verdict, res = "NOT_JUDGED", {"reason": "replicates only, or < 2 complete runs"}
         else:
             out = ROOT / f"doc/runs/ratchet_{rid}.json"
             pre = Path(a.ratchet_dir) / f"{rname}.json" if a.ratchet_dir else None
             res = json.loads(pre.read_text()) if pre and pre.exists() else None
             if not (res and res.get("against") == best["id"] and res.get("candidate_runs") == len(runs)
+                    and res.get("targets") == targets
                     and res["criteria"].get("G2_jevbench", {}).get("rule") == jev_rule()):
                 cmd = [sys.executable, str(ROOT / "scripts/ratchet.py"), "--id", rid, "--target", ",".join(targets),
                        "--a-gate1", ",".join(x["gate1_preds"] for x in seeds), "--b-gate1", ",".join(map(str, preds)),
@@ -238,7 +244,8 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
             res["reason"] = failed_reason(res) if verdict == "FAIL" else ""
             out.write_text(json.dumps(res, indent=1, default=float))
         jv = res.get("criteria", {}).get("G2_jevbench", {}).get("acc_b")
-        rec = {"recipe": rname, "id": rid, "runs": cids, "verdict": verdict, "reason": res.get("reason", ""),
+        rec = {"recipe": rname, "id": rid, "runs": cids, "dropped_runs": dropped, "verdict": verdict,
+               "reason": res.get("reason", ""),
                "targets": targets, "calib_dev": float(np.mean(calib)),
                "proxy_dev": float(np.mean(proxy)) if all(x is not None for x in proxy) else None, "jevbench": jv,
                "preds": [str(p) for p in preds], "jev_runs": [str(j) for j in jevs]}
@@ -342,7 +349,8 @@ def main() -> None:
         rows.append("\t".join([cid, a.gen, g.get("cand", {}).get("note", ""), ",".join(targets), verdict,
                                "" if jv is None else f"{jv:.3f}", key, ""]))
     passed = [j for j in judged if j["verdict"] == "PASS"]
-    promoted = max(passed, key=lambda j: (j["jevbench"] or 0, j["calib_dev_acc"] or 0)) if passed else None
+    # P8: JevBench is a no-regression gate only (engineer decision 2026-10-15), never a promotion tie-break
+    promoted = max(passed, key=lambda j: j["calib_dev_acc"] or 0) if passed else None
     if promoted:
         new_best = {"id": promoted["cid"], "gate1_preds": promoted["preds"], "jev_run": promoted["jev_run"],
                     "calib_dev_acc": promoted["calib_dev_acc"], "bench": promoted["bench"], "previous": best["id"],

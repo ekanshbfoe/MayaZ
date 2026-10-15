@@ -91,6 +91,8 @@ def test_judge_recipes_end_to_end_promotes_a_passing_recipe(tmp_path, monkeypatc
     for g in gen:
         (gr / f"gate1/{g['cid']}").mkdir(parents=True)
         (gr / f"gate1/{g['cid']}/preds_mayaz-17m_s0.jsonl").write_text("")
+        (gr / f"jevbench/{g['cid']}/mayaz-17m-C").mkdir(parents=True)
+        (gr / f"jevbench/{g['cid']}/mayaz-17m-C/results.jsonl").write_text("")
     best = {"id": "M1", "seeds": [{"id": f"b{i}", "gate1_preds": "x", "jev_run": "y", "calib_dev_acc": 0.77}
                                   for i in range(3)]}
     (tmp_path / "best.json").write_text(json.dumps(best))
@@ -111,3 +113,34 @@ def test_judge_recipes_end_to_end_promotes_a_passing_recipe(tmp_path, monkeypatc
     J.judge_recipes(args, best, gen, gr, gr, "ts")
     new = json.loads((tmp_path / "best.json").read_text())
     assert new["recipe"] == "R" and len(new["seeds"]) == 2
+
+
+def test_judge_recipes_drops_runs_without_jevbench_instead_of_crashing(tmp_path, monkeypatch):
+    import json
+    import types
+    gr = tmp_path / "run"
+    gen = [_g(f"r-s{s}", s, recipe="R", calib=0.78) for s in range(3)]
+    for g in gen:
+        (gr / f"gate1/{g['cid']}").mkdir(parents=True)
+        (gr / f"gate1/{g['cid']}/preds_mayaz-17m_s0.jsonl").write_text("")
+    for g in gen[:2]:  # the third run's JevBench output is missing
+        (gr / f"jevbench/{g['cid']}/mayaz-17m-C").mkdir(parents=True)
+        (gr / f"jevbench/{g['cid']}/mayaz-17m-C/results.jsonl").write_text("")
+    best = {"id": "M1", "seeds": [{"id": f"b{i}", "gate1_preds": "x", "jev_run": "y", "calib_dev_acc": 0.77}
+                                  for i in range(3)]}
+    (tmp_path / "best.json").write_text(json.dumps(best))
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen["b"] = cmd[cmd.index("--b-gate1") + 1].split(",")
+        out = cmd[cmd.index("--out") + 1]
+        Path(out).write_text(json.dumps({"verdict": "FAIL", "criteria": {"G1_target": {"status": "FAIL"}}}))
+    monkeypatch.setattr(J.subprocess, "run", fake_run)
+    monkeypatch.setattr(J, "ROOT", tmp_path)
+    monkeypatch.setattr(J, "R", tmp_path)
+    (tmp_path / "doc/runs").mkdir(parents=True)
+    J.judge_recipes(types.SimpleNamespace(gen="gX", ratchet_dir=None, best=str(tmp_path / "best.json")), best, gen,
+                    gr, gr, "ts")
+    assert len(seen["b"]) == 2  # judged on the two complete runs
+    rec = json.loads((tmp_path / "judged_gX.json").read_text())["recipes"][0]
+    assert rec["dropped_runs"] == ["r-s2"]

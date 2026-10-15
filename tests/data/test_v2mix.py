@@ -65,3 +65,33 @@ def test_cap_groups_keeps_whole_groups_deterministically():
     assert len(out) <= 30 and len(out) == 4 * len(groups)  # whole groups only, never split
     assert out == M.cap_groups(items, 30)
     assert M.cap_groups(items, 10**6) == items
+
+
+def test_wanli_block_is_a_valid_three_way_choice():
+    rows = [{"id": i, "premise": f"p{i} premise text", "hypothesis": f"h{i}", "gold": g, "pairID": f"x{i}"}
+            for i, g in enumerate(["entailment", "neutral", "contradiction"] * 10)]
+    out = M.wanli_block(rows, 12)
+    assert len(out) == 12 and all(validate_item(it) == [] for it in out)
+    assert {len(it["options"]) for it in out} == {3} and {it["source"] for it in out} == {"wanli"}
+    assert out == M.wanli_block(rows, 12)
+
+
+def test_helpsteer2_block_balances_and_excludes_held_out_prompts():
+    rows = [{"prompt": f"prompt {i // 2}", "response": f"response {i}", "helpfulness": h}
+            for i, h in enumerate([4, 0, 3, 1, 2, 4, 0, 3, 4, 4, 4, 1] * 5)]
+    out = M.helpsteer2_block(rows, 10, exclude_prompts={"prompt 0"})
+    assert all(validate_item(it) == [] for it in out) and len(out) == 10
+    golds = [it["gold"] for it in out]
+    assert golds.count("true") == golds.count("false")
+    assert not any("prompt 0\n" in it["state"] for it in out)
+
+
+def test_musique_block_builds_long_choice_items_from_answerable_rows():
+    paras = [{"idx": j, "title": f"Title {j}", "paragraph_text": f"Paragraph {j} text.", "is_supporting": j < 2}
+             for j in range(20)]
+    rows = [{"id": f"2hop__{i}", "question": f"q{i}?", "answer": f"Answer {i}", "answerable": True,
+             "paragraphs": paras} for i in range(8)]
+    out = M.musique_block(rows, 5)
+    assert len(out) == 5 and all(validate_item(it) == [] for it in out)
+    assert all(len(it["options"]) == 4 and it["source"] == "musique" for it in out)
+    assert all("Title 1:" in it["state"] and "Title 19:" in it["state"] for it in out)  # all 20 paragraphs

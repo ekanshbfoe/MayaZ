@@ -183,6 +183,74 @@ def cap_groups(items: list[dict], n: int, seed: str = "v2|cap") -> list[dict]:
     return [it for it in items if (it["meta"].get("cgroup") or it["id"]) in keep]
 
 
+NLI_DESCS = {"entailment": "the hypothesis must be true given the premise",
+             "neutral": "the hypothesis may or may not be true given the premise",
+             "contradiction": "the hypothesis cannot be true given the premise"}
+ADEQUACY_Q = "The assistant response adequately and helpfully answers the user request."
+
+
+def wanli_block(rows: list[dict], n: int, seed: str = "v2|wanli") -> list[dict]:
+    """WANLI *train* as three-way NLI choice items (judgement pool, rev. 2 roadmap 0.8); gold labels."""
+    rows = sorted(rows, key=lambda r: str(r["id"]))
+    random.Random(seed).shuffle(rows)
+    keys = list(NLI_DESCS)
+    out = []
+    for r in rows[:n]:
+        out.append(make_item(f"v2/wanli/{r['id']}", "wanli", f"wanli/{r.get('pairID', r['id'])}", "choice",
+                             f"Premise: {r['premise']}\nHypothesis: {r['hypothesis']}",
+                             "How does the hypothesis relate to the premise?", [(k, NLI_DESCS[k]) for k in keys],
+                             smoothed(keys, r["gold"]), r["gold"], template="wanli"))
+    return out
+
+
+def helpsteer2_block(rows: list[dict], n: int, exclude_prompts: set[str] = frozenset(),
+                     seed: str = "v2|helpsteer2") -> list[dict]:
+    """HelpSteer2 *train* adequacy yes/no items: helpfulness >= 3 -> true, <= 1 -> false (2 dropped), balanced
+    50/50; prompts that also occur in held-out splits (the proxy dev set's source) are excluded."""
+    pos, neg = [], []
+    for i, r in enumerate(rows):
+        if r["prompt"] in exclude_prompts or r["helpfulness"] == 2:
+            continue
+        (pos if r["helpfulness"] >= 3 else neg).append((i, r))
+    rng = random.Random(seed)
+    rng.shuffle(pos)
+    rng.shuffle(neg)
+    out = []
+    for i, r in [*pos[: n // 2], *neg[: n - n // 2]]:
+        gold = "true" if r["helpfulness"] >= 3 else "false"
+        out.append(make_item(f"v2/helpsteer2/train/{i}", "helpsteer2",
+                             f"helpsteer2/{hashlib.md5(r['prompt'].encode()).hexdigest()[:12]}", "noul",
+                             f"User request:\n{r['prompt']}\n\nAssistant response:\n{r['response']}", ADEQUACY_Q,
+                             [("true", None), ("false", None)], smoothed(["true", "false"], gold), gold,
+                             template="helpsteer2_adequacy"))
+    return sorted(out, key=lambda x: x["id"])
+
+
+def musique_block(rows: list[dict], n: int, seed: str = "v2|musique") -> list[dict]:
+    """MuSiQue-Ans *train* long-state items (rev. 2 roadmap 0.7): all 20 paragraphs as the state (about 2k tokens,
+    so select-then-read fires in training), the answer vs three non-supporting paragraph titles."""
+    rng = random.Random(seed)
+    rows = sorted((r for r in rows if r.get("answerable", True)), key=lambda r: r["id"])
+    rng.shuffle(rows)
+    out = []
+    for r in rows:
+        gold = r["answer"].strip()
+        titles = sorted({p["title"].strip() for p in r["paragraphs"] if not p["is_supporting"]} - {gold})
+        if len(titles) < 3:
+            continue
+        spans = [gold, *rng.sample(titles, 3)]
+        rng.shuffle(spans)
+        keys = [f"a{j}" for j in range(4)]
+        gk = keys[spans.index(gold)]
+        state = "\n\n".join(f"{p['title']}: {p['paragraph_text']}" for p in r["paragraphs"])
+        out.append(make_item(f"v2/musique/{r['id']}", "musique", f"musique/{r['id']}", "choice", state,
+                             r["question"], list(zip(keys, spans, strict=True)), smoothed(keys, gk), gk,
+                             template="musique"))
+        if len(out) >= n:
+            break
+    return out
+
+
 def _label_texts(items: list[dict]) -> dict[str, dict[str, str]]:
     out: dict[str, dict[str, str]] = {}
     for it in items:

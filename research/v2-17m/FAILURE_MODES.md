@@ -71,3 +71,12 @@ The baseline modes L1-L8 come from `doc/V2_ROADMAP.md`. M0 Gate 1 numbers are in
 - **Fix candidates (g9).**
   - lr 1.5e-4;
   - lr 2e-4 with the yes/no band penalty (`band_weight` .5), which penalises probabilities in the hedging band.
+- **g9 update (2026-10-15): F11 is not fixed.** On `train_k2` (all 4 wordings), injection error across 8 more seeds:
+  - lr 1.5e-4: .027, .138, .223, .807;
+  - lr 2e-4 + band .5: .232, .027, .312, .058.
+  - g8's two good seeds (.032 / .093) did not replicate. More training wordings lower the median but not the seed variance.
+- **g9 update (2026-10-15): F12 is not fixed.**
+  - lr 1.5e-4: PAWS error .173-.331, hedge share .15-.41.
+  - lr 2e-4 + yes/no band penalty .5: PAWS error .180-.457; one seed hedges (share .47) despite the penalty.
+  - Only lr 1e-4 (5 out of 5 seeds on h3) has not shown the failure.
+- **Side effect of k2.** The 4,364 injection items displace base items: wide-K error .137 for both g9 recipes on k2, against .120 for lr 2e-4 on h3.

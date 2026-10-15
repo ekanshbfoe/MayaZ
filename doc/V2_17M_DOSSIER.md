@@ -127,8 +127,8 @@ Serving under 10% CPU / 512 MB, fp32 ONNX, 200 calib-dev requests, measured on t
 | Order bias (L-baseline) | 0 flips on the order-permutation slice for M0 and all 63 V2 runs | Architectural: parallel option layout with shared position ids and per-option boundary readout makes scores permutation-equivariant (V1 design, tested past the 128-token local window) | Not a V2 fix; a guard criterion in every ratchet |
 | F9 | g1: in-distribution collapse (calib-dev .684–.692 vs .785; wide-K error .29–.31) | (1) lr 5e-5 / 3 epochs too low for 17M; (2) V1 base cut and labels flattened; (3) no KD | lr 1e-4 / 5–6 epochs (+5 pt); natural labels; KD from cross-fit 68M teachers (+2 pt) |
 | F10 | V2 base had half of V1's intent sources (banking77 5,296 → 2,648; also clinc150, massive, cfpb, dbpedia14, go_emotions); 32% fewer items at 21–64 options; M0 better at small K too | `base_subset` deduplicated on (state, question, type) and ignored the options. V1 renders each intent row twice with different option counts, so one view was dropped | The dedupe key includes the option keys (`--legacy-dedupe` reproduces old data byte for byte). Fixed in g5; with CondaQA removed, this produced the first keep (calib-dev .776–.783) |
-| F11 | Injection error swings .105–.553 across seeds of one recipe; recall on held-out question wordings .25–.92 | Each injection item trained with one question wording (V1's own), so generalising to unseen wordings is a seed lottery | All 4 training wordings per item (4,364 items): injection error .032 / .093, held-out-wording recall .91–.98 (g8, 2 seeds). Combined with OOD 3k it collapsed again (.29 / .70); unresolved |
-| F12 | PAWS error bimodal across seeds at lr_encoder ≥ 2e-4 (.196–.480); failed seeds hedge (share of P(yes) in .2–.8: .48–.57 vs .16–.18), yes-rate stays about .50, error at chance | Optimisation lottery at higher lr on the 3k-item paraphrase task: the distinction is not learned in some seeds. Not a yes-prior collapse | lr 1e-4: 0 of 5 seeds fail (.181–.262). g9 in progress: lr 1.5e-4 vs lr 2e-4 + yes/no band penalty .5, 4 seeds each |
+| F11 | Injection error swings .105–.553 across seeds of one recipe; recall on held-out question wordings .25–.92 | Each injection item trained with one question wording (V1's own), so generalising to unseen wordings is a seed lottery | **Not fixed.** All 4 training wordings per item (4,364 items) gave .032 / .093 in g8 (2 seeds), but 8 more seeds in g9 ranged .027–.807 (median about .18). With OOD 3k: .29 / .70. Lowers the median, not the seed variance |
+| F12 | PAWS error bimodal across seeds at lr_encoder ≥ 2e-4 (.196–.480); failed seeds hedge (share of P(yes) in .2–.8: .48–.57 vs .16–.18), yes-rate stays about .50, error at chance | Optimisation lottery at higher lr on the 3k-item paraphrase task: the distinction is not learned in some seeds. Not a yes-prior collapse | **Not fixed.** lr 1e-4: 0 of 5 seeds fail (.181–.262). g9: lr 1.5e-4 gives .173–.331; lr 2e-4 + yes/no band penalty .5 gives .180–.457 (one seed still hedges, share .47) |
 | Wide-K at K=128 | M1 .74–.79 vs M0 .79–.81 at K=128 | Extrapolation beyond the 64-option training schema | Open |
 | Long input | Needle error about .60–.66 in all runs | 512-position render budget | Open; architectural (§6) |
 
@@ -158,7 +158,9 @@ Effects are main effects from 2^3, 2^(3−1) or 2^2 screens, or recipe means ove
 | Wide lists K 24–64 (3k items) | No effect on wide-K (−.007) or calib-dev (−.002) | g4 |
 | Head-and-tail truncation | calib-dev −1.2 pt, wide-K error +4 pt | g2, g3 |
 | Group consistency + margin terms | ±0 on calib-dev | g3 |
-| All 4 injection wordings | Injection error .300 → .062 (mean of 2 seeds vs lr 2e-4 base); held-out-wording recall .91–.98 | g8 |
+| All 4 injection wordings (k2) | g8: injection error .032 / .093 (2 seeds); g9: .027–.807 over 8 seeds. Median lower, variance unchanged. Displaces about 3.5k base items: wide-K error +1.7 pt (.120 → .137 at lr 2e-4) | g8, g9 |
+| lr 1.5e-4 (k2, 4 seeds) | calib-dev .764, JevBench .438, wide-K .137, PAWS .173–.331 | g9 |
+| Yes/no band penalty .5 at lr 2e-4 (k2, 4 seeds) | calib-dev .763, JevBench .435, PAWS .180–.457 (does not prevent hedging) | g9 |
 | OOD 2k → 3k | OOD error −1.3 pt; destabilised injection together with all 4 wordings | g8 |
 
 ## 5. Judge mechanics (ratchet)
@@ -211,7 +213,17 @@ Effects are main effects from 2^3, 2^(3−1) or 2^2 screens, or recipe means ove
 5. **Structural mechanisms are untried** (segment embeddings, injection head, shared-state mask, listwise loss). They are the next search space if data levers saturate.
 6. **Wide-K > 64** needs either the training schema extended to 128 options or post-hoc temperature per K.
 
-## 7. Open at time of writing
-- g9 (8 runs) is running: lr 1.5e-4 vs lr 2e-4 + band penalty .5, on all-4-wordings data, 4 seeds each, target wide-K.
-- The F11 × OOD-3k interaction is unresolved (2 seeds).
-- GPU: 27.35 of 30 h used on the current Kaggle account (V2 about 7.75 of its 10 h weekly allowance); the quota resets 2026-10-17.
+## 7. Final status of the 17M campaign (2026-10-15, GPU runs paused)
+- **g9 (8 runs, data k2, 4 seeds per recipe): 0 keeps.**
+
+  | recipe | calib-dev | JevBench | wide-K err | PAWS err | injection err |
+  |---|---|---|---|---|---|
+  | lr 1.5e-4 | .764 | .438 | .137 | .248 | .299 |
+  | lr 2e-4 + band .5 | .763 | .435 | .137 | .273 | .157 |
+  | baseline (M1 recipe, 5 seeds) | .770 | .418 | .129 | .216 | .216 |
+
+  Every run failed its wide-K target. Further failures: one or two seeds on PAWS (+.09 to +.24), one on injection (+.59), one on CondaQA (+.23), one on OOD (+.024), one on calib-dev.
+- **Totals.** 63 Step-0 runs (g1–g9), 2 keeps (g5), M1 = g5-h3-e6 still the best model. Four failed generations in a row (g6–g9).
+- **Unresolved.** F11 (injection) and F12 (PAWS) seed instability on the yes/no slices; long-context truncation; wide-K beyond 64 options.
+- **Learned about scale-up.** Yes/no-slice stability, not mean accuracy, decides promotion. Budget at least 4 seeds per recipe, and treat the yes/no blocks (PAWS, injection) as the first target of the larger data caps.
+- **GPU.** About 28.5 of 30 h used on the current Kaggle account. No further runs on this account (engineer instruction); the quota resets 2026-10-17.

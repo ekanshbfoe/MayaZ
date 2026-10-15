@@ -198,3 +198,18 @@ The lr runs pre-register target wide_k (the lr effect in g6: −.014; g6-h3-lr2 
   - lr 2e-4 with band penalty .5.
 - Both pre-register wide_k. With 4 seeds each, a promoted recipe arrives with its own replicated baseline.
 - Budget: about 2.25 h of the 10 h V2 week remain. That covers g9 and one more generation, and then V2 pauses for the next account or the 2026-10-17 reset.
+
+### g9 result: 0 keeps out of 8 (against the M1-recipe 5-seed mean). GPU runs paused (quota 28.5 / 30 h; engineer instruction)
+| recipe (data k2, 4 seeds) | calib-dev | JevBench | wide_k err | PAWS err | injection err | OOD err | CondaQA err |
+|---|---|---|---|---|---|---|---|
+| baseline: M1 recipe (h3, lr 1e-4), 5 seeds | .770 | .418 | .129 | .216 | .216 | .092 | .592 |
+| lr 1.5e-4 | .764 | .438 | .137 | .248 (.173-.331) | .299 (.027-.807) | .090 | .622 |
+| lr 2e-4 + band .5 | .763 | .435 | .137 | .273 (.180-.457) | .157 (.027-.312) | .097 | .578 |
+
+- Neither recipe met its wide_k target; on k2 the injection block displaces base items.
+- F11 and F12 both recur (FAILURE_MODES.md). The yes/no slices (PAWS, injection, CondaQA) stay seed-unstable at every recipe tried except lr 1e-4 on PAWS.
+- **The run of failed generations is g6, g7, g8, g9 (4 in a row).** Mechanism 1 (factorial screening) did not beat its own window after g5.
+- Per the bilevel rule, the next outer iteration should change the mechanism, not the factors. Candidates:
+  - seed-robust selection: rank recipes by their mean over at least 3 seeds before any single run is judged;
+  - stability levers for yes/no learning: a longer warmup or lower head lr for the noul types, larger PAWS / injection blocks within the cap, an EMA of weights;
+  - the untried structural knobs.

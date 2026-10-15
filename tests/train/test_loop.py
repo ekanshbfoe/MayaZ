@@ -160,3 +160,28 @@ def test_training_with_ema_ends_on_the_ema_weights(examples):
     train(ema, exs, [], TrainConfig(**cfg, ema_frac=0.2), out_dir=None, device="cpu")
     diff = [not torch.equal(a, b) for a, b in zip(plain.state_dict().values(), ema.state_dict().values(), strict=True)]
     assert any(diff)  # the final weights are the averaged ones, not the last step's
+
+
+def _lrs_by_param(model, cfg):
+    from mayaz.train.loop import _optimizer
+    opt = _optimizer(model, cfg)
+    ids = {id(p): n for n, p in model.named_parameters()}
+    return {ids[id(p)]: g["lr"] for g in opt.param_groups for p in g["params"]}
+
+
+def test_layerwise_lr_decay_scales_encoder_layers_and_embeddings():
+    model = MayaZ(tiny_config())
+    n = len(model.encoder.layers)
+    lrs = _lrs_by_param(model, TrainConfig(lr_encoder=1e-4, lr_head=3e-4, llrd=0.5))
+    top = next(v for k, v in lrs.items() if k.startswith(f"encoder.layers.{n - 1}."))
+    bottom = next(v for k, v in lrs.items() if k.startswith("encoder.layers.0."))
+    emb = next(v for k, v in lrs.items() if k.startswith("encoder.embeddings."))
+    assert abs(top - 1e-4) < 1e-15 and abs(bottom - 1e-4 * 0.5 ** (n - 1)) < 1e-15
+    assert abs(emb - 1e-4 * 0.5 ** n) < 1e-15
+    assert all(abs(v - 3e-4) < 1e-15 for k, v in lrs.items() if not k.startswith("encoder."))
+
+
+def test_llrd_one_is_the_previous_optimizer():
+    model = MayaZ(tiny_config())
+    lrs = _lrs_by_param(model, TrainConfig(lr_encoder=1e-4, lr_head=3e-4))
+    assert {round(v, 12) for k, v in lrs.items() if k.startswith("encoder.")} == {1e-4}

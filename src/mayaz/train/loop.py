@@ -41,6 +41,7 @@ class TrainConfig:
     margin: float = 1.0
     # V2 Phase 0 stability knobs (off = the previous training exactly)
     ema_frac: float = 0.0  # EMA of weights, horizon = this fraction of the run's optimiser steps; 0 = off
+    llrd: float = 1.0  # layer-wise lr decay: encoder layer i gets lr_encoder * llrd**(n - 1 - i), embeddings llrd**n
 
 
 class EMA:
@@ -88,12 +89,23 @@ def _lr_lambda(cfg: TrainConfig, total: int):
     return f
 
 
+def _encoder_lr(name: str, cfg: TrainConfig, n_layers: int) -> float:
+    if cfg.llrd == 1.0 or not n_layers:
+        return cfg.lr_encoder
+    if name.startswith("encoder.layers."):
+        return cfg.lr_encoder * cfg.llrd ** (n_layers - 1 - int(name.split(".")[2]))
+    if name.startswith("encoder.embeddings."):
+        return cfg.lr_encoder * cfg.llrd ** n_layers
+    return cfg.lr_encoder  # final norm: as the top layer
+
+
 def _optimizer(model, cfg: TrainConfig) -> torch.optim.Optimizer:
     groups = {}
+    n_layers = len(getattr(getattr(model, "encoder", None), "layers", []))
     for name, p in model.named_parameters():
         if not p.requires_grad:
             continue
-        lr = cfg.lr_encoder if name.startswith("encoder.") else cfg.lr_head
+        lr = _encoder_lr(name, cfg, n_layers) if name.startswith("encoder.") else cfg.lr_head
         wd = cfg.weight_decay if p.ndim >= 2 and "embeddings" not in name else 0.0
         groups.setdefault((lr, wd), []).append(p)
     return torch.optim.AdamW([{"params": ps, "lr": lr, "weight_decay": wd} for (lr, wd), ps in groups.items()])

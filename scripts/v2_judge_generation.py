@@ -57,6 +57,26 @@ def ratchet(cid: str, targets: list[str], best: dict, cand_preds: Path, cand_jev
     return json.loads(out.read_text())
 
 
+def valid_weight(p: Path) -> bool:
+    """A downloaded checkpoint (torch zip) or ONNX file that actually loads. Kaggle can return a 502 HTML page with
+    exit 0 under the file's name (g9), so size alone is not enough."""
+    if not p.exists() or p.stat().st_size < 1024:
+        return False
+    try:
+        if p.suffix == ".onnx":
+            import onnx
+
+            onnx.load(str(p), load_external_data=False)
+        else:
+            import zipfile
+
+            with zipfile.ZipFile(p) as z:
+                return z.testzip() is None
+        return True
+    except Exception:
+        return False
+
+
 def recipe_key(cand: dict) -> str:
     """A candidate's recipe without its seed: data file, training config and render config."""
     return json.dumps({"train_file": cand.get("train_file"), "train": cand.get("train", {}),
@@ -154,11 +174,23 @@ def main() -> None:
             dst = ROOT / f"runs/failed_experiments/model_{cid}_{ts}"
             dst.mkdir(parents=True, exist_ok=True)
             src = tr / f"gen/cands/{cid}"
-            for f in ("train_summary.json", "ckpt.pt"):
-                if (src / f).exists():
-                    shutil.copy(src / f, dst / f)
-            if (src / "mayaz-17m").exists():
-                shutil.copytree(src / "mayaz-17m", dst / "mayaz-17m", dirs_exist_ok=True)
+            if (src / "train_summary.json").exists():
+                shutil.copy(src / "train_summary.json", dst / "train_summary.json")
+            missing = []
+            if valid_weight(src / "ckpt.pt"):
+                shutil.copy(src / "ckpt.pt", dst / "ckpt.pt")
+            else:
+                missing.append("ckpt.pt")
+            if (src / "mayaz-17m").exists():  # release files; the ONNX only when it is a real model
+                shutil.copytree(src / "mayaz-17m", dst / "mayaz-17m", dirs_exist_ok=True,
+                                ignore=shutil.ignore_patterns("*.onnx"))
+                onnx_src = src / "mayaz-17m/mayaz_fp32.onnx"
+                if valid_weight(onnx_src):
+                    shutil.copy(onnx_src, dst / "mayaz-17m/mayaz_fp32.onnx")
+                else:
+                    missing.append("mayaz-17m/mayaz_fp32.onnx")
+            if missing:  # filled later by the background weight download, which verifies the same way
+                (dst / "WEIGHTS_PENDING").write_text("\n".join(missing) + "\n")
             if (ROOT / f"doc/runs/ratchet_{cid}.json").exists():
                 shutil.copy(ROOT / f"doc/runs/ratchet_{cid}.json", dst / "ratchet.json")
         key = ""

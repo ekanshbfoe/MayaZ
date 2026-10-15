@@ -1,0 +1,114 @@
+{
+ "model": "runs/v2gen_g5/gen/cands/g5-h3-e6/mayaz-17m/mayaz_fp32.onnx",
+ "limits": {
+  "cpu": "10%",
+  "mem": "512M"
+ },
+ "max_tokens": 1536,
+ "cells": [
+  {
+   "positions": 512,
+   "k": 2,
+   "seq_len": 549,
+   "max_position_id": 511,
+   "state_tokens": 465,
+   "vmhwm_after_load_mb": 188.4,
+   "vmhwm_mb": 188.4,
+   "latency_s_median": 4.7,
+   "latency_s_max": 4.91
+  },
+  {
+   "positions": 512,
+   "k": 20,
+   "seq_len": 1213,
+   "max_position_id": 511,
+   "state_tokens": 465,
+   "vmhwm_after_load_mb": 188.5,
+   "vmhwm_mb": 283.8,
+   "latency_s_median": 17.1,
+   "latency_s_max": 18.09
+  },
+  {
+   "positions": 512,
+   "k": 64,
+   "seq_len": 1536,
+   "max_position_id": 212,
+   "state_tokens": 182,
+   "vmhwm_after_load_mb": 188.4,
+   "vmhwm_mb": 339.6,
+   "latency_s_median": 23.4,
+   "latency_s_max": 24.7
+  },
+  {
+   "positions": 1024,
+   "k": 2,
+   "seq_len": 1061,
+   "max_position_id": 1023,
+   "state_tokens": 977,
+   "vmhwm_after_load_mb": 188.6,
+   "vmhwm_mb": 253.5,
+   "latency_s_median": 12.6,
+   "latency_s_max": 12.79
+  },
+  {
+   "positions": 1024,
+   "k": 20,
+   "seq_len": 1536,
+   "max_position_id": 834,
+   "state_tokens": 788,
+   "vmhwm_after_load_mb": 188.9,
+   "vmhwm_mb": 349.0,
+   "latency_s_median": 27.0,
+   "latency_s_max": 28.9
+  },
+  {
+   "positions": 1024,
+   "k": 64,
+   "seq_len": 1536,
+   "max_position_id": 212,
+   "state_tokens": 182,
+   "vmhwm_after_load_mb": 188.6,
+   "vmhwm_mb": 349.5,
+   "latency_s_median": 30.9,
+   "latency_s_max": 32.3
+  },
+  {
+   "positions": 1536,
+   "k": 2,
+   "seq_len": 1536,
+   "max_position_id": 1498,
+   "state_tokens": 1452,
+   "vmhwm_after_load_mb": 188.3,
+   "vmhwm_mb": 341.4,
+   "latency_s_median": 28.0,
+   "latency_s_max": 28.0
+  },
+  {
+   "positions": 1536,
+   "k": 20,
+   "seq_len": 1536,
+   "max_position_id": 834,
+   "state_tokens": 788,
+   "vmhwm_after_load_mb": 188.5,
+   "vmhwm_mb": 344.3,
+   "latency_s_median": 27.4,
+   "latency_s_max": 29.41
+  },
+  {
+   "positions": 1536,
+   "k": 64,
+   "seq_len": 1536,
+   "max_position_id": 212,
+   "state_tokens": 182,
+   "vmhwm_after_load_mb": 188.7,
+   "vmhwm_mb": 345.2,
+   "latency_s_median": 29.19,
+   "latency_s_max": 30.69
+  }
+ ],
+ "gate_1536_64": {
+  "vmhwm_mb": 345.2,
+  "limit_mb": 360,
+  "pass": true
+ }
+}

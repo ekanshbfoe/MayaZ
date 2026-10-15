@@ -72,6 +72,12 @@ def main() -> None:
     if a.data:
         train.stage_data({c.get("train_file", "train.jsonl") for c in cands})
     by_recipe = all(c.get("recipe") for c in cands)
+    seen: dict[str, str] = {}
+    for c in cands:  # P2: the kernel groups by recipe name, the judge by (name, config); they must agree
+        key = json.dumps({k: c.get(k, {} if k != "train_file" else None) for k in ("train_file", "train", "render")},
+                         sort_keys=True)
+        if c.get("recipe") and seen.setdefault(c["recipe"], key) != key:
+            raise SystemExit(f"recipe {c['recipe']!r} names more than one config")
     if by_recipe and len(best.get("seeds") or []) < 2:
         raise SystemExit("recipe candidates need best.json 'seeds' (>= 2 baseline runs) for the in-kernel ratchet")
     job = {"backbone": train.BACKBONE, "backbone_revision": train.BACKBONE_REVISION, "by_recipe": by_recipe,

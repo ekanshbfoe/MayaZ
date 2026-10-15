@@ -30,6 +30,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
+RSS_MB = 400.0  # deployment memory budget (same value as scripts/ratchet.py)
 R = ROOT / "research/v2-17m"
 
 
@@ -149,12 +150,36 @@ def archive_failure(cid: str, tr: Path, ts: str, ratchet_json: Path | None = Non
 
 def group_recipes(gen: list[dict]) -> dict[str, list[dict]]:
     """Trained runs grouped by recipe (same data, training and render config; the seed does not count), keyed by the
-    candidates' "recipe" name, else by the first run's cid. Crashed runs are left out."""
-    by_key: dict[str, list[dict]] = {}
+    candidates' "recipe" name, else by the first run's cid. Crashed runs are left out. One name may not cover two
+    configs, nor one config two names (P2, Fable audit 0.1-0.3: that silently dropped or merged runs)."""
+    by: dict[tuple[str, str], list[dict]] = {}
     for g in gen:
         if g.get("status") == "ok":
-            by_key.setdefault(recipe_key(g.get("cand", {})), []).append(g)
-    return {(v[0]["cand"].get("recipe") or v[0]["cid"]): v for v in by_key.values()}
+            c = g.get("cand", {})
+            by.setdefault((c.get("recipe") or "", recipe_key(c)), []).append(g)
+    out: dict[str, list[dict]] = {}
+    configs: dict[str, str] = {}
+    for (name, key), runs in by.items():
+        label = name or runs[0]["cid"]
+        if label in out or (name and key in configs.values() and configs.get(label) != key):
+            raise ValueError(f"recipe name collision: {label!r} names more than one config, or one config has "
+                             "several names")
+        out[label], configs[label] = runs, key
+    return out
+
+
+def resolve_rss(res: dict) -> None:
+    """P1 (Fable audit 0.1-0.3): a recipe's peak RSS is known from its JevBench runs (VmHWM sampled while the served
+    model answered 231 items); judge it against the 400 MB budget instead of leaving it pending. Latency stays
+    pending (allowed by effective()) until the shipped soup is benchmarked. No measurement = stays PENDING."""
+    crit = res.get("criteria", {})
+    if crit.get("rss", {}).get("status") != "PENDING":
+        return
+    hwm = crit.get("G2_jevbench", {}).get("vmhwm_max_mb_run")
+    if hwm is None or hwm != hwm:
+        return
+    crit["rss"] = {"status": "PASS" if hwm < RSS_MB else "FAIL", "vmhwm_b_mb": hwm, "limit_mb": RSS_MB,
+                   "source": "peak VmHWM of the recipe's JevBench runs"}
 
 
 def calib_dev_recipe(accs_a: list[float], accs_b: list[float]) -> dict:
@@ -208,6 +233,7 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
             else:
                 out.write_text(json.dumps(res, indent=1, default=float))
             res["criteria"]["calib_dev"] = calib_dev_recipe([x["calib_dev_acc"] for x in seeds], calib)
+            resolve_rss(res)
             verdict = effective(res)
             res["reason"] = failed_reason(res) if verdict == "FAIL" else ""
             out.write_text(json.dumps(res, indent=1, default=float))

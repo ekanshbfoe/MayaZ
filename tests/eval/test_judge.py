@@ -59,3 +59,55 @@ def test_promotion_tie_break_never_uses_jevbench():
     for p in passed:
         p["proxy_dev"] = None
     assert J.pick_recipe(passed)["recipe"] == "A"  # no proxy yet: calib-dev mean
+
+
+def test_group_recipes_refuses_one_name_for_two_configs():
+    import pytest
+    gen = [_g("a", 0, recipe="X"), _g("b", 0, lr=2e-4, recipe="X")]
+    with pytest.raises(ValueError, match="X"):
+        J.group_recipes(gen)
+
+
+def test_rss_from_jevbench_run_lets_a_recipe_pass_with_latency_pending():
+    res = {"criteria": {"G1_target": {"status": "PASS"}, "G2_jevbench": {"status": "PASS", "vmhwm_max_mb_run": 299.0},
+                        "rss": {"status": "PENDING"}, "latency": {"status": "PENDING"}}}
+    J.resolve_rss(res)
+    assert res["criteria"]["rss"]["status"] == "PASS" and J.effective(res) == "PASS"
+    res["criteria"]["G2_jevbench"]["vmhwm_max_mb_run"] = 410.0
+    res["criteria"]["rss"] = {"status": "PENDING"}
+    J.resolve_rss(res)
+    assert J.effective(res) == "FAIL"
+    res["criteria"]["G2_jevbench"]["vmhwm_max_mb_run"] = float("nan")
+    res["criteria"]["rss"] = {"status": "PENDING"}
+    J.resolve_rss(res)
+    assert J.effective(res) == "PENDING"  # no measurement: never a silent pass
+
+
+def test_judge_recipes_end_to_end_promotes_a_passing_recipe(tmp_path, monkeypatch):
+    import json
+    import types
+    gr = tmp_path / "run"
+    gen = [_g(f"r-s{s}", s, recipe="R", calib=0.78) for s in range(2)]
+    for g in gen:
+        (gr / f"gate1/{g['cid']}").mkdir(parents=True)
+        (gr / f"gate1/{g['cid']}/preds_mayaz-17m_s0.jsonl").write_text("")
+    best = {"id": "M1", "seeds": [{"id": f"b{i}", "gate1_preds": "x", "jev_run": "y", "calib_dev_acc": 0.77}
+                                  for i in range(3)]}
+    (tmp_path / "best.json").write_text(json.dumps(best))
+    rule = J.jev_rule()
+
+    def fake_run(cmd, **kw):  # the immutable ratchet, stubbed: every criterion passes
+        out = cmd[cmd.index("--out") + 1]
+        crit = {"G1_target": {"status": "PASS"}, "G1_others": {"status": "PASS"}, "order": {"status": "PASS"},
+                "G1_stability": {"status": "PASS"},
+                "G2_jevbench": {"status": "PASS", "acc_b": 0.45, "rule": rule, "vmhwm_max_mb_run": 300.0},
+                "rss": {"status": "PENDING"}, "latency": {"status": "PENDING"}}
+        Path(out).write_text(json.dumps({"verdict": "PENDING", "criteria": crit, "candidate_runs": 2}))
+    monkeypatch.setattr(J.subprocess, "run", fake_run)
+    monkeypatch.setattr(J, "ROOT", tmp_path)
+    monkeypatch.setattr(J, "R", tmp_path)
+    (tmp_path / "doc/runs").mkdir(parents=True)
+    args = types.SimpleNamespace(gen="gX", ratchet_dir=None, best=str(tmp_path / "best.json"))
+    J.judge_recipes(args, best, gen, gr, gr, "ts")
+    new = json.loads((tmp_path / "best.json").read_text())
+    assert new["recipe"] == "R" and len(new["seeds"]) == 2

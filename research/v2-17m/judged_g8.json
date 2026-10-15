@@ -1,0 +1,110 @@
+{
+ "gen": "g8",
+ "against": "g5-h3-e6",
+ "judged": [
+  {
+   "cid": "g8-k2-s1",
+   "verdict": "FAIL",
+   "reason": "G1 target injection -0.122; G1 regressed paws +0.240",
+   "jevbench": 0.4458874458874459,
+   "calib_dev_acc": 0.7566539923954373,
+   "targets": [
+    "injection"
+   ],
+   "preds": "runs/v2gen_g8/gate1/g8-k2-s1/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g8/jevbench/g8-k2-s1/mayaz-17m-C",
+   "bench": null
+  },
+  {
+   "cid": "g8-k4-s1",
+   "verdict": "FAIL",
+   "reason": "G1 target injection +0.481, ood -0.018; G1 regressed paws +0.104",
+   "jevbench": 0.48484848484848486,
+   "calib_dev_acc": 0.7604562737642585,
+   "targets": [
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g8/gate1/g8-k4-s1/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g8/jevbench/g8-k4-s1/mayaz-17m-C",
+   "bench": null
+  },
+  {
+   "cid": "g8-h3-s3",
+   "verdict": "NOT_JUDGED",
+   "reason": "seed replicate",
+   "jevbench": null,
+   "calib_dev_acc": 0.7650190114068441,
+   "targets": [],
+   "preds": "runs/v2gen_g8/gate1/g8-h3-s3/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g8/jevbench/g8-h3-s3/mayaz-17m-C",
+   "bench": null
+  },
+  {
+   "cid": "g8-k3-s1",
+   "verdict": "FAIL",
+   "reason": "G1 regressed paws +0.252",
+   "jevbench": 0.42857142857142855,
+   "calib_dev_acc": 0.7634980988593156,
+   "targets": [
+    "ood"
+   ],
+   "preds": "runs/v2gen_g8/gate1/g8-k3-s1/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g8/jevbench/g8-k3-s1/mayaz-17m-C",
+   "bench": null
+  },
+  {
+   "cid": "g8-k4-s0",
+   "verdict": "FAIL",
+   "reason": "G1 target injection +0.076, ood +0.036; G1 regressed condaqa +0.199",
+   "jevbench": 0.45454545454545453,
+   "calib_dev_acc": 0.7646387832699619,
+   "targets": [
+    "injection",
+    "ood"
+   ],
+   "preds": "runs/v2gen_g8/gate1/g8-k4-s0/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g8/jevbench/g8-k4-s0/mayaz-17m-C",
+   "bench": null
+  },
+  {
+   "cid": "g8-h3-s4",
+   "verdict": "NOT_JUDGED",
+   "reason": "seed replicate",
+   "jevbench": null,
+   "calib_dev_acc": 0.7688212927756654,
+   "targets": [],
+   "preds": "runs/v2gen_g8/gate1/g8-h3-s4/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g8/jevbench/g8-h3-s4/mayaz-17m-C",
+   "bench": null
+  },
+  {
+   "cid": "g8-k2-s0",
+   "verdict": "FAIL",
+   "reason": "G1 target injection -0.184; G1 regressed wide_k +0.031",
+   "jevbench": 0.4588744588744589,
+   "calib_dev_acc": 0.7634980988593156,
+   "targets": [
+    "injection"
+   ],
+   "preds": "runs/v2gen_g8/gate1/g8-k2-s0/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g8/jevbench/g8-k2-s0/mayaz-17m-C",
+   "bench": null
+  },
+  {
+   "cid": "g8-k3-s0",
+   "verdict": "FAIL",
+   "reason": "G1 target ood +0.003",
+   "jevbench": 0.42857142857142855,
+   "calib_dev_acc": 0.7570342205323194,
+   "targets": [
+    "ood"
+   ],
+   "preds": "runs/v2gen_g8/gate1/g8-k3-s0/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g8/jevbench/g8-k3-s0/mayaz-17m-C",
+   "bench": null
+  }
+ ],
+ "promoted": null,
+ "failed_in_a_row_reset": false
+}

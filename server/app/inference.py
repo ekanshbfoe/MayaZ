@@ -4,6 +4,7 @@ Batch size 1, no padding. One lock around session.run: concurrent requests queue
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import threading
@@ -36,8 +37,16 @@ class Model:
         self.render = RenderConfig.from_dict(json.loads(rj.read_text())) if rj.exists() else DEFAULT_RENDER
         self.lock = threading.Lock()
 
-    def _probs(self, item: dict) -> tuple[np.ndarray, int]:
-        r = render_item(item, self.tok, self.render)
+    def render_for(self, k: int) -> RenderConfig:
+        """K > DIRECT_MAX runs the tournament (several passes over the state): plain head truncation at 512
+        positions, no select-then-read, so a wide list over a long state stays within the latency budget
+        (engineer decision 2026-10-15)."""
+        if k <= DIRECT_MAX:
+            return self.render
+        return dataclasses.replace(self.render, select=False, max_positions=min(512, self.render.max_positions))
+
+    def _probs(self, item: dict, cfg: RenderConfig | None = None) -> tuple[np.ndarray, int]:
+        r = render_item(item, self.tok, cfg or self.render)
         with self.lock:
             z = self.session.logits(collate([r], self.tok.pad_id))[0]
         return softmax(z, temperature_for(self.temps, item["type"], len(z))), len(r.input_ids)
@@ -46,12 +55,13 @@ class Model:
         item = {"type": qtype, "state": state, "question": question,
                 "options": [{"key": k, "text": option_text(qtype, k, d)} for k, d in options]}
         keys = [o["key"] for o in item["options"]]
+        cfg = self.render_for(len(keys))
         tokens = 0
 
         def score(sub: list[str]) -> np.ndarray:
             nonlocal tokens
             by = {o["key"]: o for o in item["options"]}
-            p, n = self._probs({**item, "options": [by[k] for k in sub]})
+            p, n = self._probs({**item, "options": [by[k] for k in sub]}, cfg)
             tokens += n
             return p
 

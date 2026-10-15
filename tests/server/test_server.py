@@ -142,6 +142,7 @@ def test_model_reads_render_json(artifacts, tmp_path):
     import shutil
 
     from app.inference import Model
+
     from mayaz.model.render import DEFAULT_RENDER, RenderConfig
     shutil.copy(artifacts / "model.onnx", tmp_path / "model.onnx")
     m = Model(tmp_path / "model.onnx", TOKENIZER_PATH, artifacts / "temperatures.json")
@@ -149,3 +150,20 @@ def test_model_reads_render_json(artifacts, tmp_path):
     (tmp_path / "render.json").write_text(json.dumps(RenderConfig(tail_frac=0.25).to_dict()))
     m = Model(tmp_path / "model.onnx", TOKENIZER_PATH, artifacts / "temperatures.json")
     assert m.render.tail_frac == 0.25
+
+
+def test_wide_lists_with_long_states_are_head_truncated_to_512(artifacts, tmp_path):
+    # engineer decision 2026-10-15: K > 64 with a long state runs the tournament on the plain 512-position render,
+    # never select-then-read at a larger budget (bounds latency at 0.1 vCPU)
+    import json
+    import shutil
+
+    from app.inference import DIRECT_MAX, Model
+
+    from mayaz.model.render import RenderConfig
+    shutil.copy(artifacts / "model.onnx", tmp_path / "model.onnx")
+    (tmp_path / "render.json").write_text(json.dumps(RenderConfig(select=True, max_positions=1024).to_dict()))
+    m = Model(tmp_path / "model.onnx", TOKENIZER_PATH, artifacts / "temperatures.json")
+    assert m.render_for(DIRECT_MAX).select and m.render_for(DIRECT_MAX).max_positions == 1024
+    wide = m.render_for(DIRECT_MAX + 1)
+    assert not wide.select and wide.max_positions == 512

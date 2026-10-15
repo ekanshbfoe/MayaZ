@@ -19,7 +19,10 @@ MAX_STATE_CHARS = 4000
 ALLOWED_LICENCES = frozenset({"apache-2.0", "mit", "cc-by-4.0", "cc-by-3.0", "cc-by-sa-3.0", "cc-by-sa-4.0",
                               "paws-any-purpose"})
 
-# V2 sources outside the V1 registry: name -> (licence, use). Licences from the dataset cards (R14, Fable audit).
+# V2 sources outside the V1 registry: name -> (licence, use) (R14, Fable audit). Verified 2026-10-15: WANLI and
+# HelpSteer2 HF cards (cc-by-4.0), CONDAQA HF card (apache-2.0), MuSiQue at its source (StonyBrookNLP/musique README
+# and GitHub licence: CC BY 4.0; use the official release, HF mirrors carry no licence; exclude the published
+# dev/test single-hop question ids from any SQuAD-origin training rows).
 V2_SOURCES: dict[str, tuple[str, str]] = {
     "paws": ("paws-any-purpose", "train"),  # PAWS-Wiki: "may be freely used for any purpose" (Google LLC)
     "condaqa": ("apache-2.0", "train"),

@@ -38,5 +38,14 @@
    "calib_dev_acc": 0.7657794676806083
   }
  ],
- "seeds_note": "baseline = mean over the M1 recipe's 5 seed runs (data h3, lr 1e-4, 6 epochs, group terms .5/.5); engineer decision 2026-10-15"
+ "seeds_note": "baseline = mean over the M1 recipe's 5 seed runs (data h3, lr 1e-4, 6 epochs, group terms .5/.5); engineer decision 2026-10-15",
+ "anchor_jev": [
+  "runs/v2gen_g5/jevbench/g5-h3-e6/mayaz-17m-C",
+  "runs/v2gen_g6/jevbench/g6-h3-lr1/mayaz-17m-C",
+  "runs/v2gen_g7/jevbench/g7-rep-s2/mayaz-17m-C",
+  "runs/v2gen_g7/jevbench/g7-rep-s3/mayaz-17m-C",
+  "runs/v2gen_g7/jevbench/g7-rep-s4/mayaz-17m-C"
+ ],
+ "anchor_jev_acc": 0.41818181818181815,
+ "anchor_note": "R16 drift guard reference = M1 recipe's 5 seed JevBench runs (mean 0.4182); engineer decision 2026-10-16"
 }

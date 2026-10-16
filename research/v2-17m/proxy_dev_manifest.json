@@ -82,7 +82,7 @@
   },
   "multi_hop_long": {
    "jev_family": "multi_hop/long_policy",
-   "pool": 2417,
+   "pool": 2338,
    "kept": 150,
    "dropped_exact_overlap": 0,
    "dropped_near_duplicate": 0,
@@ -90,8 +90,8 @@
   }
  },
  "half_A": {
-  "n": 735,
-  "sha256": "4c3f4ecceccb88d5dbe220e4176a0fd77e371368607f5638d3686b3ce5ed144e",
+  "n": 736,
+  "sha256": "d6548b19e60bfea76bc09d396ac2c136dc9c76548ef8c7e44a4de4e39cab5642",
   "by_family": {
    "intent": 130,
    "routing": 76,
@@ -100,17 +100,17 @@
    "adequacy": 112,
    "ordinal": 75,
    "nli": 104,
-   "multi_hop_long": 68
+   "multi_hop_long": 69
   },
   "by_type": {
-   "choice": 470,
+   "choice": 471,
    "noul": 190,
    "score": 75
   }
  },
  "half_B": {
-  "n": 765,
-  "sha256": "705614b1305cbb5226068454a09d4332b78bf9a500b1e8f551825b3d501f6da9",
+  "n": 764,
+  "sha256": "3e9f62dbcc10400dd57339a05239ab121ef36dcfbfe8f56ce795080c7a69c5b3",
   "by_family": {
    "intent": 120,
    "routing": 74,
@@ -119,10 +119,10 @@
    "adequacy": 88,
    "ordinal": 75,
    "nli": 146,
-   "multi_hop_long": 82
+   "multi_hop_long": 81
   },
   "by_type": {
-   "choice": 530,
+   "choice": 529,
    "noul": 160,
    "score": 75
   }

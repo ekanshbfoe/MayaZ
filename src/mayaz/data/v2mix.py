@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import math
 import random
+import re
 from collections import defaultdict
 
 from mayaz.diag import benchmarks as B
@@ -226,20 +227,82 @@ def helpsteer2_block(rows: list[dict], n: int, exclude_prompts: set[str] = froze
     return sorted(out, key=lambda x: x["id"])
 
 
+MUSIQUE_MAX_NGRAM = 8
+
+
+def _norm(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.lower()))
+
+
+def _ngrams(text: str, n_max: int = MUSIQUE_MAX_NGRAM) -> set[str]:
+    toks = re.findall(r"\w+", text.lower())
+    return {" ".join(toks[i:i + n]) for n in range(1, n_max + 1) for i in range(len(toks) - n + 1)}
+
+
+def musique_answer_pool(rows: list[dict]) -> dict[str, str]:
+    """Normalised answer -> answer text over one split's answerable rows (the cross-question distractor pool)."""
+    pool: dict[str, str] = {}
+    for r in sorted(rows, key=lambda r: r["id"]):
+        if r.get("answerable", True):
+            pool.setdefault(_norm(r["answer"]), r["answer"].strip())
+    pool.pop("", None)
+    return pool
+
+
+def musique_options(r: dict, pool: dict[str, str], rng: random.Random, k: int = 4) -> list[str] | None:
+    """Gold answer + k-1 distractors with no surface cue to the label (Fable Q4). Every option is a span of this
+    row's text: distractors are the question's intermediate (bridge) answers first, then other questions' answers
+    that occur in its paragraphs, closest in word count to the gold answer. Title parity: when the gold answer is a
+    paragraph title every distractor is one too (falling back to other paragraphs' titles that occur in the text),
+    otherwise no option is a title. Rows whose gold answer is not in the paragraphs are skipped. Returns the shuffled
+    option texts, or None when the row cannot be built."""
+    gold = r["answer"].strip()
+    paragraphs = " ".join(p["paragraph_text"] for p in r["paragraphs"])
+    grams = _ngrams(paragraphs)
+    titles = {_norm(p["title"]): p["title"].strip() for p in r["paragraphs"]}
+    if _norm(gold) not in grams:
+        return None
+    gold_title = _norm(gold) in titles
+    banned = {_norm(gold), *(_norm(a) for a in r.get("answer_aliases") or [])}
+    picked: list[str] = []
+
+    def take(x: str) -> None:
+        n = _norm(x)
+        if (len(picked) < k - 1 and n and n not in banned and (n in titles) == gold_title
+                and n not in {_norm(y) for y in picked}):
+            picked.append(x.strip())
+
+    for d in (r.get("question_decomposition") or [])[:-1]:
+        if _norm(d["answer"]) in grams:
+            take(d["answer"])
+    width = len(_norm(gold).split())  # closest word count first, ties in seeded order: length carries no label cue
+    cross = sorted(n for n in grams if n in pool)
+    for n in sorted(rng.sample(cross, len(cross)), key=lambda n: abs(len(n.split()) - width)):
+        take(pool[n])
+    if gold_title:
+        for n in rng.sample(sorted(titles), len(titles)):
+            if n in grams:
+                take(titles[n])
+    if len(picked) < k - 1:
+        return None
+    spans = [gold, *picked]
+    rng.shuffle(spans)
+    return spans
+
+
 def musique_block(rows: list[dict], n: int, seed: str = "v2|musique") -> list[dict]:
     """MuSiQue-Ans *train* long-state items (rev. 2 roadmap 0.7): all 20 paragraphs as the state (about 2k tokens,
-    so select-then-read fires in training), the answer vs three non-supporting paragraph titles."""
+    so select-then-read fires in training), the answer vs three in-text distractors (musique_options)."""
     rng = random.Random(seed)
+    pool = musique_answer_pool(rows)
     rows = sorted((r for r in rows if r.get("answerable", True)), key=lambda r: r["id"])
     rng.shuffle(rows)
     out = []
     for r in rows:
-        gold = r["answer"].strip()
-        titles = sorted({p["title"].strip() for p in r["paragraphs"] if not p["is_supporting"]} - {gold})
-        if len(titles) < 3:
+        spans = musique_options(r, pool, rng)
+        if spans is None:
             continue
-        spans = [gold, *rng.sample(titles, 3)]
-        rng.shuffle(spans)
+        gold = r["answer"].strip()
         keys = [f"a{j}" for j in range(4)]
         gk = keys[spans.index(gold)]
         state = "\n\n".join(f"{p['title']}: {p['paragraph_text']}" for p in r["paragraphs"])

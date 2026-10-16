@@ -86,12 +86,42 @@ def test_helpsteer2_block_balances_and_excludes_held_out_prompts():
     assert not any("prompt 0\n" in it["state"] for it in out)
 
 
+def _musique_row(i, gold="Ann Lee", bridge="Bob Ray"):
+    texts = [f"{bridge} wrote Song {i}.", f"{bridge} married {gold}.", "Cal Dee and Eve Fox met Gus Hal.",
+             "Ida Jo sang with Kim Lu.", "Tess sang."] + [f"Filler paragraph {j}." for j in range(15)]
+    paras = [{"idx": j, "title": ("Tess" if j == 4 else f"Title {j}"), "paragraph_text": t, "is_supporting": j < 2}
+             for j, t in enumerate(texts)]
+    return {"id": f"2hop__{i}", "question": f"Who is the spouse of the writer of Song {i}?", "answer": gold,
+            "answerable": True, "paragraphs": paras,
+            "question_decomposition": [{"answer": bridge}, {"answer": gold}]}
+
+
+def _pool_rows():
+    return [{"id": f"p{j}", "answer": a, "answerable": True} for j, a in
+            enumerate(["Cal Dee", "Eve Fox", "Gus Hal", "Ida Jo", "Kim Lu", "Tess", "Nowhere Man"])]
+
+
 def test_musique_block_builds_long_choice_items_from_answerable_rows():
-    paras = [{"idx": j, "title": f"Title {j}", "paragraph_text": f"Paragraph {j} text.", "is_supporting": j < 2}
-             for j in range(20)]
-    rows = [{"id": f"2hop__{i}", "question": f"q{i}?", "answer": f"Answer {i}", "answerable": True,
-             "paragraphs": paras} for i in range(8)]
+    golds = ["Ann Lee", "Cal Dee", "Eve Fox", "Gus Hal", "Ida Jo", "Kim Lu", "Ann Lee", "Cal Dee"]
+    rows = [_musique_row(i, gold=g) for i, g in enumerate(golds)]
     out = M.musique_block(rows, 5)
     assert len(out) == 5 and all(validate_item(it) == [] for it in out)
     assert all(len(it["options"]) == 4 and it["source"] == "musique" for it in out)
     assert all("Title 1:" in it["state"] and "Title 19:" in it["state"] for it in out)  # all 20 paragraphs
+
+
+def test_musique_distractors_are_in_text_spans_never_titles_unless_gold_is_one():
+    import random
+    pool = M.musique_answer_pool(_pool_rows())
+    spans = M.musique_options(_musique_row(0), pool, random.Random(0))
+    assert "Ann Lee" in spans and "Bob Ray" in spans  # gold + the bridge (intermediate) answer
+    assert "Tess" not in spans and "Nowhere Man" not in spans  # a title / not in this row's text
+    assert all(len(s.split()) == 2 for s in spans)  # length-matched to the 2-word gold
+    titled = _musique_row(1, gold="Tess")
+    spans = M.musique_options(titled, pool, random.Random(0))
+    assert spans is None or all(M._norm(s) in {M._norm(p["title"]) for p in titled["paragraphs"]} for s in spans)
+
+
+def test_musique_row_skipped_when_gold_is_not_in_the_text():
+    import random
+    assert M.musique_options(_musique_row(0, gold="Zed Zed"), {}, random.Random(0)) is None

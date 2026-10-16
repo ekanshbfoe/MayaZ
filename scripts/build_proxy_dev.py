@@ -15,6 +15,7 @@ Families (JevBench family it mirrors -> source split):
   ordinal          ordinal               HelpSteer2 validation helpfulness 0-4, Amazon reviews val   score
   nli              policy                WANLI test                                                 choice (3)
   multi_hop_long   multi_hop/long_policy MuSiQue-Ans dev (official release), all 20 paragraphs      choice, K=4
+                                         (distractors: v2mix.musique_options, in-text spans, title parity)
 Gaps (no clean public source): temporal_numeric, probability, tradeoff, ambiguous, trap/adversarial.
 Writes OUT/proxy_dev_A.jsonl, OUT/proxy_dev_B.jsonl, OUT/manifest.json (aggregates, revisions, sha256).
 """
@@ -37,7 +38,7 @@ from huggingface_hub import HfApi, hf_hub_download
 from mayaz.data.dedupe import exact_key, minhash_signature
 from mayaz.data.schema import validate_item
 from mayaz.data.sources import convert
-from mayaz.data.v2mix import make_item, smoothed
+from mayaz.data.v2mix import make_item, musique_answer_pool, musique_options, smoothed
 from mayaz.eval.metrics import bucket_of
 from mayaz.text import state_text
 
@@ -216,16 +217,18 @@ def nli(rng: random.Random) -> list[dict]:
 
 def multi_hop_long(rng: random.Random) -> list[dict]:
     rows = _jsonl(RAW / "musique/data/musique_ans_v1.0_dev.jsonl")
+    # answer-like spans: dev's pool alone is too small to length-match distractors; train answers only filter this
+    # row's own n-grams, so no train text enters the proxy
+    pool = {**musique_answer_pool(_jsonl(RAW / "musique/data/musique_ans_v1.0_train.jsonl")),
+            **musique_answer_pool(rows)}
     out = []
     for r in rows:
         if not r.get("answerable", True):
             continue
-        gold = r["answer"].strip()
-        titles = sorted({p["title"].strip() for p in r["paragraphs"] if not p["is_supporting"]} - {gold})
-        if len(titles) < 3:
+        spans = musique_options(r, pool, rng)  # shared with the training block (Fable Q4: no title distractors)
+        if spans is None:
             continue
-        spans = [gold, *rng.sample(titles, 3)]
-        rng.shuffle(spans)
+        gold = r["answer"].strip()
         keys = [f"a{j}" for j in range(4)]
         gk = keys[spans.index(gold)]
         state = "\n\n".join(f"{p['title']}: {p['paragraph_text']}" for p in r["paragraphs"])

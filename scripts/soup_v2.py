@@ -3,7 +3,7 @@ recipe, selected on the proxy dev set's half A and reported on half B.
 
 Usage: python scripts/soup_v2.py CKPT ... --proxy data/proxy_dev --out DIR [--device cpu]
        python scripts/soup_v2.py CKPT_A CKPT_B --proxy data/proxy_dev --out DIR --barrier
-Scores are the proxy selection score (mayaz.proxy: yes/no families by balanced accuracy, Fable Q2).
+Scores are the proxy selection score (mayaz.proxy.selection_score: routing, intent, ordinal, multi-hop).
 Soup: ingredients ranked by their own proxy-A score; each is added only if the uniform average's proxy-A score
 does not drop. Every ingredient must carry the same head_seed (runs/v2 candidates "head_seed"), else the heads are
 not aligned and averaging them is destructive (R6): the script refuses. Proxy B is read once, for the report.
@@ -24,7 +24,7 @@ import torch
 from mayaz.model.decision import HeadConfig, MayaZ
 from mayaz.model.encoder import EncoderConfig
 from mayaz.model.render import RenderConfig, TextEncoder
-from mayaz.proxy import proxy_score
+from mayaz.proxy import selection_score
 from mayaz.train.data import load_items, make_examples
 from mayaz.train.evaluate import predict
 from mayaz.train.soup import average_states
@@ -33,11 +33,11 @@ ALPHAS = (0.0, 0.25, 0.5, 0.75, 1.0)
 
 
 def accuracy(model, half: tuple[list[dict], list], device: str) -> float:
-    """The proxy selection score (mayaz.proxy: yes/no families by balanced accuracy, Fable Q2) of one half."""
+    """The proxy selection score of one half (mayaz.proxy.selection_score: routing, intent, ordinal, multi-hop)."""
     items, examples = half
     probs = predict(model, examples, device, fp16=device.startswith("cuda"))
     correct = {it["id"]: int(int(np.argmax(p)) == e.gold) for it, e, p in zip(items, examples, probs, strict=True)}
-    return proxy_score(items, correct)["score"]
+    return selection_score(items, correct)["score"]
 
 
 def lerp(a: dict, b: dict, alpha: float) -> dict:

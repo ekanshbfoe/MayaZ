@@ -217,9 +217,29 @@ def main() -> None:
     rho = spearman([p for p, _, _ in pts], [j for _, j, _ in pts]) if len(pts) >= 3 else None
     ci = spearman_ci([p for p, _, _ in pts], [j for _, j, _ in pts]) if len(pts) >= 3 else None
     rho_v2 = spearman([p for p, _, _ in pts[:v2_only]], [j for _, j, _ in pts[:v2_only]]) if v2_only >= 3 else None
-    passed = rel >= GATE
+    from mayaz.proxy import SELECTION_FAMILIES
+    sel_cols = np.array([k for k, x in enumerate(fams) if x in SELECTION_FAMILIES])
+    sa, sb = half_scores(pmats, score, sel_cols)
+    rel_sel = mean_sb(sa, sb)
+    sel_boots = []
+    for _ in range(a.n_boot):
+        rows = rng.integers(0, len(pmats), len(pmats))
+        if len(set(rows)) >= 3:
+            sel_boots.append(mean_sb(sa, sb, rows))
+    sel_a = np.array([k for k in col_a if fams[k] in SELECTION_FAMILIES])
+    sel_b = np.array([k for k in col_b if fams[k] in SELECTION_FAMILIES])
+    selection = {"families": list(SELECTION_FAMILIES), "items": len(sel_cols), "split_half": rel_sel,
+                 "ci95_recipe_bootstrap": [float(np.quantile(sel_boots, .025)), float(np.quantile(sel_boots, .975))],
+                 "leave_one_recipe_out": [float(min(x)), float(max(x))] if (x := [
+                     mean_sb(sa, sb, np.array([j for j in range(len(pmats)) if j != i])) for i in range(len(pmats))])
+                 else None,
+                 "fixed_halves_AB": float(_sb([score(v, sel_a) for v in vs], [score(v, sel_b) for v in vs])),
+                 "seed_split": seed_split([m[:, sel_cols] for m in pmats], score=Scorer(
+                     [fams[k] for k in sel_cols], [meta[items[k]]["gold"] for k in sel_cols], binary))}
+    passed = rel_sel >= GATE
     res = {"recipes": len(multi), "runs": sum(len(v) for v in multi.values()), "proxy_items": len(items),
            "score": "mayaz.proxy selection score (yes/no families balanced)",
+           "selection_score": selection,
            "proxy_split_half": rel, "proxy_split_half_mean_of_splits": mean_sb(ha, hb, per_split=True),
            "proxy_split_half_ci95_recipe_bootstrap": [float(np.quantile(boots, .025)), float(np.quantile(boots, .975))],
            "proxy_split_half_leave_one_recipe_out": [float(min(loo)), float(max(loo))],
@@ -231,6 +251,7 @@ def main() -> None:
            "agreement": {"points": len(pts), "spearman": rho, "ci95": ci, "spearman_v2_recipes_only": rho_v2,
                          "detail": [{"runs": n, "proxy": p, "jevbench": j} for p, j, n in pts]},
            "gate": {"reliability": ("PROVISIONAL PASS" if passed else "FAIL"), "threshold": GATE,
+                    "on": "selection score (Gate 0.4 option 1, engineer decision 2026-10-16)",
                     "provisional": "re-verify on Gen A recipes (engineer decision 2026-10-16, Fable Q3)",
                     "agreement": "FAIL" if ci and ci[1] < 0 else "PASS (reported, not gated)"},
            "note": "JevBench numbers are self-run on public items, unofficial; reported only, never used to select"}

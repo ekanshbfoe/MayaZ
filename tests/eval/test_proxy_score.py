@@ -22,3 +22,12 @@ def test_half_filter():
     items = _items()
     correct = {it["id"]: 1 for it in items}
     assert proxy_score(items, correct, "B")["n"] == 10 and proxy_score(items, correct, "A")["score"] == 1.0
+
+
+def test_selection_score_reads_only_the_selection_families():
+    from mayaz.proxy import SELECTION_FAMILIES, selection_score
+    items = _items()  # fact (diagnostic only) + intent (selection)
+    correct = {it["id"]: 0 for it in items if it["meta"]["family"] == "fact"}
+    correct |= {it["id"]: 1 for it in items if it["meta"]["family"] == "intent"}
+    s = selection_score(items, correct)
+    assert "fact" not in SELECTION_FAMILIES and s["score"] == 1.0 and set(s["by_family"]) == {"intent"}

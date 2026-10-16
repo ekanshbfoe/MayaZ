@@ -3,6 +3,26 @@
  "runs": 30,
  "proxy_items": 1500,
  "score": "mayaz.proxy selection score (yes/no families balanced)",
+ "selection_score": {
+  "families": [
+   "intent",
+   "routing",
+   "ordinal",
+   "multi_hop_long"
+  ],
+  "items": 700,
+  "split_half": 0.6091819249942181,
+  "ci95_recipe_bootstrap": [
+   -0.5497573303338563,
+   0.8281169915039864
+  ],
+  "leave_one_recipe_out": [
+   0.34343226890616246,
+   0.6681555019594175
+  ],
+  "fixed_halves_AB": 0.7697437263570506,
+  "seed_split": 0.6522532882562238
+ },
  "proxy_split_half": 0.20159936571296266,
  "proxy_split_half_mean_of_splits": 0.05762092293263994,
  "proxy_split_half_ci95_recipe_bootstrap": [
@@ -177,6 +197,7 @@
  "gate": {
   "reliability": "FAIL",
   "threshold": 0.8,
+  "on": "selection score (Gate 0.4 option 1, engineer decision 2026-10-16)",
   "provisional": "re-verify on Gen A recipes (engineer decision 2026-10-16, Fable Q3)",
   "agreement": "PASS (reported, not gated)"
  },

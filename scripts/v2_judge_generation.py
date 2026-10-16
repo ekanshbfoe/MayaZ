@@ -191,7 +191,8 @@ def calib_dev_recipe(accs_a: list[float], accs_b: list[float]) -> dict:
 
 
 def proxy_score_a(path: Path) -> float | None:
-    """Half-A proxy selection score of one run (scripts/proxy_eval.py output; yes/no families balanced, Fable Q2)."""
+    """Half-A proxy selection score of one run (scripts/proxy_eval.py "score_by_half": routing, intent, ordinal,
+    multi-hop only - Gate 0.4 option 1; the other families are diagnostics and never decide)."""
     if not path.exists():
         return None
     return (json.loads(path.read_text()).get("score_by_half") or {}).get("A")

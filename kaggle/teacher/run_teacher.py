@@ -1,6 +1,7 @@
 """Kaggle job: label MayaZ teacher_requests.jsonl with Kev-4B (open weights, Apache-2.0) on a free GPU.
 
-Inputs (attached private dataset): teacher_requests.jsonl, teacher.py, job.json ({"mode": "pilot"|"full", "n": 500}).
+Inputs (attached private dataset): teacher_requests.jsonl, teacher.py, job.json ({"mode": "pilot"|"full", "n": 500,
+"smoke": N - label the first N rows one by one first and stop on any failure}).
 Outputs (/kaggle/working): teacher_<mode>.jsonl ({row_id, probs, ms}), errors.jsonl, summary.json, server.log.
 """
 import concurrent.futures as cf
@@ -104,6 +105,15 @@ def label(r, attempts=3):
             time.sleep(5 * (a + 1))
     return {"row_id": r["row_id"], "probs": teacher.parse_response(r, resp), "ms": round((time.time() - t) * 1000)}
 
+
+smoke = int(job.get("smoke", 0))
+if smoke:  # smoke test: the first rows one by one; any failure stops the job before the GPU time is spent
+    for r in rows[:smoke]:
+        try:
+            label(r)
+        except Exception as e:
+            raise SystemExit(f"smoke test failed on {r['row_id']}: {e!r}") from None
+    log(f"smoke test passed on {smoke} rows")
 
 out_path = f"{WORK}/teacher_{mode}.jsonl"
 done, errors, t_label = 0, [], time.time()

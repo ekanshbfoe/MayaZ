@@ -29,3 +29,19 @@ def test_spearman_handles_ties_and_order():
 def test_recipe_key_ignores_seed():
     a = {"train_file": "t", "train": {"lr": 1}, "seed": 1}
     assert PG.recipe_key(a) == PG.recipe_key({**a, "seed": 2})
+
+
+def test_scorer_matches_the_proxy_selection_score():
+    from mayaz.proxy import proxy_score
+    rng = np.random.default_rng(0)
+    items = [{"id": f"i{k}", "type": "noul" if k < 30 else "choice", "gold": ("true" if k % 4 else "false")
+              if k < 30 else "a", "meta": {"family": "fact" if k < 30 else "intent", "half": "AB"[k % 2]}}
+             for k in range(70)]
+    v = (rng.random(70) < .6).astype(float)
+    sc = PG.Scorer([it["meta"]["family"] for it in items], [it["gold"] for it in items],
+                   {"fact": True, "intent": False})
+    ref = proxy_score(items, {it["id"]: int(x) for it, x in zip(items, v, strict=True)})["score"]
+    assert abs(sc(v) - ref) < 1e-12
+    cols = np.arange(0, 70, 2)
+    ref_a = proxy_score(items, {it["id"]: int(x) for it, x in zip(items, v, strict=True)}, "A")["score"]
+    assert abs(sc(v, cols) - ref_a) < 1e-12

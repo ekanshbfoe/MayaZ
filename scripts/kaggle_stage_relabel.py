@@ -19,13 +19,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 from pathlib import Path
 
 from mayaz.relabel.requests import build_request, stratified_sample
 
 ROOT = Path(__file__).resolve().parents[1]
-USER = "oceanhave"
+USER = os.environ.get("MAYAZ_KAGGLE_USER", "aclresearch")  # Kaggle account that owns datasets/kernels
 def _ds(mode: str) -> str:
     return f"mayaz-relabel-{mode.lower()}-input"
 PILOT_MODELS = [{"id": "Qwen/Qwen3-14B", "backend": "hf", "quant": "nf4"}]

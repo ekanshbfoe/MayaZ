@@ -7,12 +7,13 @@ Then:  kaggle datasets create (or version) -p data/kaggle/teacher_input
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-USER = "oceanhave"
+USER = os.environ.get("MAYAZ_KAGGLE_USER", "aclresearch")  # Kaggle account that owns datasets/kernels
 DS = "mayaz-teacher-input"
 
 

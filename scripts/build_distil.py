@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -20,7 +21,7 @@ from mayaz.train.data import load_items
 from mayaz.train.distil import distil_items
 
 ROOT = Path(__file__).resolve().parents[1]
-USER = "oceanhave"
+USER = os.environ.get("MAYAZ_KAGGLE_USER", "aclresearch")  # Kaggle account that owns datasets/kernels
 
 
 def read_logits(path: Path) -> dict[str, dict]:

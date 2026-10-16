@@ -3,10 +3,10 @@
 Usage: python scripts/kaggle_stage_proxy.py --list runs/proxy_models_ordered.txt [--workers 4] [--shard N]
 Builds the private dataset folder data/kaggle/proxy_dev (code/src, code/scripts/proxy_eval.py, proxy/*.jsonl) and the
 kernel folder data/kaggle/proxy_sweep (enable_gpu false). --shard N: N separate CPU kernels instead,
-data/kaggle/proxy_sweep_s<i> -> oceanhave/mayaz-proxy-sweep-s<i>, models dealt round-robin in list order (so the
+data/kaggle/proxy_sweep_s<i> -> <user>/mayaz-proxy-sweep-s<i>, models dealt round-robin in list order (so the
 larger V1 models land in different shards), each attaching only the training kernels its models come from; the
 assignment is written to data/kaggle/proxy_shards.json for scripts/merge_proxy_shards.py. V2 runs are read from their
-training kernels' outputs (runs/<v2gen_gN|v2train_gN> -> oceanhave/mayaz-v2-<gen|train>-gN), V1 from mayaz-jevbench-
+training kernels' outputs (runs/<v2gen_gN|v2train_gN> -> <user>/mayaz-v2-<gen|train>-gN), V1 from mayaz-jevbench-
 input, as served: fp32 for 17M/32M, int8+embed8 for 68M (server/app/models.json).
 Then:  kaggle datasets create|version -p data/kaggle/proxy_dev -r zip
        kaggle kernels push -p data/kaggle/proxy_sweep      (or each data/kaggle/proxy_sweep_s<i>)
@@ -15,12 +15,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-USER = "oceanhave"
+USER = os.environ.get("MAYAZ_KAGGLE_USER", "aclresearch")  # Kaggle account that owns datasets/kernels
 DS = "mayaz-proxy-dev"
 PIP = ["onnxruntime==1.23.2", "tokenizers==0.23.3"]
 V1 = {"v1-17m": "**/release/mayaz-17m/mayaz_fp32.onnx", "v1-32m": "**/release/mayaz-32m/mayaz_fp32.onnx",

@@ -17,11 +17,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-USER = "oceanhave"
+USER = os.environ.get("MAYAZ_KAGGLE_USER", "aclresearch")  # Kaggle account that owns datasets/kernels
 CODE_DS = "mayaz-code"
 JOBS = {"smoke": {"epochs": 1, "max_steps": 200, "eval_every": 10**9},
         "full": {"epochs": 3, "eval_every": 20_000},

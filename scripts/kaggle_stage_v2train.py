@@ -10,11 +10,12 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-USER = "oceanhave"
+USER = os.environ.get("MAYAZ_KAGGLE_USER", "aclresearch")  # Kaggle account that owns datasets/kernels
 BACKBONE = "jhu-clsp/ettin-encoder-17m"
 # R17: Step 0 is only reproducible on a fixed backbone; this commit trained g1-g9 (repo unchanged since 2025-07-16)
 BACKBONE_REVISION = "987607455c61e7a5bbc85f7758e0512ea6d0ae4c"

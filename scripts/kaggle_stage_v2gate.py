@@ -1,7 +1,7 @@
 """Stage a V2 gate kernel on Kaggle (CPU only): Gate 1 + JevBench (Gate 2) for one or more 17M candidates.
 
 Usage: python scripts/kaggle_stage_v2gate.py --name m0 --cand m0=mayaz-jevbench-input/release [--cand ...]
-           [--kernel-source oceanhave/mayaz-v2-train-g1] [--dataset-source mayaz-jevbench-input] [--limit N]
+           [--kernel-source <user>/mayaz-v2-train-g1] [--dataset-source mayaz-jevbench-input] [--limit N]
            [--no-jevbench] [--code]
 --cand CID=GLOB: a glob under /kaggle/input whose mayaz-17m/ folder is the candidate's release (the M0 release, or
 cands/<cid> in a training kernel's output). --code also (re)builds the private code dataset mayaz-v2-code
@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-USER = "oceanhave"
+USER = os.environ.get("MAYAZ_KAGGLE_USER", "aclresearch")  # Kaggle account that owns datasets/kernels
 CODE_DS = "mayaz-v2-code"
 PIP = ["onnxruntime==1.23.2", "tokenizers==0.23.3", "fastapi==0.141.1", "uvicorn==0.52.4"]
 JEVBENCH_SHA = "7625ecb1b075cfe4d09d34141d353325825eea1d"

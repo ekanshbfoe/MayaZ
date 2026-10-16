@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -30,7 +31,8 @@ def main() -> None:
             if (src / f).exists() and not (tag == "v1" and f == "train_gen.jsonl"):
                 shutil.copyfile(src / f, out / tag / f)
     (out / "dataset-metadata.json").write_text(json.dumps(
-        {"title": "mayaz-v2", "id": "oceanhave/mayaz-v2", "licenses": [{"name": "other"}], "isPrivate": True}))
+        {"title": "mayaz-v2", "id": f"{os.environ.get('MAYAZ_KAGGLE_USER', 'aclresearch')}/mayaz-v2",
+         "licenses": [{"name": "other"}], "isPrivate": True}))
     print(sorted(str(p.relative_to(out)) for p in out.rglob("*.jsonl")))
 
 

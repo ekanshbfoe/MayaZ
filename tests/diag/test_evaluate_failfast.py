@@ -74,4 +74,4 @@ def test_stager_continuation_attaches_every_earlier_part():
     spec.loader.exec_module(st)
     name, job = st.continuation("e2:2")
     assert name == "e2c2" and job["part"] == 2 and job["budget_s"] == 11 * 3600
-    assert job["kernels"] == [st.K0, "oceanhave/mayaz-v2diag-e2", "oceanhave/mayaz-v2diag-e2c1"]
+    assert job["kernels"] == [st.K0, f"{st.USER}/mayaz-v2diag-e2", f"{st.USER}/mayaz-v2diag-e2c1"]

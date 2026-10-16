@@ -1,0 +1,37 @@
+{
+ "beta": -1.25,
+ "objective": "balanced accuracy on proxy A noul, pooled over releases",
+ "releases": [
+  "g5-h3-e6",
+  "g6-h3-lr1",
+  "g7-rep-s2",
+  "g7-rep-s3",
+  "g7-rep-s4"
+ ],
+ "n_A": 190,
+ "n_B": 160,
+ "A": {
+  "bal_acc_0": 0.470890681854137,
+  "bal_acc_beta": 0.5171491852554976
+ },
+ "B": {
+  "acc_0": 0.5125,
+  "acc_beta": 0.7125,
+  "bal_acc_0": 0.5437449556093624,
+  "bal_acc_beta": 0.5152542372881356,
+  "yes_rate_0": 0.455,
+  "yes_rate_beta": 0.9225,
+  "gold_yes_rate": 0.7375,
+  "paired_gain_per_release": {
+   "items": 32.0,
+   "mean": 0.2,
+   "ci95": [
+    0.155,
+    0.245
+   ]
+  }
+ },
+ "verdict": "REJECT: ship beta = 0 (no post-hoc shift)",
+ "finding": "The fitted shift goes TOWARD yes (beta -1.25; B yes-rate .455 -> .923 vs gold .738). Pre-registered objective (balanced accuracy) improves on A (.471 -> .517) but drops on B (.544 -> .515): it does not transfer. B plain accuracy +20 pt (+32 of 160 items per seed) is only the 74%-yes gold prior being copied, the trap the objective excludes. Balanced accuracy is near chance on both halves, so this is a discrimination problem, not a prior offset; M1 is not yes-biased here (it under-says yes on HelpSteer2 adequacy, yes-rate .18-.51 vs gold .81). Consistent with Fable R20.",
+ "next": "fix on the training side: adequacy/fact discrimination (Phase 1 Kev-4B labels on HelpSteer2, judgement pool)"
+}

@@ -21,7 +21,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-USER = os.environ.get("MAYAZ_KAGGLE_USER", "aclresearch")  # Kaggle account that owns datasets/kernels
+USER = os.environ.get("MAYAZ_KAGGLE_USER", "oceanhave")  # Kaggle account that owns datasets/kernels
 PIP = ["onnxruntime==1.23.2", "tokenizers==0.23.3"]
 K0 = f"{USER}/mayaz-v2diag-k0"
 BUDGET_S = 11 * 3600

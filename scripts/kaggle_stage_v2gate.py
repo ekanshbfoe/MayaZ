@@ -18,7 +18,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-USER = os.environ.get("MAYAZ_KAGGLE_USER", "aclresearch")  # Kaggle account that owns datasets/kernels
+USER = os.environ.get("MAYAZ_KAGGLE_USER", "oceanhave")  # Kaggle account that owns datasets/kernels
 CODE_DS = "mayaz-v2-code"
 PIP = ["onnxruntime==1.23.2", "tokenizers==0.23.3", "fastapi==0.141.1", "uvicorn==0.52.4"]
 JEVBENCH_SHA = "7625ecb1b075cfe4d09d34141d353325825eea1d"

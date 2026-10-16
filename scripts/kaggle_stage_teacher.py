@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-USER = os.environ.get("MAYAZ_KAGGLE_USER", "aclresearch")  # Kaggle account that owns datasets/kernels
+USER = os.environ.get("MAYAZ_KAGGLE_USER", "oceanhave")  # Kaggle account that owns datasets/kernels
 DS = "mayaz-teacher-input"
 
 
@@ -37,6 +37,7 @@ def main(mode: str, n: int = 500, dtype: str = "fp16", requests: str = "data/int
     (k / "kernel-metadata.json").write_text(json.dumps({
         "id": f"{USER}/mayaz-teacher-{name}", "title": f"mayaz-teacher-{name}", "code_file": "run_teacher.py",
         "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": True,
+        "machine_shape": "NvidiaTeslaT4",  # 2x T4; without it a new account gets no GPU (enable_gpu alone is ignored)
         "enable_internet": True, "dataset_sources": [f"{USER}/{DS}"], "competition_sources": [],
         "kernel_sources": [], "model_sources": []}, indent=1))
     print(f"staged {name} ({mode}, {requests}): {ds} and {k}")

@@ -21,7 +21,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-USER = os.environ.get("MAYAZ_KAGGLE_USER", "aclresearch")  # Kaggle account that owns datasets/kernels
+USER = os.environ.get("MAYAZ_KAGGLE_USER", "oceanhave")  # Kaggle account that owns datasets/kernels
 DS = "mayaz-proxy-dev"
 PIP = ["onnxruntime==1.23.2", "tokenizers==0.23.3"]
 V1 = {"v1-17m": "**/release/mayaz-17m/mayaz_fp32.onnx", "v1-32m": "**/release/mayaz-32m/mayaz_fp32.onnx",

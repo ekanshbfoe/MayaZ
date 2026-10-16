@@ -22,7 +22,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-USER = os.environ.get("MAYAZ_KAGGLE_USER", "aclresearch")  # Kaggle account that owns datasets/kernels
+USER = os.environ.get("MAYAZ_KAGGLE_USER", "oceanhave")  # Kaggle account that owns datasets/kernels
 CODE_DS = "mayaz-code"
 JOBS = {"smoke": {"epochs": 1, "max_steps": 200, "eval_every": 10**9},
         "full": {"epochs": 3, "eval_every": 20_000},

@@ -114,3 +114,12 @@ def test_robust_scale_ignores_one_bimodal_seed():
 def test_failure_rate_counts_seeds_beyond_the_threshold():
     assert G.failure_rate([0.18, 0.47, 0.20, 0.46], 0.40) == 0.5
     assert G.failure_rate([0.18, 0.20], 0.40) == 0.0
+
+
+def test_robust_scale_applies_the_small_sample_mad_correction():
+    # Croux & Rousseeuw (1992): MAD under-estimates sigma at small n; n = 4 needs x 1.363
+    g = [0.10, 0.12, 0.14, 0.16]
+    import numpy as np
+    raw = 1.4826 * float(np.median([abs(x - np.median(g)) for x in g]))
+    assert abs(G.robust_scale([g]) - raw * 1.363) < 1e-12
+    assert abs(G.mad_small_sample(20) - 20 / 19.2) < 1e-12

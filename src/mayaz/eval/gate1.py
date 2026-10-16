@@ -220,14 +220,24 @@ def seed_floor(items: list[dict], preds_as: list[dict]) -> dict[str, float]:
     return {s: float(np.std([e[s]["error"] for e in errs], ddof=1) * np.sqrt(1 + 1 / k)) for s in errs[0]}
 
 
+# small-sample bias corrections for the MAD (Croux & Rousseeuw 1992); n > 9: n / (n - 0.8)
+MAD_SMALL_N = {2: 1.196, 3: 1.495, 4: 1.363, 5: 1.206, 6: 1.200, 7: 1.140, 8: 1.129, 9: 1.107}
+
+
+def mad_small_sample(n: int) -> float:
+    return MAD_SMALL_N.get(n, n / (n - 0.8))
+
+
 def robust_scale(groups: list[list[float]]) -> float:
-    """Per-seed spread from several recipes' seed errors: 1.4826 x MAD around each recipe's own median, pooled by
-    the recipes' (S - 1) (R15: a bimodal slice, e.g. one collapsed seed, must not inflate the floor)."""
+    """Per-seed spread from several recipes' seed errors: 1.4826 x MAD around each recipe's own median with the
+    small-sample correction (Fable P7: uncorrected it is 20-30 % tight at 4-5 seeds), pooled by the recipes' (S - 1)
+    (R15: a bimodal slice, e.g. one collapsed seed, must not inflate the floor)."""
     num = den = 0.0
     for g in groups:
         if len(g) >= 2:
             med = float(np.median(g))
-            num += 1.4826 * float(np.median([abs(x - med) for x in g])) * (len(g) - 1)
+            mad = 1.4826 * float(np.median([abs(x - med) for x in g])) * mad_small_sample(len(g))
+            num += mad * (len(g) - 1)
             den += len(g) - 1
     return num / den if den else 0.0
 

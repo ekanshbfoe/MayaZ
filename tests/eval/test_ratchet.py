@@ -98,3 +98,20 @@ def test_stability_compares_collapse_counts_at_the_candidate_seed_count():
     boot["injection"]["errors_a"] = [0.1, 0.11, 0.12, 0.1, 0.1]  # baseline never collapses: none allowed
     boot["injection"]["errors_b"] = [0.027, 0.1, 0.223, 0.807]
     assert R.judge_stability(boot)["status"] == "FAIL"
+
+
+def test_anchor_bound_is_tighter_for_recipe_means(tmp_path):
+    import json
+
+    def run(name, correct):
+        d = tmp_path / name
+        d.mkdir()
+        (d / "results.jsonl").write_text("".join(json.dumps({"task_id": f"t{i}", "correct": c}) + "\n"
+                                                 for i, c in enumerate(correct)))
+        return d
+    best = run("best", [True] * 120 + [False] * 111)
+    b1 = run("b1", [True] * 112 + [False] * 119)  # about -3.5 pt vs best-ever
+    b2 = run("b2", [True] * 112 + [False] * 119)
+    r = R.judge_anchor([best], [b1, b2])
+    assert r["rule"].startswith("vs best-ever run (recipe mean)") and "-3.0" in r["rule"]
+    assert R.judge_anchor([best], [b1])["rule"].endswith("-6.5 pt")  # a single run keeps the G2 width

@@ -34,6 +34,7 @@ JEV = "Self-run on JevBench public items, unofficial; used for V2 model selectio
 DEFAULT_FLOOR = 0.01
 RSS_MB = 400.0
 JEV_MIN_LO = -0.065
+ANCHOR_MIN_LO = -0.03  # recipe mean (>= 2 runs) vs the best-ever run(s): paired CI is about +-3 pt (Fable P6)
 
 
 def _jsonl(p: Path) -> list[dict]:
@@ -114,8 +115,14 @@ def judge_stability(boot: dict) -> dict:
 
 def judge_anchor(anchor: list[Path], b: list[Path]) -> dict:
     """R16 drift guard: the candidate may not regress against the best-ever model's JevBench run(s) either, paired per
-    item like G2 (a fixed-number anchor would carry the full binomial width, about +-6.5 pt, and fail at parity)."""
+    item like G2 (a fixed-number anchor would carry the full binomial width, about +-6.5 pt, and fail at parity).
+    A recipe mean (>= 2 runs) has a paired CI of about +-3 pt, so it is held to -3 pt (Fable P6); one run keeps the
+    G2 width."""
     r = judge_jev(anchor if len(anchor) > 1 else anchor[0], b if len(b) > 1 else b[0])
+    if len(b) >= 2:
+        lo = r["ci95"][0] if "ci95" in r else float("-inf")
+        return {**r, "status": "PASS" if lo > ANCHOR_MIN_LO else "FAIL",
+                "rule": f"vs best-ever run (recipe mean): CI lower bound > {ANCHOR_MIN_LO * 100:+.1f} pt"}
     return {**r, "rule": f"vs best-ever run: CI lower bound > {JEV_MIN_LO * 100:+.1f} pt"}
 
 

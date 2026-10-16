@@ -33,6 +33,9 @@ def stage_data(only: set[str] | None = None) -> None:
     trains = sorted(p.name for p in (ROOT / "data/mayaz_v2_17m").glob("train*.jsonl"))
     for f in [*(t for t in trains if only is None or t in only), "calib_dev.jsonl"]:
         shutil.copy(ROOT / "data/mayaz_v2_17m" / f, d / f)
+        rep = ROOT / "data/mayaz_v2_17m" / f"report_{f.removesuffix('.jsonl')}.json"
+        if rep.exists():  # the build report of each staged train file (counts, sha256, licences)
+            shutil.copy(rep, d / rep.name)
     shutil.copy(ROOT / "data/mayaz_v2_17m/report.json", d / "v2_17m_report.json")
     (d / "dataset-metadata.json").write_text(json.dumps(
         {"title": "MayaZ v2 17m data", "id": f"{USER}/mayaz-v2-17m-data", "licenses": [{"name": "other"}],

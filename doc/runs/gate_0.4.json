@@ -1,0 +1,128 @@
+{
+ "recipes": 9,
+ "runs": 30,
+ "proxy_items": 1500,
+ "proxy_split_half": 0.8098597658833934,
+ "proxy_seed_split": 0.26750464480899516,
+ "jevbench_split_half_same_recipes": 0.34662164646884974,
+ "jevbench_seed_split_same_recipes": 0.8195611628577693,
+ "agreement": {
+  "points": 11,
+  "spearman": 0.39090909090909093,
+  "ci95": [
+   -0.3429305740987984,
+   0.9248826291079812
+  ],
+  "detail": [
+   {
+    "runs": [
+     "g5-h3-e6",
+     "g6-h3-lr1",
+     "g7-rep-s2",
+     "g7-rep-s4",
+     "g7-rep-s3"
+    ],
+    "proxy": 0.5130666666666667,
+    "jevbench": 0.41818181818181815
+   },
+   {
+    "runs": [
+     "g6-h3-lr2",
+     "g7-lr2-s2",
+     "g7-lr2-s1",
+     "g8-h3-s3",
+     "g8-h3-s4"
+    ],
+    "proxy": 0.5065333333333333,
+    "jevbench": 0.4545454545454546
+   },
+   {
+    "runs": [
+     "g7-lr3-s1",
+     "g7-lr3-s2",
+     "g7-lr3-s0"
+    ],
+    "proxy": 0.5128888888888888,
+    "jevbench": 0.45310245310245306
+   },
+   {
+    "runs": [
+     "g8-k2-s1",
+     "g8-k2-s0"
+    ],
+    "proxy": 0.5346666666666666,
+    "jevbench": 0.4523809523809524
+   },
+   {
+    "runs": [
+     "g8-k4-s1",
+     "g8-k4-s0"
+    ],
+    "proxy": 0.538,
+    "jevbench": 0.4696969696969697
+   },
+   {
+    "runs": [
+     "g8-k3-s1",
+     "g8-k3-s0"
+    ],
+    "proxy": 0.5223333333333333,
+    "jevbench": 0.42857142857142855
+   },
+   {
+    "runs": [
+     "g9-lr2band-s1",
+     "g9-lr2band-s3",
+     "g9-lr2band-s2",
+     "g9-lr2band-s0"
+    ],
+    "proxy": 0.5168333333333334,
+    "jevbench": 0.43506493506493504
+   },
+   {
+    "runs": [
+     "g9-lr15-s1",
+     "g9-lr15-s2",
+     "g9-lr15-s0",
+     "g9-lr15-s3"
+    ],
+    "proxy": 0.5253333333333333,
+    "jevbench": 0.4383116883116883
+   },
+   {
+    "runs": [
+     "v1-17m"
+    ],
+    "proxy": 0.5013333333333333,
+    "jevbench": 0.42424242424242425
+   },
+   {
+    "runs": [
+     "v1-32m"
+    ],
+    "proxy": 0.5713333333333334,
+    "jevbench": 0.43722943722943725
+   },
+   {
+    "runs": [
+     "v1-68m"
+    ],
+    "proxy": 0.5693333333333334,
+    "jevbench": 0.49783549783549785
+   }
+  ]
+ },
+ "gate": {
+  "reliability": "PASS",
+  "threshold": 0.8,
+  "agreement": "PASS (reported, not gated)"
+ },
+ "note": "JevBench numbers are self-run on public items, unofficial; reported only, never used to select",
+ "seed_noise": {
+  "within_recipe_seed_sd": 0.0156,
+  "sd_of_recipe_means": 0.011,
+  "mean_seeds_per_recipe": 3.3
+ },
+ "kaggle_parity": "12 models scored both locally and on Kaggle CPU: 0 item differences",
+ "reading": "Item sampling is no longer the bottleneck (split-half .81 vs JevBench .35 on the same recipes); seed noise is (seed-split .27): across g1-g9 the recipe differences (SD 1.1 pt) are smaller than one seed's spread (1.6 pt)."
+}

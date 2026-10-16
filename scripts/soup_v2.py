@@ -3,10 +3,11 @@ recipe, selected on the proxy dev set's half A and reported on half B.
 
 Usage: python scripts/soup_v2.py CKPT ... --proxy data/proxy_dev --out DIR [--device cpu]
        python scripts/soup_v2.py CKPT_A CKPT_B --proxy data/proxy_dev --out DIR --barrier
-Soup: ingredients ranked by their own proxy-A accuracy; each is added only if the uniform average's proxy-A accuracy
+Scores are the proxy selection score (mayaz.proxy: yes/no families by balanced accuracy, Fable Q2).
+Soup: ingredients ranked by their own proxy-A score; each is added only if the uniform average's proxy-A score
 does not drop. Every ingredient must carry the same head_seed (runs/v2 candidates "head_seed"), else the heads are
 not aligned and averaging them is destructive (R6): the script refuses. Proxy B is read once, for the report.
---barrier: accuracy on proxy A along the straight line between two checkpoints, alpha in {0, .25, .5, .75, 1};
+--barrier: score on proxy A along the straight line between two checkpoints, alpha in {0, .25, .5, .75, 1};
 barrier = mean(endpoints) - min(interior points). Gen A's soup gate: barrier < 1 pt at alpha 0.5.
 Temperatures are not inherited: refit them on the soup's exported ONNX logits before release.
 Outputs: soup.pt + soup.json, or barrier.json.
@@ -23,6 +24,7 @@ import torch
 from mayaz.model.decision import HeadConfig, MayaZ
 from mayaz.model.encoder import EncoderConfig
 from mayaz.model.render import RenderConfig, TextEncoder
+from mayaz.proxy import proxy_score
 from mayaz.train.data import load_items, make_examples
 from mayaz.train.evaluate import predict
 from mayaz.train.soup import average_states
@@ -30,9 +32,12 @@ from mayaz.train.soup import average_states
 ALPHAS = (0.0, 0.25, 0.5, 0.75, 1.0)
 
 
-def accuracy(model, examples, device: str) -> float:
+def accuracy(model, half: tuple[list[dict], list], device: str) -> float:
+    """The proxy selection score (mayaz.proxy: yes/no families by balanced accuracy, Fable Q2) of one half."""
+    items, examples = half
     probs = predict(model, examples, device, fp16=device.startswith("cuda"))
-    return float(np.mean([int(np.argmax(p)) == e.gold for e, p in zip(examples, probs, strict=True)]))
+    correct = {it["id"]: int(int(np.argmax(p)) == e.gold) for it, e, p in zip(items, examples, probs, strict=True)}
+    return proxy_score(items, correct)["score"]
 
 
 def lerp(a: dict, b: dict, alpha: float) -> dict:
@@ -53,7 +58,8 @@ def main() -> None:
     cks = [torch.load(p, map_location="cpu", weights_only=False) for p in a.ckpts]
     rcfg = RenderConfig.from_dict(cks[0].get("render"))
     tok = TextEncoder()
-    half_a = make_examples(load_items(Path(a.proxy) / "proxy_dev_A.jsonl"), tok, rcfg)
+    items_a = load_items(Path(a.proxy) / "proxy_dev_A.jsonl")
+    half_a = (items_a, make_examples(items_a, tok, rcfg))
     model = MayaZ(EncoderConfig(**cks[0]["enc_cfg"]), HeadConfig(**cks[0]["head_cfg"])).to(a.device)
 
     def score(state, examples=half_a):
@@ -84,7 +90,8 @@ def main() -> None:
             kept.append((acc, path, ck))
             best = cand
     state = average_states([c["model"] for _, _, c in kept])
-    half_b = make_examples(load_items(Path(a.proxy) / "proxy_dev_B.jsonl"), tok, rcfg)
+    items_b = load_items(Path(a.proxy) / "proxy_dev_B.jsonl")
+    half_b = (items_b, make_examples(items_b, tok, rcfg))
     report_b = score(state, half_b)  # read once, after selection
     torch.save({"model": state, "enc_cfg": cks[0]["enc_cfg"], "head_cfg": cks[0]["head_cfg"],
                 "render": cks[0].get("render"), "cand": cks[0].get("cand"),

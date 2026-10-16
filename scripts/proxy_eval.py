@@ -5,7 +5,9 @@ Usage: python scripts/proxy_eval.py --proxy data/proxy_dev --release DIR[,DIR...
 Each release DIR holds mayaz_fp32.onnx, tokenizer.json and (V2) render.json, like the server's tier folder. The item
 is rendered exactly as the server renders it (render.json when present, else the V1 default), argmax of the logits
 is the prediction (temperatures do not change argmax). K is at most 8 in the proxy, so no tournament is involved.
-Writes OUT/<name>.json: {"name", "n", "accuracy", "by_family", "by_half", "correct": {item_id: 0/1}}. Models already
+Writes OUT/<name>.json: {"name", "n", "score", "score_by_half", "score_by_family", "accuracy", "by_family", "by_half",
+"correct": {item_id: 0/1}}. "score" (mayaz.proxy.proxy_score: yes/no families by balanced accuracy, Fable Q2) is the
+selection number; plain accuracy is kept for reference. Models already
 scored are skipped; before every item the run pauses while the CPU is at or above --max-temp degrees C.
 """
 from __future__ import annotations
@@ -19,6 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from mayaz.model.render import RenderConfig, TextEncoder, collate, render_item
+from mayaz.proxy import proxy_score
 from mayaz.runtime import Session
 
 
@@ -53,7 +56,11 @@ def score(release: Path, items: list[dict], threads: int, max_temp: float = 68.0
     for it in items:
         fam[it["meta"]["family"]].append(correct[it["id"]])
         half[it["meta"]["half"]].append(correct[it["id"]])
-    return {"n": len(items), "accuracy": float(np.mean(list(correct.values()))),
+    full = proxy_score(items, correct)
+    return {"n": len(items), "score": full["score"],
+            "score_by_half": {h: proxy_score(items, correct, h)["score"] for h in sorted(half)},
+            "score_by_family": {f: v["score"] for f, v in full["by_family"].items()},
+            "accuracy": float(np.mean(list(correct.values()))),
             "by_family": {k: float(np.mean(v)) for k, v in sorted(fam.items())},
             "by_half": {k: float(np.mean(v)) for k, v in sorted(half.items())}, "correct": correct}
 
@@ -79,7 +86,8 @@ def main() -> None:
         t = time.time()
         res = {"name": name, "release": str(rel), **score(rel, items, a.threads, a.max_temp)}
         dest.write_text(json.dumps(res))
-        print(json.dumps({"name": name, "accuracy": round(res["accuracy"], 4), "s": round(time.time() - t)}),
+        print(json.dumps({"name": name, "score": round(res["score"], 4), "accuracy": round(res["accuracy"], 4),
+                          "s": round(time.time() - t)}),
               flush=True)
 
 

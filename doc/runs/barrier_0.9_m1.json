@@ -1,0 +1,41 @@
+{
+ "ckpts": [
+  "runs/v2gen_g7/gen/cands/g7-rep-s2/ckpt.pt",
+  "runs/v2gen_g7/gen/cands/g7-rep-s3/ckpt.pt"
+ ],
+ "head_seeds": [
+  null,
+  null
+ ],
+ "curve": [
+  {
+   "alpha": 0.0,
+   "proxy_A": 0.49387755102040815
+  },
+  {
+   "alpha": 0.25,
+   "proxy_A": 0.49387755102040815
+  },
+  {
+   "alpha": 0.5,
+   "proxy_A": 0.5006802721088436
+  },
+  {
+   "alpha": 0.75,
+   "proxy_A": 0.4993197278911565
+  },
+  {
+   "alpha": 1.0,
+   "proxy_A": 0.49387755102040815
+  }
+ ],
+ "barrier": 0.0,
+ "selection": "proxy half A",
+ "n_proxy_A": 735,
+ "gate": {
+  "rule": "barrier < 1 pt at alpha 0.5 (Gen A soup gate)",
+  "status": "PASS"
+ },
+ "finding": "No barrier between two M1-recipe seeds with UNALIGNED heads (head rel-diff ~1.41, independent inits; encoder rel-diff ~0.08): the midpoint scores +0.7 pt over both endpoints (one item at 735 is 0.14 pt). Torch scoring path checked against ONNX: identical on a 147-item subset (0.537 both).",
+ "implication": "head_seed alignment is kept as a cheap safeguard, but is not required for this recipe at lr 1e-4"
+}

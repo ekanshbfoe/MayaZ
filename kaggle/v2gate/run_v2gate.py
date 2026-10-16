@@ -5,8 +5,9 @@ gate1/suites/*.jsonl) and candidate releases: either a release dataset (release/
 output of a V2 training kernel (cands/<cid>/mayaz-17m/: served ONNX, tokenizer.json, temperatures.json).
 Per candidate: (1) Gate 1 predictions through the shipped server path (scripts/v2diag_evaluate.py, ONNX Runtime CPU,
 one thread per worker, preflight first); (2) Gate 2: JevBench public 231, setting C (one CPU thread), with VmHWM
-sampled. Outputs /kaggle/working/{gate1/<cid>/preds_*.jsonl, jevbench/<cid>/mayaz-17m-C/, job.log}; the ratchet
-(scripts/ratchet.py) runs on them afterwards. JevBench lines carry "Self-run on JevBench public items, unofficial".
+sampled; (3) proxy dev set score (scripts/proxy_eval.py, Fable Q1). Outputs /kaggle/working/{gate1/<cid>/preds_*.jsonl,
+jevbench/<cid>/mayaz-17m-C/, proxy/<cid>.json, job.log}; the ratchet (scripts/ratchet.py) runs on them afterwards.
+JevBench lines carry "Self-run on JevBench public items, unofficial".
 """
 import glob
 import json
@@ -71,6 +72,12 @@ for cid, rel in cands.items():
     if JOB.get("jevbench"):
         sh(f"{sys.executable} {code}/scripts/jevbench_run.py --tier mayaz-17m --setting C --release {rel} "
            f"--jevbench {JB} --out-root {WORK}/jevbench/{cid}", env=env)
+    # Fable Q1: proxy dev score per candidate (written as proxy/<cid>.json; selection = half A)
+    os.makedirs(f"{WORK}/proxy_rel", exist_ok=True)
+    if not os.path.exists(f"{WORK}/proxy_rel/{cid}"):
+        os.symlink(f"{rel}/mayaz-17m", f"{WORK}/proxy_rel/{cid}")
+    sh(f"{sys.executable} {code}/scripts/proxy_eval.py --proxy {code}/proxy --release {WORK}/proxy_rel/{cid} "
+       f"--out {WORK}/proxy --threads 1 --max-temp 1000", env=env)
 json.dump({"job": JOB, "candidates": cands, "seconds": round(time.time() - T0, 1)},
           open(f"{WORK}/v2gate_run.json", "w"), indent=1)
 log("done")

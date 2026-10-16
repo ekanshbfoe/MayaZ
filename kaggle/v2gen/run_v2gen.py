@@ -10,9 +10,9 @@ and mayaz-v2-17m-data. Speed comes only from scheduling; the evaluation is uncha
     best/ with the noise floor), on the CPU cores the trainers leave free.
 Pre-flight as in run_v2train.py (GPU, renderer/loss/aux tests, 30-step smoke candidate). GPU utilisation is sampled
 every 30 s into gpu_util.csv to size the next generation.
-Outputs (/kaggle/working): gen/cands/<cid>/..., gen/generation.json, gate1/<cid>/, jevbench/<cid>/, ratchet/<cid>.json,
-timeline.json, logs. The local judge (scripts/v2_judge_generation.py --ratchet-dir) reuses ratchet/ when its
-"against" id matches research/v2-17m/best.json.
+Outputs (/kaggle/working): gen/cands/<cid>/..., gen/generation.json, gate1/<cid>/, jevbench/<cid>/, proxy/<cid>.json
+(proxy dev score, Fable Q1), ratchet/<cid>.json, timeline.json, logs. The local judge
+(scripts/v2_judge_generation.py --ratchet-dir) reuses ratchet/ when its "against" id matches research/v2-17m/best.json.
 """
 import glob
 import json
@@ -133,6 +133,9 @@ def gate(cid, cand, workers):
         # thousands of per-item raw files make the output download slow; one archive per candidate instead
         for raw in glob.glob(f"{WORK}/jevbench/{cid}/*/raw"):
             sh(f"tar czf {raw}.tgz -C {os.path.dirname(raw)} raw && rm -rf {raw}", lf, check=False)
+    if not rc:  # Fable Q1: proxy dev score (selection = half A); the judge refuses to promote a recipe without it
+        sh(f"{to} {PY} {CODE}/scripts/proxy_eval.py --proxy {CODE}/proxy --release {rel}/mayaz-17m "
+           f"--out {WORK}/proxy --threads 1 --max-temp 1000", lf, genv, check=False)
     preds = f"{WORK}/gate1/{cid}/preds_mayaz-17m_s0.jsonl"
     if not rc and cand.get("targets") and not JOB.get("by_recipe") and os.path.exists(f"{best}/gate1_preds.jsonl"):
         os.makedirs(f"{WORK}/ratchet", exist_ok=True)

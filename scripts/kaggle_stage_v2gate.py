@@ -5,7 +5,7 @@ Usage: python scripts/kaggle_stage_v2gate.py --name m0 --cand m0=mayaz-jevbench-
            [--no-jevbench] [--code]
 --cand CID=GLOB: a glob under /kaggle/input whose mayaz-17m/ folder is the candidate's release (the M0 release, or
 cands/<cid> in a training kernel's output). --code also (re)builds the private code dataset mayaz-v2-code
-(src, server/app, the evaluation scripts, data/gate1/suites).
+(src, server/app, the evaluation scripts, data/gate1/suites, data/proxy_dev halves).
 Then:  kaggle datasets create|version -p data/kaggle/v2_code -r zip    (with --code)
        kaggle kernels push -p data/kaggle/v2gate_<name>
 """
@@ -22,7 +22,7 @@ CODE_DS = "mayaz-v2-code"
 PIP = ["onnxruntime==1.23.2", "tokenizers==0.23.3", "fastapi==0.141.1", "uvicorn==0.52.4"]
 JEVBENCH_SHA = "7625ecb1b075cfe4d09d34141d353325825eea1d"
 SCRIPTS = ("v2diag_evaluate.py", "jevbench_run.py", "jevbench_report.py", "train.py", "export_onnx.py",
-           "fit_temperatures.py", "run_v2_candidates.py", "ratchet.py")
+           "fit_temperatures.py", "run_v2_candidates.py", "ratchet.py", "proxy_eval.py")
 
 
 def build_code(out: Path) -> None:
@@ -38,6 +38,9 @@ def build_code(out: Path) -> None:
     shutil.copytree(ROOT / "tests", out / "code/tests", ignore=ignore)
     shutil.copy(ROOT / "pyproject.toml", out / "code/pyproject.toml")
     shutil.copytree(ROOT / "data/gate1/suites", out / "code/gate1/suites")
+    (out / "code/proxy").mkdir()
+    for h in ("A", "B"):  # Fable Q1: every gated run is scored on the proxy dev set (selection: half A)
+        shutil.copy(ROOT / f"data/proxy_dev/proxy_dev_{h}.jsonl", out / f"code/proxy/proxy_dev_{h}.jsonl")
     (out / "dataset-metadata.json").write_text(json.dumps(
         {"title": "MayaZ v2 code", "id": f"{USER}/{CODE_DS}", "licenses": [{"name": "other"}], "isPrivate": True}))
 

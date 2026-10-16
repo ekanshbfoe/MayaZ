@@ -113,6 +113,8 @@ def failed_reason(res: dict) -> str:
             parts.append(f"JevBench {c.get('delta', 0):+.3f} CI {c.get('ci95')}")
         elif k == "calib_dev":
             parts.append(f"calib-dev {c['acc_b']:.3f} vs {c['acc_a']:.3f}")
+        elif k == "proxy_dev":
+            parts.append(f"proxy A {c['acc_b']:.3f} vs {c['acc_a']:.3f}")
         elif k == "rss":
             parts.append(f"RSS {c.get('vmhwm_b_mb')} MB")
         else:
@@ -185,6 +187,26 @@ def resolve_rss(res: dict) -> None:
 def calib_dev_recipe(accs_a: list[float], accs_b: list[float]) -> dict:
     """PLAN.md A2 criterion 6 on recipes: the candidate recipe's mean calib-dev accuracy may not fall below the
     baseline recipe's mean by more than max(0.01, 1.4826 MAD x sqrt(1/S_a + 1/S_b)) (same rule as ratchet floors)."""
+    return seed_floor_criterion(accs_a, accs_b)
+
+
+def proxy_score_a(path: Path) -> float | None:
+    """Half-A proxy selection score of one run (scripts/proxy_eval.py output; yes/no families balanced, Fable Q2)."""
+    if not path.exists():
+        return None
+    return (json.loads(path.read_text()).get("score_by_half") or {}).get("A")
+
+
+def proxy_recipe(scores_a: list[float], scores_b: list[float | None]) -> dict:
+    """Fable Q1: proxy dev criterion of the recipe ratchet - the candidate recipe's mean half-A score may not fall
+    below the baseline recipe's by more than its seed floor (calib_dev_recipe's rule). A run without a proxy score
+    makes the criterion MISSING, so the recipe can never be promoted (no silent fallback to calib-dev)."""
+    if any(x is None for x in scores_b):
+        return {"status": "MISSING", "reason": "a run has no proxy dev score", "runs_without": scores_b.count(None)}
+    return {**seed_floor_criterion(scores_a, scores_b), "half": "A"}
+
+
+def seed_floor_criterion(accs_a: list[float], accs_b: list[float]) -> dict:
     from mayaz.eval.gate1 import robust_scale
 
     a, b = float(np.mean(accs_a)), float(np.mean(accs_b))
@@ -194,9 +216,12 @@ def calib_dev_recipe(accs_a: list[float], accs_b: list[float]) -> dict:
 
 
 def pick_recipe(passed: list[dict]) -> dict:
-    """Promotion among passing recipes: proxy-dev mean, then calib-dev mean. JevBench never decides (engineer
-    decision 2026-10-15: it is a no-regression gate only)."""
-    return max(passed, key=lambda r: (r["proxy_dev"] if r.get("proxy_dev") is not None else -1, r["calib_dev"]))
+    """Promotion among passing recipes: proxy dev half-A mean, then calib-dev mean. JevBench never decides (engineer
+    decision 2026-10-15: it is a no-regression gate only). A recipe without a proxy score cannot be promoted
+    (Fable Q1): it never reaches PASS, and this refuses it if it does."""
+    if any(r.get("proxy_dev") is None for r in passed):
+        raise SystemExit("refusing to promote: a passing recipe has no proxy dev score (Fable Q1)")
+    return max(passed, key=lambda r: (r["proxy_dev"], r["calib_dev"]))
 
 
 def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -> None:
@@ -205,6 +230,9 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
     seeds = best.get("seeds") or []
     if len(seeds) < 2:
         raise SystemExit("--by-recipe needs best.json 'seeds' with >= 2 runs of the baseline recipe")
+    base_proxy = [proxy_score_a(ROOT / x["proxy"]) if x.get("proxy") else None for x in seeds]
+    if any(x is None for x in base_proxy):
+        raise SystemExit("--by-recipe needs a proxy dev score (best.json seeds[].proxy) for every baseline seed")
     rows, judged, passed = [], [], []
     for rname, runs in group_recipes(gen).items():
         targets = runs[0]["cand"].get("targets") or []
@@ -218,7 +246,7 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
         preds = [gr / f"gate1/{c}/preds_mayaz-17m_s0.jsonl" for c in cids]
         jevs = [gr / f"jevbench/{c}/mayaz-17m-C" for c in cids]
         calib = [(g.get("calib_dev") or {}).get("accuracy") for g in runs]
-        proxy = [(g.get("proxy_dev") or {}).get("accuracy") for g in runs]
+        proxy = [proxy_score_a(gr / f"proxy/{c}.json") for c in cids]
         if not targets or len(runs) < 2:
             verdict, res = "NOT_JUDGED", {"reason": "replicates only, or < 2 complete runs"}
         else:
@@ -239,6 +267,7 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
             else:
                 out.write_text(json.dumps(res, indent=1, default=float))
             res["criteria"]["calib_dev"] = calib_dev_recipe([x["calib_dev_acc"] for x in seeds], calib)
+            res["criteria"]["proxy_dev"] = proxy_recipe(base_proxy, proxy)
             resolve_rss(res)
             verdict = effective(res)
             res["reason"] = failed_reason(res) if verdict == "FAIL" else ""
@@ -264,7 +293,8 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
     promoted = pick_recipe([r for r in passed if r["verdict"] == "PASS"]) if any(
         r["verdict"] == "PASS" for r in passed) else None
     if promoted:
-        new_seeds = [{"id": c, "gate1_preds": p, "jev_run": j, "calib_dev_acc": (g.get("calib_dev") or {})["accuracy"]}
+        new_seeds = [{"id": c, "gate1_preds": p, "jev_run": j, "calib_dev_acc": (g.get("calib_dev") or {})["accuracy"],
+                      "proxy": str(gr / f"proxy/{c}.json")}
                      for c, p, j, g in zip(promoted["runs"], promoted["preds"], promoted["jev_runs"],
                                            group_recipes(gen)[promoted["recipe"]], strict=True)]
         anchor, anchor_acc = best.get("anchor_jev"), best.get("anchor_jev_acc", -1.0)

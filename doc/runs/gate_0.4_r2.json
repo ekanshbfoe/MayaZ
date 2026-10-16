@@ -1,0 +1,184 @@
+{
+ "recipes": 9,
+ "runs": 30,
+ "proxy_items": 1500,
+ "score": "mayaz.proxy selection score (yes/no families balanced)",
+ "proxy_split_half": 0.20159936571296266,
+ "proxy_split_half_mean_of_splits": 0.05762092293263994,
+ "proxy_split_half_ci95_recipe_bootstrap": [
+  -0.6678121889186924,
+  0.5898792460625284
+ ],
+ "proxy_split_half_leave_one_recipe_out": [
+  -0.008245553758632196,
+  0.34665936112866946
+ ],
+ "proxy_fixed_halves_AB": 0.7921911170460809,
+ "proxy_split_half_by_family": {
+  "adequacy": {
+   "n": 200,
+   "metric": "balanced_accuracy",
+   "mean_r": -0.015716951776296628,
+   "split_half": null
+  },
+  "extraction": {
+   "n": 200,
+   "metric": "accuracy",
+   "mean_r": -0.13956639006822663,
+   "split_half": null
+  },
+  "fact": {
+   "n": 150,
+   "metric": "balanced_accuracy",
+   "mean_r": 0.12454958027511731,
+   "split_half": 0.2215101627527115
+  },
+  "intent": {
+   "n": 250,
+   "metric": "accuracy",
+   "mean_r": 0.8551089899436792,
+   "split_half": 0.9218962277463172
+  },
+  "multi_hop_long": {
+   "n": 150,
+   "metric": "accuracy",
+   "mean_r": 0.3403672023056981,
+   "split_half": 0.5078715768637114
+  },
+  "nli": {
+   "n": 250,
+   "metric": "accuracy",
+   "mean_r": -0.5690923224674737,
+   "split_half": null
+  },
+  "ordinal": {
+   "n": 150,
+   "metric": "accuracy",
+   "mean_r": 0.3989297795206184,
+   "split_half": 0.5703356742571062
+  },
+  "routing": {
+   "n": 150,
+   "metric": "accuracy",
+   "mean_r": 0.9150237591079475,
+   "split_half": 0.9556265344030844
+  }
+ },
+ "proxy_seed_split": 0.4775252804902164,
+ "jevbench_split_half_same_recipes": 0.42716247468617824,
+ "jevbench_seed_split_same_recipes": 0.8195611628577693,
+ "agreement": {
+  "points": 11,
+  "spearman": 0.5727272727272729,
+  "ci95": [
+   -0.12561087454962333,
+   0.943127962085308
+  ],
+  "spearman_v2_recipes_only": 0.6428571428571429,
+  "detail": [
+   {
+    "runs": [
+     "g5-h3-e6",
+     "g6-h3-lr1",
+     "g7-rep-s2",
+     "g7-rep-s4",
+     "g7-rep-s3"
+    ],
+    "proxy": 0.5283233465479819,
+    "jevbench": 0.41818181818181815
+   },
+   {
+    "runs": [
+     "g6-h3-lr2",
+     "g7-lr2-s2",
+     "g7-lr2-s1",
+     "g8-h3-s3",
+     "g8-h3-s4"
+    ],
+    "proxy": 0.5337915518875643,
+    "jevbench": 0.4545454545454546
+   },
+   {
+    "runs": [
+     "g7-lr3-s1",
+     "g7-lr3-s2",
+     "g7-lr3-s0"
+    ],
+    "proxy": 0.5368138219151153,
+    "jevbench": 0.45310245310245306
+   },
+   {
+    "runs": [
+     "g8-k2-s1",
+     "g8-k2-s0"
+    ],
+    "proxy": 0.5409837665144512,
+    "jevbench": 0.4523809523809524
+   },
+   {
+    "runs": [
+     "g8-k4-s1",
+     "g8-k4-s0"
+    ],
+    "proxy": 0.5432284023088585,
+    "jevbench": 0.4696969696969697
+   },
+   {
+    "runs": [
+     "g8-k3-s1",
+     "g8-k3-s0"
+    ],
+    "proxy": 0.5352680566747869,
+    "jevbench": 0.42857142857142855
+   },
+   {
+    "runs": [
+     "g9-lr2band-s1",
+     "g9-lr2band-s3",
+     "g9-lr2band-s2",
+     "g9-lr2band-s0"
+    ],
+    "proxy": 0.5298722026935652,
+    "jevbench": 0.43506493506493504
+   },
+   {
+    "runs": [
+     "g9-lr15-s1",
+     "g9-lr15-s2",
+     "g9-lr15-s0",
+     "g9-lr15-s3"
+    ],
+    "proxy": 0.5344809178777521,
+    "jevbench": 0.4383116883116883
+   },
+   {
+    "runs": [
+     "v1-17m"
+    ],
+    "proxy": 0.5374424221092184,
+    "jevbench": 0.42424242424242425
+   },
+   {
+    "runs": [
+     "v1-32m"
+    ],
+    "proxy": 0.5267524005582264,
+    "jevbench": 0.43722943722943725
+   },
+   {
+    "runs": [
+     "v1-68m"
+    ],
+    "proxy": 0.550347419438501,
+    "jevbench": 0.49783549783549785
+   }
+  ]
+ },
+ "gate": {
+  "reliability": "FAIL",
+  "threshold": 0.8,
+  "provisional": "re-verify on Gen A recipes (engineer decision 2026-10-16, Fable Q3)",
+  "agreement": "PASS (reported, not gated)"
+ },
+ "note": "JevBench numbers are self-run on public items, unofficial; reported only, never used to select"
+}

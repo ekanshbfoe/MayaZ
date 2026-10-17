@@ -47,3 +47,11 @@ def test_distil_items_retargets_by_id_and_keeps_option_order():
 def test_distil_items_rejects_mismatched_option_sets():
     with pytest.raises(ValueError, match="option keys"):
         distil_items([item({"a": 0.5, "b": 0.5})], {"x#0": {"keys": ["a", "z"], "logits": [0.0, 1.0]}}, 0.5, 2.0)
+
+
+def test_kd_target_margin_keeps_gold_on_top_by_m():
+    """Phase 1b gold anchor: onehot(gold) blended with a teacher that prefers another option, margin 0.3."""
+    t = kd_target(np.array([1.0, 0.0]), np.array([0.0, 3.0]), gold=0, alpha=0.2, tau=1.0, margin=0.3)
+    assert t.sum() == pytest.approx(1.0) and t[0] - t[1] >= 0.3 - 1e-12
+    assert kd_target(np.array([1.0, 0.0]), np.array([0.0, 3.0]), gold=0, alpha=0.2, tau=1.0)[0] - \
+        kd_target(np.array([1.0, 0.0]), np.array([0.0, 3.0]), gold=0, alpha=0.2, tau=1.0)[1] == pytest.approx(MARGIN)

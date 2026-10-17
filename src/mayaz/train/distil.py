@@ -14,12 +14,13 @@ from mayaz.data.arbitrate import MARGIN, enforce_margin
 __all__ = ["MARGIN", "distil_items", "kd_target"]
 
 
-def kd_target(t_v1: np.ndarray, z_teacher: np.ndarray, gold: int, alpha: float, tau: float) -> np.ndarray:
+def kd_target(t_v1: np.ndarray, z_teacher: np.ndarray, gold: int, alpha: float, tau: float,
+              margin: float = MARGIN) -> np.ndarray:
     z = np.asarray(z_teacher, np.float64) / tau
     p = np.exp(z - z.max())
     p /= p.sum()
     t = alpha * np.asarray(t_v1, np.float64) + (1 - alpha) * p
-    return enforce_margin(t / t.sum(), gold)
+    return enforce_margin(t / t.sum(), gold, margin)
 
 
 def distil_items(items: list[dict], logits: dict[str, dict], alpha: float, tau: float

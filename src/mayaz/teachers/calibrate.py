@@ -99,3 +99,17 @@ def ece_binary(p: np.ndarray, y: np.ndarray, bins: int = 15) -> float:
     idx = np.minimum((conf - 0.5) * 2 * bins, bins - 1).astype(int)
     return float(sum(abs(conf[idx == i].mean() - correct[idx == i].mean()) * (idx == i).mean()
                      for i in range(bins) if (idx == i).any()))
+
+
+def ece_top(p: np.ndarray, y: np.ndarray, bins: int = 15) -> float:
+    """Top-label expected calibration error of class distributions p [n, C] against labels y."""
+    p, y = np.asarray(p, np.float64), np.asarray(y)
+    conf, pred = p.max(1), p.argmax(1)
+    idx = np.minimum((conf * bins).astype(int), bins - 1)
+    return float(sum(abs(conf[idx == i].mean() - (pred[idx == i] == y[idx == i]).mean()) * (idx == i).mean()
+                     for i in range(bins) if (idx == i).any()))
+
+
+def balanced_accuracy(pred: np.ndarray, y: np.ndarray) -> float:
+    pred, y = np.asarray(pred), np.asarray(y)
+    return float(np.mean([(pred[y == c] == c).mean() for c in np.unique(y)]))

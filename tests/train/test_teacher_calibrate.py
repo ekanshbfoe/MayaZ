@@ -66,3 +66,10 @@ def test_ece_is_zero_for_a_perfectly_calibrated_constant():
     p = np.full(1000, 0.7)
     y = np.r_[np.ones(700), np.zeros(300)].astype(int)
     assert C.ece_binary(p, y) == pytest.approx(0.0, abs=1e-9)
+
+
+def test_top_label_ece_and_balanced_accuracy():
+    p = np.array([[0.8, 0.1, 0.1]] * 10)
+    y = np.array([0] * 8 + [1, 2])
+    assert C.ece_top(p, y) == pytest.approx(0.0, abs=1e-9)
+    assert C.balanced_accuracy(np.array([0, 0, 0, 1]), np.array([0, 0, 1, 1])) == pytest.approx(0.75)

@@ -82,6 +82,12 @@
 
 ## Phase 1: Kev-4B teacher (alternate account, ≤ 3 GPU-h)
 
+**Result, 2026-10-17: FAIL** (`doc/runs/phase1_kev_agreement.json`).
+- PAWS agreement was 0.820 against the 0.90 gate. Kev's yes-rate was 0.635 on PAWS (gold 0.50) and 0.822 on HelpSteer2 (gold 0.50).
+- There were no order flips, so the both-orders filter was inert.
+
+**Engineer decision:** Kev-4B is halted as a yes/no source and replaced by **Phase 1b, the dual teacher** (below). The original Phase 1 spec stays here for the record.
+
 - Run a T4 smoke test.
 - Check agreement on PAWS-Wiki dev and BoolQ validation. **Gate:** PAWS agreement ≥ 0.9, otherwise Kev stays off all yes/no items.
 - Label at τ = 1, on the judgement pool and HelpSteer2 only:
@@ -90,13 +96,41 @@
 - Long-state items get a privileged full-state target at weight 0.5.
 - Check the Kev data card for JevBench exposure, and disclose it.
 
+## Phase 1b: dual teacher (engineer decision 2026-10-17; one 2×T4 session, about 2–3 h)
+
+**Teachers:**
+- **DeBERTa-v3-large** (MIT):
+  - 5-fold cross-fit by group on WANLI, base BoolQ and PAWS;
+  - plus a decontaminated external pool (PAWS / WANLI / MNLI / BoolQ train, about 30k per fold; MNLI is teacher-training only);
+  - temperature fitted on a 10% `cal` split per fold; out-of-fold logits only.
+- **Qwen2.5-14B-Instruct-AWQ** (Apache-2.0):
+  - scores HelpSteer2 and base BoolQ with a standard and a negated prompt, z = (z_std − z_neg) / 2;
+  - a per-class bias and temperature are cross-fitted on gold, locally.
+
+**Ensemble:** BoolQ averages the two teachers in logit space, with w fitted out-of-fold.
+
+**Gates:**
+- DeBERTa PAWS dev balanced accuracy ≥ 0.90, with |yes-rate − gold| ≤ 0.05.
+- BoolQ yes-rate gap ≤ 0.05.
+- Out-of-fold ECE ≤ 0.05.
+- A teacher that fails stays off its items.
+
+**Targets:**
+- The gold anchor: α·onehot(gold) + (1 − α)·p_teacher, gold kept on top by a margin of 0.3.
+- This is exactly α·CE(gold) + (1 − α)·CE(teacher) under soft-CE.
+
+**Untouched:** PAWS stays teacher-eval only and gold-only in training. Every other block keeps its targets.
+
 ## Generations (2 recipes × 4 seeds each, judged on recipe means)
 
 - **Gen A: stability and soup feasibility.**
   - The M1 recipe vs M1 + EMA + LLRD + in-batch balance + gold-gated band penalty, with a shared `head_seed`.
   - **Gate:** yes/no failure rate at or below the baseline's; calib-dev within its floor; interpolation barrier < 1 pt at α = 0.5. If the barrier test fails, souping falls back to EMA.
 - **Gen B: data reallocation.**
-  - The new 50k mix with a gold-only judgement pool vs the same mix with Kev τ = 1 on the judgement pool.
+  - ~~The new 50k mix with a gold-only judgement pool vs the same mix with Kev τ = 1 on the judgement pool.~~ (Kev failed Phase 1.)
+  - Revised 2026-10-17:
+    - **Arm 1, gold-only:** `train_r2`, with base BoolQ set to smoothed gold.
+    - **Arm 2, dual-teacher KD:** `train_r3_kd`, the same items, with gold-anchor targets on WANLI, HelpSteer2 and base BoolQ.
   - **Gate:** wide-K and calib-dev within their floors; proxy-dev above its floor; noul balanced accuracy improves.
 - **Gen C: select-then-read at 1,024 positions.**
   - Selector on vs off, both with the long-state block.

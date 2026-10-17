@@ -2,9 +2,10 @@
 
 Each item (HelpSteer2 and base BoolQ items whose teachers include "qwen", plus the BoolQ agreement suite) gets the
 standard and the negated prompt (prompts.prompt_pair); the two share the context, so prefix caching computes it once.
-No generation: one token, top-20 log-probabilities, z = logp(Yes) - logp(No) per prompt. Calibration (negation
-combine, bias, temperature) happens locally. A row whose Yes or No is outside the top 20 gets that side's
-log-probability bounded by the 20th value and is flagged `bounded`.
+No generation: one token restricted to the Yes / No spellings (allowed_token_ids), whose renormalised
+log-probabilities give z = logsumexp(Yes) - logsumexp(No) per prompt; renormalising over a subset leaves this
+difference equal to the unrestricted one, and it never falls outside a top-k. Calibration (negation combine, bias,
+temperature) happens locally.
 """
 from __future__ import annotations
 
@@ -74,7 +75,9 @@ def main() -> None:
         prefix = False
         llm = LLM(**kw)
     t_load = time.time() - t0
-    outs = llm.generate(prompts, SamplingParams(max_tokens=1, temperature=0.0, logprobs=20))
+    allowed = sorted(yes_ids | no_ids)
+    outs = llm.generate(prompts, SamplingParams(max_tokens=1, temperature=0.0, logprobs=len(allowed),
+                                                allowed_token_ids=allowed))
     t_gen = time.time() - t0 - t_load
     res, bounded = [], 0
     for j, r in enumerate(rows):

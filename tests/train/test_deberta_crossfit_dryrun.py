@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.slow
-def test_one_fold_on_cpu(tmp_path):
+@pytest.mark.parametrize("attempt", [0, 1])  # 1 = the retry: half batch, double accumulation, checkpointing
+def test_one_fold_on_cpu(tmp_path, attempt):
     transformers = pytest.importorskip("transformers")
     cfg = transformers.DebertaV2Config(vocab_size=64, hidden_size=32, num_hidden_layers=2, num_attention_heads=2,
                                        intermediate_size=64, max_position_embeddings=256, relative_attention=True,
@@ -39,7 +40,8 @@ def test_one_fold_on_cpu(tmp_path):
                      "warmup": 0.1}}
     (tmp_path / "job.json").write_text(json.dumps(job))
     p = subprocess.run([sys.executable, str(ROOT / "kaggle/dualteacher/deberta_crossfit.py"), "--work", str(tmp_path),
-                        "--job", str(tmp_path / "job.json"), "--fold", "2"], capture_output=True, text=True,
+                        "--job", str(tmp_path / "job.json"), "--fold", "2", "--attempt", str(attempt)],
+                       capture_output=True, text=True,
                        env={**os.environ, "PYTHONPATH": str(ROOT / "src")})
     assert p.returncode == 0, p.stdout[-2000:] + p.stderr[-3000:]
     oof = [json.loads(x) for x in open(tmp_path / "deberta_oof_2.jsonl")]
@@ -49,5 +51,6 @@ def test_one_fold_on_cpu(tmp_path):
     assert not train_ids & want and len(train_ids) == 60 + 64
     assert all(len(r["logits"]) == (3 if r["task"] == "nli" else 2) for r in oof)
     st = json.loads((tmp_path / "fold_2.json").read_text())
+    assert st["phys_batch"] * st["accum"] == 16 and st["grad_checkpointing"] == (attempt == 1)
     assert st["n_agree"] == 20 and st["steps"] > 0 and set(st["T"]) <= {"paws", "boolq", "nli"}
     assert st["parity_max_abs_dynamic_vs_256"] < 1e-4  # fp32 on CPU: padding must not change the logits

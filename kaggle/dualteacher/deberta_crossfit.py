@@ -3,7 +3,8 @@
 Fold k trains on the external pool plus our items of every other fold, minus a salted 10% `cal` split; then it fits a
 temperature per task on `cal` and writes logits for its own fold's items (out-of-fold) and for the agreement suites.
 Fidelity is fixed by job.json (epochs, max_len, effective batch, lr schedule, seed 1000 + k); attempt 1 (the
-scheduler's retry) runs fp32 at half the per-step batch with doubled accumulation, so each optimiser step is the same.
+scheduler's retry, e.g. after an out-of-memory) halves the per-step batch, doubles the accumulation and turns on
+gradient checkpointing (recompute, no approximation), so each optimiser step is the same.
 Speed only: dynamic padding to a multiple of 8, length-grouped mega-batches, fused AdamW, AMP fp16 on tensor cores,
 no checkpoint written. Exit codes: 0 ok, 3 non-finite loss, 4 out of time.
 """
@@ -110,8 +111,8 @@ def main() -> None:
     a = ap.parse_args()
     job, work, k = json.loads(Path(a.job).read_text()), Path(a.work), a.fold
     d = job["train"]
-    amp = a.attempt == 0
-    phys = d["phys_batch"] if amp else max(1, d["phys_batch"] // 2)
+    amp, ckpt = True, a.attempt > 0
+    phys = d["phys_batch"] if not ckpt else max(1, d["phys_batch"] // 2)
     accum = d["eff_batch"] // phys
     assert phys * accum == d["eff_batch"], (phys, accum, d["eff_batch"])
     torch.manual_seed(1000 + k)
@@ -139,6 +140,8 @@ def main() -> None:
     (work / f"train_ids_{k}.txt").write_text("".join(ids[i] + "\n" for i in sorted(train_all, key=lambda i: ids[i])))
 
     model = Teacher(job["deberta_dir"]).to(device)
+    if ckpt:
+        model.enc.gradient_checkpointing_enable()
     opt = torch.optim.AdamW(param_groups(model, d["lr"], d["llrd"], d["head_lr"]),
                             fused=device.type == "cuda")
     rng = np.random.default_rng(1000 + k)
@@ -175,7 +178,7 @@ def main() -> None:
             else:  # under AMP the scaler skips this step and lowers its scale; fp32 has no such guard
                 nan_streak += 1
                 nan_total += 1
-                if nan_streak > 20 or not amp:
+                if nan_streak > 20 or not amp:  # the scaler could not recover
                     print(f"fold {k}: non-finite loss ({nan_total} steps)", flush=True)
                     sys.exit(3)
             scaler.unscale_(opt)
@@ -212,7 +215,8 @@ def main() -> None:
                 "logits": [round(float(v), 5) for v in zz[i][:N_CLASSES[t]]], "T": temps.get(TASKS[t])}
     (work / f"deberta_oof_{k}.jsonl").write_text("".join(json.dumps(rec(i, z_oof)) + "\n" for i in oof))
     (work / f"deberta_agree_{k}.jsonl").write_text("".join(json.dumps(rec(i, z_agr)) + "\n" for i in agree))
-    stats = {"fold": k, "attempt": a.attempt, "amp": amp, "phys_batch": phys, "accum": accum, "steps": step,
+    stats = {"fold": k, "attempt": a.attempt, "amp": amp, "grad_checkpointing": ckpt,
+             "phys_batch": phys, "accum": accum, "steps": step,
              "n_fit": len(fit), "n_cal": len(cal), "n_oof": len(oof), "n_agree": len(agree),
              "train_s": round(t_train, 1), "total_s": round(time.time() - t0, 1),
              "rows_per_s": round(seen / t_train, 2),

@@ -33,7 +33,7 @@ def job_for(mode: str) -> dict:
     return {
         "mode": mode, "smoke": smoke, "smoke_frac": 0.5, "folds": [0] if smoke else [0, 1, 2, 3, 4], "run_qwen": True,
         "pool": {k: 300 for k in FULL_POOL} if smoke else FULL_POOL, "max_len": 256,
-        "train": {"epochs": 1 if smoke else 2, "phys_batch": 16, "eff_batch": 32, "lr": 6e-6, "llrd": 0.9,
+        "train": {"epochs": 1 if smoke else 2, "phys_batch": 8, "eff_batch": 32, "lr": 6e-6, "llrd": 0.9,
                   "head_lr": 5e-5, "warmup": 0.1},
         "deberta": TEACHERS["deberta"], "deberta_dir": "/tmp/deberta",
         "qwen_model": TEACHERS["qwen"], "qwen_dir": "/tmp/qwen",

@@ -61,7 +61,7 @@ def prep_deberta():
 def prep_qwen():
     q = job["qwen"]
     cmd = (f"pip install -q uv && uv venv -q -p {q['python']} /tmp/vllm && "
-           f"uv pip install -q -p /tmp/vllm/bin/python vllm=={q['vllm']} && "
+           f"uv pip install -q -p /tmp/vllm/bin/python vllm=={q['vllm']} {' '.join(q.get('extra', []))} && "
            f"/tmp/vllm/bin/python -c \"from huggingface_hub import snapshot_download; "
            f"snapshot_download('{job['qwen_model']['repo']}', revision='{job['qwen_model']['revision']}', "
            f"local_dir='{job['qwen_dir']}')\" && df -h /tmp | tail -1")

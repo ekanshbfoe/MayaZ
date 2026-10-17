@@ -1,0 +1,51 @@
+{
+ "phase": "1",
+ "teacher": "jaredpalmer/kev-4b",
+ "kev_commit": "2ecafc49fe1e8945cd600443e6c04c1cf0b3a78f",
+ "date": "2026-10-17",
+ "kernel": "oceanhave/mayaz-teacher-phase1 v1",
+ "gpu": "2x Tesla T4",
+ "rows": 12600,
+ "labelled": 12600,
+ "errors": 0,
+ "label_s": 2089,
+ "rows_per_s": 6.033,
+ "tau": 1.0,
+ "scoring": "both option orders averaged; argmax vs human gold; aggregates only",
+ "requests_sha256": "ddbe91f9982e91da14b2ac33b179d246310be7ed8b489618eb98f8952d19b316",
+ "by_set": {
+  "agree_paws": {
+   "items": 1500,
+   "accuracy_vs_gold": 0.82,
+   "noul_items": 1500,
+   "balanced_accuracy": 0.82,
+   "yes_rate": 0.6347,
+   "gold_yes_rate": 0.5,
+   "order_flip_rate": 0.0
+  },
+  "agree_boolq": {
+   "items": 2000,
+   "accuracy_vs_gold": 0.891,
+   "noul_items": 2000,
+   "balanced_accuracy": 0.8795,
+   "yes_rate": 0.6395,
+   "gold_yes_rate": 0.6215,
+   "order_flip_rate": 0.0
+  },
+  "label": {
+   "items": 3800,
+   "accuracy_vs_gold": 0.6447,
+   "noul_items": 1800,
+   "balanced_accuracy": 0.6217,
+   "yes_rate": 0.8217,
+   "gold_yes_rate": 0.5,
+   "order_flip_rate": 0.0
+  }
+ },
+ "gate": {
+  "criterion": "agree_paws accuracy >= 0.90",
+  "value": 0.82,
+  "verdict": "FAIL"
+ },
+ "decision": "engineer 2026-10-17: Kev-4B halted as a yes/no distillation source; replaced by Phase 1b dual teacher (DeBERTa-v3-large cross-fit + Qwen2.5-14B-Instruct-AWQ negation-paired, gold-anchored)"
+}

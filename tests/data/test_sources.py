@@ -113,3 +113,15 @@ def test_v2_sources_are_permissive_and_anli_is_not_trainable():
     for name, (licence, use) in V2_SOURCES.items():
         assert use != "train" or licence in ALLOWED_LICENCES, name
     assert V2_SOURCES.get("anli", ("", "eval"))[1] == "eval"
+
+
+def test_mnli_trains_the_teacher_but_never_mayaz():
+    from mayaz.data.sources import TEACHERS, check_teacher_trainable, check_trainable
+    with pytest.raises(ValueError, match="mnli"):
+        check_trainable([{"id": "m", "source": "mnli"}])
+    check_teacher_trainable([{"id": "m", "source": "mnli"}, {"id": "w", "source": "wanli"}])
+    for bad in ("anli", "contractnli", "sst5", "not_a_source"):
+        with pytest.raises(ValueError, match=bad):
+            check_teacher_trainable([{"id": "x", "source": bad}])
+    assert {t["licence"] for t in TEACHERS.values()} <= {"mit", "apache-2.0"}
+    assert all(len(t["revision"]) == 40 for t in TEACHERS.values())

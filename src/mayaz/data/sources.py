@@ -33,7 +33,20 @@ V2_SOURCES: dict[str, tuple[str, str]] = {
     "anli": ("cc-by-nc-4.0", "eval"),  # non-commercial: never trained on (engineer decision 2026-10-15)
     "docnli": ("mixed", "eval"),  # whole DocNLI: ANLI and CNN/DailyMail origins are not permissive
     "contractnli": ("cc-by-nc-sa-4.0", "eval"),
+    # Phase 1b (engineer decision 2026-10-17): trains the DeBERTa teacher only, never enters a MayaZ mix or release.
+    # nyu-mll/multi_nli card (sha da70db2a): cc-by-3.0, cc-by-sa-3.0, mit and the OANC licence, per genre.
+    "mnli": ("mixed-permissive", "teacher_train"),
 }
+
+# Phase 1b teacher models (verified on the HF cards 2026-10-17, pinned by revision). Never an NLI-tuned DeBERTa
+# checkpoint: the public ones were trained on WANLI (our folds) and ANLI (excluded).
+TEACHERS: dict[str, dict[str, str]] = {
+    "deberta": {"repo": "microsoft/deberta-v3-large", "revision": "64a8c8eab3e352a784c658aef62be1662607476f",
+                "licence": "mit"},
+    "qwen": {"repo": "Qwen/Qwen2.5-14B-Instruct-AWQ", "revision": "539535859b135b0244c91f3e59816150c8056698",
+             "licence": "apache-2.0"},
+}
+TEACHER_TRAIN_LICENCES = ALLOWED_LICENCES | {"mixed-permissive"}
 
 
 @dataclass
@@ -269,3 +282,21 @@ def check_trainable(items: Iterable[dict]) -> None:
             bad[src] = bad.get(src, 0) + 1
     if bad:
         raise ValueError(f"items from sources that may not be trained on: {bad}")
+
+
+def check_teacher_trainable(items: Iterable[dict]) -> None:
+    """Raise unless every item may train a Phase 1b teacher: a MayaZ-trainable source, or a V2 source registered
+    "teacher_train" with a permissive licence (MNLI). Teacher outputs label only our own items."""
+    bad = {}
+    for it in items:
+        src = it["source"]
+        if src in SOURCES:
+            spec = SOURCES[src]
+            ok = spec.use == "train" and spec.licence in ALLOWED_LICENCES
+        else:
+            licence, use = V2_SOURCES.get(src, ("unregistered", "eval"))
+            ok = use in ("train", "teacher_train") and licence in TEACHER_TRAIN_LICENCES
+        if not ok:
+            bad[src] = bad.get(src, 0) + 1
+    if bad:
+        raise ValueError(f"items from sources that may not train a teacher: {bad}")

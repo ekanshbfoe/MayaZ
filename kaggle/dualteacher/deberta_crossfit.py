@@ -39,7 +39,7 @@ class Teacher(nn.Module):
     def __init__(self, path: str):
         super().__init__()
         from transformers import AutoModel
-        self.enc = AutoModel.from_pretrained(path)
+        self.enc = AutoModel.from_pretrained(path).float()  # the checkpoint is stored in fp16; AMP needs fp32 masters
         h = self.enc.config.hidden_size
         self.drop = nn.Dropout(0.1)
         self.heads = nn.ModuleList([nn.Linear(h, c) for c in N_CLASSES])

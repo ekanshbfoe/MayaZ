@@ -99,6 +99,7 @@ def main() -> None:
     path = snapshot_download(d["repo"], revision=d["revision"], local_dir=job["deberta_dir"],
                              allow_patterns=["*.json", "*.model", "*.bin", "*.safetensors", "*.txt"])
     tok = AutoTokenizer.from_pretrained(path)
+    slow = AutoTokenizer.from_pretrained(path, use_fast=False)  # the reference sentencepiece tokenizer
     rows = [{"id": r["rid"], "kind": "pool", "task": r["task"], "source": r["source"], "fold": -1,
              "state": r["state"], "question": r["question"], "label": r["label"]} for r in pool]
     rows += [{"id": r["id"], "kind": "item", "task": r["task"], "source": r["source"], "fold": r["fold"],
@@ -108,8 +109,17 @@ def main() -> None:
         rows += [{"id": r["id"], "kind": f"agree_{s}", "task": r["task"], "source": s, "fold": -2,
                   "state": r["state"], "question": r["question"], "label": r["label"]}
                  for r in _jsonl(inp / f"agree_{s}.jsonl")]
-    enc = tok([r["state"] for r in rows], [r["question"] for r in rows], truncation="longest_first",
-              max_length=job["max_len"])["input_ids"]
+    probe = rows[::max(1, len(rows) // 1000)]
+    args = {"truncation": "longest_first", "max_length": job["max_len"]}
+    mism = sum(tok(r["state"], r["question"], **args)["input_ids"]
+               != slow(r["state"], r["question"], **args)["input_ids"] for r in probe)
+    log(f"fast vs sentencepiece tokenizer: {mism} mismatches on {len(probe)} rows")
+    if mism:  # never train on a tokenisation the reference tokenizer disagrees with
+        tok = slow
+    enc = [tok(r["state"], r["question"], **args)["input_ids"] for r in rows] if mism else \
+        tok([r["state"] for r in rows], [r["question"] for r in rows], **args)["input_ids"]
+    (work / "tokenizer.json").write_text(json.dumps({"fast": not mism, "probe_mismatches": mism,
+                                                      "probe_rows": len(probe)}))
     lens = np.array([len(x) for x in enc], np.int32)
     np.savez(tok_dir / "tokens.npz", ids=np.concatenate([np.asarray(x, np.int32) for x in enc]),
              offsets=np.r_[0, np.cumsum(lens)].astype(np.int64), lens=lens,

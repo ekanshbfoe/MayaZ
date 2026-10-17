@@ -37,8 +37,8 @@ def job_for(mode: str) -> dict:
                   "head_lr": 5e-5, "warmup": 0.1},
         "deberta": TEACHERS["deberta"], "deberta_dir": "/tmp/deberta",
         "qwen_model": TEACHERS["qwen"], "qwen_dir": "/tmp/qwen",
-        "qwen": {"python": "3.11", "vllm": "0.6.6.post1", "extra": ["transformers==4.47.1"], "max_model_len": 4096,
-                 "max_model_len_cap": 8192, "gpu_mem": 0.92, "max_num_seqs": 64, "smoke_n": 20},
+        "qwen": {"python": "3.11", "vllm": "0.6.6.post1", "extra": ["transformers==4.47.1", "setuptools"],
+                 "max_model_len": 4096, "max_model_len_cap": 8192, "gpu_mem": 0.92, "max_num_seqs": 64, "smoke_n": 20},
     }
 
 

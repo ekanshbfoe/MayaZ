@@ -150,7 +150,7 @@ def main() -> None:
     warm = int(d["warmup"] * total)
     base = [g["lr"] for g in opt.param_groups]
     scaler = torch.amp.GradScaler(device.type, enabled=amp)
-    step, nan_streak, nan_total, seen = 0, 0, 0, 0
+    step, nan_streak, nan_total, seen, skipped, run_loss, gnorm = 0, 0, 0, 0, 0, [], 0.0
     model.train()
     for ep, plan in enumerate(plans):
         for s in range(0, len(plan), accum):
@@ -182,16 +182,20 @@ def main() -> None:
                     print(f"fold {k}: non-finite loss ({nan_total} steps)", flush=True)
                     sys.exit(3)
             scaler.unscale_(opt)
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            gnorm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0))
+            scale = scaler.get_scale()
             scaler.step(opt)
             scaler.update()
+            skipped += amp and scaler.get_scale() < scale  # inf/nan gradients: the scaler skipped this update
+            run_loss.append(loss_sum)
             opt.zero_grad(set_to_none=True)
             step += 1
             seen += n_rows
-            if step % 200 == 0 or step == total:
+            if step % 50 == 0 or step == total:
                 el = time.time() - t0
-                print(f"fold {k} ep {ep} step {step}/{total} loss {loss_sum:.4f} {seen / el:.1f} rows/s "
-                      f"mem {peak_gib():.1f} GiB", flush=True)
+                print(f"fold {k} ep {ep} step {step}/{total} loss(50) {np.mean(run_loss[-50:]):.4f} "
+                      f"gnorm {gnorm:.3g} scale {scaler.get_scale() if amp else 1:.3g} skipped {skipped} "
+                      f"{seen / el:.1f} rows/s mem {peak_gib():.1f} GiB", flush=True)
     t_train = time.time() - t0
 
     model.eval()
@@ -204,10 +208,20 @@ def main() -> None:
     z_oof, z_agr = infer(model, tok, oof, device, amp), infer(model, tok, agree, device, amp)
     probe = oof[:16]
     dyn = infer(model, tok, probe, device, amp)
-    with torch.no_grad(), torch.autocast("cuda", dtype=torch.float16, enabled=amp):
+    with torch.no_grad(), torch.autocast(device.type, dtype=torch.float16, enabled=amp):
         x, mask = batch(tok, probe, device, pad_to=job["max_len"])
         full = model(x, mask, torch.from_numpy(tok["task"][probe].astype(np.int64)).to(device)).float().cpu().numpy()
     parity = float(max(np.abs(dyn[int(i)] - full[j])[:N_CLASSES[tok["task"][i]]].max() for j, i in enumerate(probe)))
+
+    def bal_acc(idx, zz, tag):  # argmax balanced accuracy per task / suite (a learning check, not a gate)
+        out = {}
+        for key in sorted({(meta[i]["kind"], int(tok["task"][i])) for i in idx}):
+            sel = [i for i in idx if (meta[i]["kind"], int(tok["task"][i])) == key]
+            p = np.array([int(np.argmax(zz[i][:N_CLASSES[key[1]]])) for i in sel])
+            y = tok["label"][sel]
+            out[f"{tag}/{key[0]}/{TASKS[key[1]]}"] = round(float(np.mean([(p[y == c] == c).mean()
+                                                                           for c in np.unique(y)])), 4)
+        return out
 
     def rec(i, zz):
         t = int(tok["task"][i])
@@ -221,7 +235,10 @@ def main() -> None:
              "train_s": round(t_train, 1), "total_s": round(time.time() - t0, 1),
              "rows_per_s": round(seen / t_train, 2),
              "peak_mem_gib": round(peak_gib(), 2),
-             "nan_steps": nan_total, "parity_max_abs_dynamic_vs_256": parity, "T": temps,
+             "nan_steps": nan_total, "skipped_steps": int(skipped), "parity_max_abs_dynamic_vs_256": parity,
+             "T": temps, "loss_first50": round(float(np.mean(run_loss[:50])), 4) if run_loss else None,
+             "loss_last50": round(float(np.mean(run_loss[-50:])), 4) if run_loss else None,
+             "bal_acc": {**bal_acc(oof, z_oof, "oof"), **bal_acc(agree, z_agr, "agree")},
              "gpu": torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu"}
     (work / f"fold_{k}.json").write_text(json.dumps(stats, indent=1))
     print(json.dumps(stats), flush=True)

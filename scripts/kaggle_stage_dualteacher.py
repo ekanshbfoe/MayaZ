@@ -4,7 +4,8 @@ Usage: python scripts/kaggle_stage_dualteacher.py smoke|full [--folds data/inter
 Run scripts/build_dualteacher_folds.py first. Then:
        kaggle datasets create|version -p data/kaggle/dualteacher_input -r zip -m MSG
        kaggle kernels push -p data/kaggle/dualteacher_kernel --accelerator NvidiaTeslaT4
-smoke: fold 0 only, a 1,200-row pool, 1 epoch on half the rows, 20 Qwen items per set - both GPUs at once, to
+smoke: fold 0 only, a 12,000-row pool, 1 epoch (about 450 updates: long enough to see DeBERTa leave its plateau), 20
+Qwen items per set - both GPUs at once, to
 measure rows/s, VRAM and prefix caching before the full run. full: the fidelity contract of the approved plan
 (30k pool per fold, 2 epochs, max_len 256, 10% cal split, effective batch 32, seed 1000 + fold) - never changed
 for speed.
@@ -31,8 +32,8 @@ FULL_POOL = {"paws": 8000, "wanli": 8000, "boolq": 6000, "mnli": 8000}  # top-up
 def job_for(mode: str) -> dict:
     smoke = mode == "smoke"
     return {
-        "mode": mode, "smoke": smoke, "smoke_frac": 0.5, "folds": [0] if smoke else [0, 1, 2, 3, 4], "run_qwen": True,
-        "pool": {k: 300 for k in FULL_POOL} if smoke else FULL_POOL, "max_len": 256,
+        "mode": mode, "smoke": smoke, "smoke_frac": 1.0, "folds": [0] if smoke else [0, 1, 2, 3, 4], "run_qwen": True,
+        "pool": {k: 3000 for k in FULL_POOL} if smoke else FULL_POOL, "max_len": 256,
         "train": {"epochs": 1 if smoke else 2, "phys_batch": 8, "eff_batch": 32, "lr": 6e-6, "llrd": 0.9,
                   "head_lr": 5e-5, "warmup": 0.1},
         "deberta": TEACHERS["deberta"], "deberta_dir": "/tmp/deberta",

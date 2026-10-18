@@ -66,3 +66,12 @@ def test_item_without_a_teacher_gets_the_gold_arm_target():
     gold_out, _ = B.build(_mix(), {}, "gold")
     assert {x["id"]: x["target"] for x in out}["b1"] == {x["id"]: x["target"] for x in gold_out}["b1"]
     assert np.isclose(sum({x["id"]: x for x in out}["w1"]["target"].values()), 1)
+
+
+def test_orphan_boolq_noise_view_drops_its_kev_target_in_both_arms():
+    orphan = _it("v2/noise/b9/typo", "noise", "boolq", "true", cgroup="noise|b9")  # original not in the mix
+    orphan["meta"]["label_source"] = "teacher"
+    for mode in ("gold", "kd"):
+        out, _ = B.build([*_mix(), orphan], PROBS, mode)
+        o = out[-1]
+        assert o["target"]["true"] > 0.85 and o["meta"]["label_source"] == "gold_v2", mode

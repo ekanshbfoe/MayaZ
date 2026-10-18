@@ -8,7 +8,8 @@ Usage: python scripts/build_genb_mix.py [--train data/mayaz_v2_17m/train_r2.json
   target = alpha * onehot(gold) + (1 - alpha) * p_teacher, gold on top by `margin` (distil.kd_target, tau = 1); by
   the folding identity, soft-CE on it = alpha * CE(gold) + (1 - alpha) * CE(teacher). Items without a passing
   teacher keep the gold arm's target.
-The noisy views of a changed base BoolQ item copy its new target. Asserted: identical ids and order, no other field
+The noisy views of a changed base BoolQ item copy its new target; BoolQ views whose original is not in the mix get
+smoothed gold in both arms. Asserted: identical ids and order, no other field
 changes, and no target change outside WANLI, HelpSteer2 and base BoolQ (PAWS, applies, injection, OOD, MuSiQue and
 the rest of V1 base keep theirs). Writes OUT/train_r3_{gold,kd}.jsonl and OUT/train_r3.manifest.json (aggregates).
 """
@@ -65,6 +66,11 @@ def build(items: list[dict], probs: dict[str, dict], mode: str, alpha: float = 0
         cg = it["meta"].get("cgroup", "")
         if src is None and it["meta"]["block"] == "noise" and cg.startswith("noise|") and cg[6:] in new:
             src = cg[6:]
+        if (src is None and it["meta"]["block"] == "noise" and it["source"] == "boolq"
+                and cg.startswith("noise|") and cg[6:] not in by_id):  # orphan view: Kev target -> smoothed gold
+            keys = [o["key"] for o in it["options"]]
+            new[it["id"]] = {"target": smoothed(keys, it["gold"]), "meta": {"label_source": "gold_v2"}}
+            src = it["id"]
         if src is None:
             out.append(it)
             continue

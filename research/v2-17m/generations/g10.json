@@ -1,0 +1,206 @@
+[
+ {
+  "cid": "g10-m1-s0",
+  "seed": 0,
+  "head_seed": 0,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "Gen A arm 1: M1 recipe (h3, lr 1e-4, 6 ep, group terms .5/.5), shared head_seed 0 for soup alignment",
+  "arm": {
+   "recipe": "m1",
+   "seed": 0
+  },
+  "recipe": "m1",
+  "targets": [
+   "paws",
+   "condaqa"
+  ]
+ },
+ {
+  "cid": "g10-stab-s0",
+  "seed": 0,
+  "head_seed": 0,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "ema_frac": 0.1,
+   "llrd": 0.9,
+   "balance_yes": true,
+   "band_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "note": "Gen A arm 2: M1 + EMA (horizon 10% of steps) + LLRD 0.9 + in-batch yes/no balance + gold-gated band penalty .5, shared head_seed 0",
+  "arm": {
+   "recipe": "stab",
+   "seed": 0
+  },
+  "recipe": "stab",
+  "targets": [
+   "paws",
+   "condaqa"
+  ]
+ },
+ {
+  "cid": "g10-m1-s1",
+  "seed": 1,
+  "head_seed": 0,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "Gen A arm 1: M1 recipe (h3, lr 1e-4, 6 ep, group terms .5/.5), shared head_seed 0 for soup alignment",
+  "arm": {
+   "recipe": "m1",
+   "seed": 1
+  },
+  "recipe": "m1",
+  "targets": [
+   "paws",
+   "condaqa"
+  ]
+ },
+ {
+  "cid": "g10-stab-s1",
+  "seed": 1,
+  "head_seed": 0,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "ema_frac": 0.1,
+   "llrd": 0.9,
+   "balance_yes": true,
+   "band_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "note": "Gen A arm 2: M1 + EMA (horizon 10% of steps) + LLRD 0.9 + in-batch yes/no balance + gold-gated band penalty .5, shared head_seed 0",
+  "arm": {
+   "recipe": "stab",
+   "seed": 1
+  },
+  "recipe": "stab",
+  "targets": [
+   "paws",
+   "condaqa"
+  ]
+ },
+ {
+  "cid": "g10-m1-s2",
+  "seed": 2,
+  "head_seed": 0,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "Gen A arm 1: M1 recipe (h3, lr 1e-4, 6 ep, group terms .5/.5), shared head_seed 0 for soup alignment",
+  "arm": {
+   "recipe": "m1",
+   "seed": 2
+  },
+  "recipe": "m1",
+  "targets": [
+   "paws",
+   "condaqa"
+  ]
+ },
+ {
+  "cid": "g10-stab-s2",
+  "seed": 2,
+  "head_seed": 0,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "ema_frac": 0.1,
+   "llrd": 0.9,
+   "balance_yes": true,
+   "band_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "note": "Gen A arm 2: M1 + EMA (horizon 10% of steps) + LLRD 0.9 + in-batch yes/no balance + gold-gated band penalty .5, shared head_seed 0",
+  "arm": {
+   "recipe": "stab",
+   "seed": 2
+  },
+  "recipe": "stab",
+  "targets": [
+   "paws",
+   "condaqa"
+  ]
+ },
+ {
+  "cid": "g10-m1-s3",
+  "seed": 3,
+  "head_seed": 0,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5
+  },
+  "render": {},
+  "note": "Gen A arm 1: M1 recipe (h3, lr 1e-4, 6 ep, group terms .5/.5), shared head_seed 0 for soup alignment",
+  "arm": {
+   "recipe": "m1",
+   "seed": 3
+  },
+  "recipe": "m1",
+  "targets": [
+   "paws",
+   "condaqa"
+  ]
+ },
+ {
+  "cid": "g10-stab-s3",
+  "seed": 3,
+  "head_seed": 0,
+  "train_file": "train_h3.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "ema_frac": 0.1,
+   "llrd": 0.9,
+   "balance_yes": true,
+   "band_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "note": "Gen A arm 2: M1 + EMA (horizon 10% of steps) + LLRD 0.9 + in-batch yes/no balance + gold-gated band penalty .5, shared head_seed 0",
+  "arm": {
+   "recipe": "stab",
+   "seed": 3
+  },
+  "recipe": "stab",
+  "targets": [
+   "paws",
+   "condaqa"
+  ]
+ }
+]

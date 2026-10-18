@@ -30,5 +30,12 @@
   }
  ],
  "barrier": 0.0128571428571429,
- "selection": "proxy half A"
+ "selection": "proxy half A",
+ "gate": {
+  "rule": "barrier < 1 pt at alpha 0.5 (Gen A soup gate)",
+  "value_at_alpha_0.5": 0.0071,
+  "min_interior_barrier": 0.0129,
+  "status": "PASS",
+  "decision": "engineer 2026-10-18: gate read at alpha 0.5 as written; the alpha .75 point (0.35 pt below the straight line) is within the ~1.2 pt noise of a difference (Fable Q14)"
+ }
 }

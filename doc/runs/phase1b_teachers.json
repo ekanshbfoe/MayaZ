@@ -1,0 +1,138 @@
+{
+ "gate_thresholds": {
+  "paws_bal_acc": 0.9,
+  "yes_gap": 0.05,
+  "ece": 0.05,
+  "oof_bal_acc": 0.745
+ },
+ "deberta": {
+  "nli": {
+   "n": 2000,
+   "bal_acc": 0.713,
+   "acc": 0.731,
+   "ece": 0.0471,
+   "nll": 0.6161
+  },
+  "boolq": {
+   "n": 2152,
+   "bal_acc": 0.8438,
+   "yes_rate": 0.5674,
+   "gold_yes_rate": 0.5502,
+   "ece": 0.024,
+   "nll": 0.3735
+  },
+  "paws": {
+   "n": 2359,
+   "bal_acc": 0.9398,
+   "yes_rate": 0.5197,
+   "gold_yes_rate": 0.5002,
+   "ece": 0.0172,
+   "nll": 0.1692
+  }
+ },
+ "qwen": {
+  "hs2": {
+   "n": 1800,
+   "bal_acc": 0.7172,
+   "yes_rate": 0.6028,
+   "gold_yes_rate": 0.5,
+   "ece": 0.047,
+   "nll": 0.5656,
+   "T_all": 7.5694,
+   "b_all": 9.9712,
+   "raw_yes_rate_std": 0.6661,
+   "bounded_rows": 0
+  },
+  "boolq": {
+   "n": 2152,
+   "bal_acc": 0.8775,
+   "yes_rate": 0.5218,
+   "gold_yes_rate": 0.5502,
+   "ece": 0.0181,
+   "nll": 0.3027,
+   "T_all": 5.6072,
+   "b_all": -2.9418,
+   "raw_yes_rate_std": 0.4061,
+   "bounded_rows": 0
+  }
+ },
+ "ensemble": {
+  "boolq": {
+   "n": 2152,
+   "bal_acc": 0.89,
+   "yes_rate": 0.5428,
+   "gold_yes_rate": 0.5502,
+   "ece": 0.0288,
+   "nll": 0.2824,
+   "w_by_fold": {
+    "0": 0.4,
+    "1": 0.3,
+    "2": 0.3,
+    "3": 0.3,
+    "4": 0.3
+   }
+  }
+ },
+ "agree": {
+  "deberta/paws": {
+   "n": 1500,
+   "bal_acc": 0.9467,
+   "yes_rate": 0.5173,
+   "gold_yes_rate": 0.5,
+   "ece": 0.0174,
+   "nll": 0.1581
+  },
+  "deberta/boolq": {
+   "n": 2000,
+   "bal_acc": 0.8591,
+   "yes_rate": 0.6075,
+   "gold_yes_rate": 0.6215,
+   "ece": 0.0208,
+   "nll": 0.3329
+  },
+  "qwen/boolq": {
+   "n": 2000,
+   "bal_acc": 0.8791,
+   "yes_rate": 0.5835,
+   "gold_yes_rate": 0.6215,
+   "ece": 0.0188,
+   "nll": 0.3018
+  }
+ },
+ "gates": {
+  "deberta/nli": false,
+  "deberta/boolq": true,
+  "qwen/hs2": false,
+  "qwen/boolq": true
+ },
+ "targets": {
+  "relabel_items": 5952,
+  "with_teacher": 2152,
+  "by_task": {
+   "nli": 0,
+   "hs2": 0,
+   "boolq": 2152
+  }
+ },
+ "run": {
+  "status": {
+   "fold1": "ok",
+   "fold0": "ok",
+   "fold2": "ok",
+   "fold3": "ok",
+   "fold4": "ok",
+   "qwen": "ok"
+  },
+  "wall_s": 7765,
+  "gpu_busy_share": {
+   "0": 0.969,
+   "1": 0.977
+  },
+  "gpu_peak_mem_mib": {
+   "0": 13521,
+   "1": 14827
+  },
+  "smoke": false
+ },
+ "note": "Qwen2.5-14B-Instruct was pretrained on large web corpora; JevBench public items may have been seen (R11-style disclosure). Aggregates only; raw teacher outputs stay local."
+}

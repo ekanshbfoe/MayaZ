@@ -62,3 +62,11 @@ g9-lr15-s2	g9	F12: lr 1.5e-4 on k2 (all 4 injection wordings); 4 seeds; target w
 g9-lr15-s0	g9	F12: lr 1.5e-4 on k2 (all 4 injection wordings); 4 seeds; target wide_k pre-registered	wide_k	FAIL	0.420	wide_k=0.135	
 g9-lr15-s3	g9	F12: lr 1.5e-4 on k2 (all 4 injection wordings); 4 seeds; target wide_k pre-registered	wide_k	FAIL	0.446	wide_k=0.147	
 g9-lr2band-s0	g9	F12: lr 2e-4 + yes/no band penalty .5 on k2; 4 seeds; target wide_k pre-registered	wide_k	FAIL	0.433	wide_k=0.153	
+g10-m1-s0	g10	recipe m1: Gen A arm 1: M1 recipe (h3, lr 1e-4, 6 ep, group terms .5/.5), shared head_seed 0 for soup alignment		PASS	0.437		
+g10-m1-s1	g10	recipe m1: Gen A arm 1: M1 recipe (h3, lr 1e-4, 6 ep, group terms .5/.5), shared head_seed 0 for soup alignment		PASS	0.437		
+g10-m1-s2	g10	recipe m1: Gen A arm 1: M1 recipe (h3, lr 1e-4, 6 ep, group terms .5/.5), shared head_seed 0 for soup alignment		PASS	0.437		
+g10-m1-s3	g10	recipe m1: Gen A arm 1: M1 recipe (h3, lr 1e-4, 6 ep, group terms .5/.5), shared head_seed 0 for soup alignment		PASS	0.437		
+g10-stab-s0	g10	recipe stab: Gen A arm 2: M1 + EMA (horizon 10% of steps) + LLRD 0.9 + in-batch yes/no balance + gold-gated band penalty .5, shared head_seed 0		FAIL	0.438		
+g10-stab-s1	g10	recipe stab: Gen A arm 2: M1 + EMA (horizon 10% of steps) + LLRD 0.9 + in-batch yes/no balance + gold-gated band penalty .5, shared head_seed 0		FAIL	0.438		
+g10-stab-s2	g10	recipe stab: Gen A arm 2: M1 + EMA (horizon 10% of steps) + LLRD 0.9 + in-batch yes/no balance + gold-gated band penalty .5, shared head_seed 0		FAIL	0.438		
+g10-stab-s3	g10	recipe stab: Gen A arm 2: M1 + EMA (horizon 10% of steps) + LLRD 0.9 + in-batch yes/no balance + gold-gated band penalty .5, shared head_seed 0		FAIL	0.438		

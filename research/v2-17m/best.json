@@ -1,56 +1,48 @@
 {
- "id": "g5-h3-e6",
- "gate1_preds": "runs/v2gen_g5/gate1/g5-h3-e6/preds_mayaz-17m_s0.jsonl",
- "jev_run": "runs/v2gen_g5/jevbench/g5-h3-e6/mayaz-17m-C",
- "calib_dev_acc": 0.7809885931558935,
- "bench": "runs/bench_g5/g5-h3-e6.json",
- "previous": "M0",
- "gen": "g5",
+ "id": "g10-m1",
+ "recipe": "m1",
  "seeds": [
   {
-   "id": "g5-h3-e6",
-   "gate1_preds": "runs/v2gen_g5/gate1/g5-h3-e6/preds_mayaz-17m_s0.jsonl",
-   "jev_run": "runs/v2gen_g5/jevbench/g5-h3-e6/mayaz-17m-C",
-   "calib_dev_acc": 0.7809885931558935,
-   "proxy": "runs/proxy_scores_r2/g5-h3-e6.json"
+   "id": "g10-m1-s0",
+   "gate1_preds": "runs/v2gen_g10/gate1/g10-m1-s0/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g10/jevbench/g10-m1-s0/mayaz-17m-C",
+   "calib_dev_acc": 0.7673003802281368,
+   "proxy": "runs/v2gen_g10/proxy/g10-m1-s0.json"
   },
   {
-   "id": "g6-h3-lr1",
-   "gate1_preds": "runs/v2gen_g6/gate1/g6-h3-lr1/preds_mayaz-17m_s0.jsonl",
-   "jev_run": "runs/v2gen_g6/jevbench/g6-h3-lr1/mayaz-17m-C",
-   "calib_dev_acc": 0.7581749049429658,
-   "proxy": "runs/proxy_scores_r2/g6-h3-lr1.json"
+   "id": "g10-m1-s1",
+   "gate1_preds": "runs/v2gen_g10/gate1/g10-m1-s1/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g10/jevbench/g10-m1-s1/mayaz-17m-C",
+   "calib_dev_acc": 0.7790874524714829,
+   "proxy": "runs/v2gen_g10/proxy/g10-m1-s1.json"
   },
   {
-   "id": "g7-rep-s2",
-   "gate1_preds": "runs/v2gen_g7/gate1/g7-rep-s2/preds_mayaz-17m_s0.jsonl",
-   "jev_run": "runs/v2gen_g7/jevbench/g7-rep-s2/mayaz-17m-C",
-   "calib_dev_acc": 0.7543726235741445,
-   "proxy": "runs/proxy_scores_r2/g7-rep-s2.json"
+   "id": "g10-m1-s2",
+   "gate1_preds": "runs/v2gen_g10/gate1/g10-m1-s2/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g10/jevbench/g10-m1-s2/mayaz-17m-C",
+   "calib_dev_acc": 0.7703422053231939,
+   "proxy": "runs/v2gen_g10/proxy/g10-m1-s2.json"
   },
   {
-   "id": "g7-rep-s3",
-   "gate1_preds": "runs/v2gen_g7/gate1/g7-rep-s3/preds_mayaz-17m_s0.jsonl",
-   "jev_run": "runs/v2gen_g7/jevbench/g7-rep-s3/mayaz-17m-C",
-   "calib_dev_acc": 0.7885931558935361,
-   "proxy": "runs/proxy_scores_r2/g7-rep-s3.json"
-  },
-  {
-   "id": "g7-rep-s4",
-   "gate1_preds": "runs/v2gen_g7/gate1/g7-rep-s4/preds_mayaz-17m_s0.jsonl",
-   "jev_run": "runs/v2gen_g7/jevbench/g7-rep-s4/mayaz-17m-C",
-   "calib_dev_acc": 0.7657794676806083,
-   "proxy": "runs/proxy_scores_r2/g7-rep-s4.json"
+   "id": "g10-m1-s3",
+   "gate1_preds": "runs/v2gen_g10/gate1/g10-m1-s3/preds_mayaz-17m_s0.jsonl",
+   "jev_run": "runs/v2gen_g10/jevbench/g10-m1-s3/mayaz-17m-C",
+   "calib_dev_acc": 0.7711026615969582,
+   "proxy": "runs/v2gen_g10/proxy/g10-m1-s3.json"
   }
  ],
- "seeds_note": "baseline = mean over the M1 recipe's 5 seed runs (data h3, lr 1e-4, 6 epochs, group terms .5/.5); engineer decision 2026-10-15",
+ "gate1_preds": "runs/v2gen_g10/gate1/g10-m1-s0/preds_mayaz-17m_s0.jsonl",
+ "jev_run": "runs/v2gen_g10/jevbench/g10-m1-s0/mayaz-17m-C",
+ "calib_dev_acc": 0.7719581749049429,
  "anchor_jev": [
-  "runs/v2gen_g5/jevbench/g5-h3-e6/mayaz-17m-C",
-  "runs/v2gen_g6/jevbench/g6-h3-lr1/mayaz-17m-C",
-  "runs/v2gen_g7/jevbench/g7-rep-s2/mayaz-17m-C",
-  "runs/v2gen_g7/jevbench/g7-rep-s3/mayaz-17m-C",
-  "runs/v2gen_g7/jevbench/g7-rep-s4/mayaz-17m-C"
+  "runs/v2gen_g10/jevbench/g10-m1-s0/mayaz-17m-C",
+  "runs/v2gen_g10/jevbench/g10-m1-s1/mayaz-17m-C",
+  "runs/v2gen_g10/jevbench/g10-m1-s2/mayaz-17m-C",
+  "runs/v2gen_g10/jevbench/g10-m1-s3/mayaz-17m-C"
  ],
- "anchor_jev_acc": 0.41818181818181815,
- "anchor_note": "R16 drift guard reference = M1 recipe's 5 seed JevBench runs (mean 0.4182); engineer decision 2026-10-16"
+ "anchor_jev_acc": 0.43722943722943725,
+ "bench": "runs/bench_g5/g5-h3-e6.json",
+ "previous": "g5-h3-e6",
+ "gen": "g10",
+ "note": "recipe promotion (seed means); ship as a greedy soup judged soup-vs-soup (Phase 6)"
 }

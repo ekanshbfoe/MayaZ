@@ -1,0 +1,78 @@
+{
+ "gen": "g10",
+ "mode": "by-recipe",
+ "against": "g5-h3-e6",
+ "recipes": [
+  {
+   "recipe": "m1",
+   "id": "g10-m1",
+   "runs": [
+    "g10-m1-s0",
+    "g10-m1-s1",
+    "g10-m1-s2",
+    "g10-m1-s3"
+   ],
+   "dropped_runs": [],
+   "verdict": "PASS",
+   "reason": "",
+   "targets": [],
+   "calib_dev": 0.7719581749049429,
+   "proxy_dev": 0.6542857142857144,
+   "jevbench": 0.43722943722943725,
+   "proxy_noul": null,
+   "preds": [
+    "runs/v2gen_g10/gate1/g10-m1-s0/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g10/gate1/g10-m1-s1/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g10/gate1/g10-m1-s2/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g10/gate1/g10-m1-s3/preds_mayaz-17m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g10/jevbench/g10-m1-s0/mayaz-17m-C",
+    "runs/v2gen_g10/jevbench/g10-m1-s1/mayaz-17m-C",
+    "runs/v2gen_g10/jevbench/g10-m1-s2/mayaz-17m-C",
+    "runs/v2gen_g10/jevbench/g10-m1-s3/mayaz-17m-C"
+   ]
+  },
+  {
+   "recipe": "stab",
+   "id": "g10-stab",
+   "runs": [
+    "g10-stab-s0",
+    "g10-stab-s1",
+    "g10-stab-s2",
+    "g10-stab-s3"
+   ],
+   "dropped_runs": [],
+   "verdict": "FAIL",
+   "reason": "G1 regressed noise +0.019, wide_k +0.019",
+   "targets": [],
+   "calib_dev": 0.7731939163498099,
+   "proxy_dev": 0.655,
+   "jevbench": 0.4383116883116883,
+   "proxy_noul": null,
+   "preds": [
+    "runs/v2gen_g10/gate1/g10-stab-s0/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g10/gate1/g10-stab-s1/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g10/gate1/g10-stab-s2/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g10/gate1/g10-stab-s3/preds_mayaz-17m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g10/jevbench/g10-stab-s0/mayaz-17m-C",
+    "runs/v2gen_g10/jevbench/g10-stab-s1/mayaz-17m-C",
+    "runs/v2gen_g10/jevbench/g10-stab-s2/mayaz-17m-C",
+    "runs/v2gen_g10/jevbench/g10-stab-s3/mayaz-17m-C"
+   ]
+  }
+ ],
+ "amendment": {
+  "decided": "2026-10-18",
+  "by": "engineer",
+  "recorded_before_results": true,
+  "reason": "g10 listed paws/condaqa as target slices, which the ratchet reads as 'must improve significantly'; the roadmap's Gen A gate is no-regression (yes/no failure rate at or below the baseline's, calib-dev within its floor). Judge both recipes no-regression only; the stability recipe is promoted whenever it passes.",
+  "targets": [],
+  "judge": true,
+  "prefer": "stab"
+ },
+ "promoted": "g10-m1",
+ "failed_in_a_row_reset": true
+}

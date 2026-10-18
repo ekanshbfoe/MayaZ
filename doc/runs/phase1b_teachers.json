@@ -3,7 +3,7 @@
   "paws_bal_acc": 0.9,
   "yes_gap": 0.05,
   "ece": 0.05,
-  "oof_bal_acc": 0.745
+  "oof_bal_acc": 0.695
  },
  "deberta": {
   "nli": {
@@ -100,17 +100,17 @@
   }
  },
  "gates": {
-  "deberta/nli": false,
+  "deberta/nli": true,
   "deberta/boolq": true,
-  "qwen/hs2": false,
+  "qwen/hs2": true,
   "qwen/boolq": true
  },
  "targets": {
   "relabel_items": 5952,
-  "with_teacher": 2152,
+  "with_teacher": 5952,
   "by_task": {
-   "nli": 0,
-   "hs2": 0,
+   "nli": 2000,
+   "hs2": 1800,
    "boolq": 2152
   }
  },

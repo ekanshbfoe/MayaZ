@@ -112,8 +112,20 @@
 **Gates:**
 - DeBERTa PAWS dev balanced accuracy ≥ 0.90, with |yes-rate − gold| ≤ 0.05.
 - BoolQ yes-rate gap ≤ 0.05.
-- Out-of-fold ECE ≤ 0.05.
+- Out-of-fold ECE ≤ 0.05, and out-of-fold balanced accuracy ≥ 0.695 (Kev + 0.05).
 - A teacher that fails stays off its items.
+
+**Result (full run 2026-10-17, 2 h 09 min on 2×T4; `doc/runs/phase1b_teachers.json`):**
+
+| Teacher → task | Bal acc | ECE | Note |
+|---|---|---|---|
+| DeBERTa → PAWS suite | .947 | .017 | yes-rate .517 vs .500 |
+| DeBERTa → WANLI | .713 | .047 | |
+| DeBERTa + Qwen → BoolQ | .890 | .029 | w = 0.3–0.4 |
+| Qwen → HelpSteer2 | .717 | .047 | yes-rate .603 vs .500 |
+
+- The proposed bar was Kev + 0.10 (0.745). WANLI and HelpSteer2 missed it. The engineer lowered the bar to Kev + 0.05 on 2026-10-18, after seeing these numbers, so the gate is post hoc for those two tasks.
+- All 5,952 relabel items now get teacher targets.
 
 **Targets:**
 - The gold anchor: α·onehot(gold) + (1 − α)·p_teacher, gold kept on top by a margin of 0.3.

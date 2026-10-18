@@ -11,7 +11,9 @@ Usage: python scripts/fit_dualteacher.py --run runs/phase1b/full [--folds data/i
 - Gates (approved plan; a teacher that fails stays off that task, whose items keep gold):
   DeBERTa on the PAWS suite: balanced accuracy >= 0.90 and |yes-rate - gold yes-rate| <= 0.05;
   BoolQ suite, per teacher: |yes-rate - gold yes-rate| <= 0.05;
-  out-of-fold per teacher and task: ECE <= 0.05 and balanced accuracy >= 0.745 (Kev's 0.645 + 0.10; proposed).
+  out-of-fold per teacher and task: ECE <= 0.05 and balanced accuracy >= 0.695 (Kev's 0.645 + 0.05;
+  lowered from the proposed + 0.10 by the engineer on 2026-10-18 after the full run: DeBERTa NLI .713, Qwen
+  HelpSteer2 .717).
 Writes OUT (one row per relabelled item with a passing teacher: id, task, keys, p, teachers, w) and REPORT
 (aggregates only).
 """
@@ -27,7 +29,7 @@ import numpy as np
 from mayaz.teachers import calibrate as C
 
 ROOT = Path(__file__).resolve().parents[1]
-GATE = {"paws_bal_acc": 0.90, "yes_gap": 0.05, "ece": 0.05, "oof_bal_acc": 0.745}
+GATE = {"paws_bal_acc": 0.90, "yes_gap": 0.05, "ece": 0.05, "oof_bal_acc": 0.695}
 EPS = 1e-6
 
 

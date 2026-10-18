@@ -1,0 +1,34 @@
+{
+ "ckpts": [
+  "/kaggle/input/notebooks/oceanhave/mayaz-v2-gen-g10/gen/cands/g10-m1-s0/ckpt.pt",
+  "/kaggle/input/notebooks/oceanhave/mayaz-v2-gen-g10/gen/cands/g10-m1-s1/ckpt.pt"
+ ],
+ "head_seeds": [
+  0,
+  0
+ ],
+ "curve": [
+  {
+   "alpha": 0.0,
+   "proxy_A": 0.68
+  },
+  {
+   "alpha": 0.25,
+   "proxy_A": 0.6685714285714286
+  },
+  {
+   "alpha": 0.5,
+   "proxy_A": 0.6542857142857142
+  },
+  {
+   "alpha": 0.75,
+   "proxy_A": 0.6485714285714286
+  },
+  {
+   "alpha": 1.0,
+   "proxy_A": 0.6428571428571429
+  }
+ ],
+ "barrier": 0.0128571428571429,
+ "selection": "proxy half A"
+}

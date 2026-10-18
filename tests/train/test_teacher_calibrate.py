@@ -29,6 +29,15 @@ def test_fit_bias_temp_recovers_a_yes_lean():
     assert abs(p.mean() - y.mean()) < 0.01
 
 
+def test_fit_bias_temp_converges_on_wide_llm_logits():
+    """Qwen's yes-minus-no logits span about +-40; plain Newton from slope 1 saturates and diverged to T ~ 0."""
+    rng = np.random.default_rng(2)
+    z = rng.normal(0, 20, 4000)
+    y = (rng.random(4000) < _sig((z - 6.0) / 12.0)).astype(int)
+    T, b = C.fit_bias_temp(z, y)
+    assert T == pytest.approx(12.0, rel=0.15) and b == pytest.approx(6.0, abs=1.5)
+
+
 def test_negation_combine_cancels_a_constant_yes_lean():
     content = np.array([2.0, -1.0, 0.0])
     lean = 1.7  # the model says "Yes" more to both prompts by the same amount

@@ -48,21 +48,36 @@ def fit_temperature(z: np.ndarray, y: np.ndarray, lo: float = 0.05, hi: float = 
 
 def fit_bias_temp(z: np.ndarray, y: np.ndarray, iters: int = 50) -> tuple[float, float]:
     """(T, b) of p(yes) = sigmoid((z - b) / T) by Newton's method on the logistic NLL (z: yes-minus-no logit, y: 1 =
-    gold yes). T > 0 is enforced; a non-positive slope (a useless teacher) raises."""
+    gold yes). T > 0 is enforced; a non-positive slope (a useless teacher) raises. z is standardised first and every
+    Newton step is backtracked until the NLL does not rise: LLM logits span +-40, where an undamped step from slope 1
+    saturates the sigmoid and diverges."""
     z, y = np.asarray(z, np.float64), np.asarray(y, np.float64)
-    x = np.stack([z, np.ones_like(z)], 1)
+    mu, sd = z.mean(), max(z.std(), 1e-12)
+    x = np.stack([(z - mu) / sd, np.ones_like(z)], 1)
+
+    def nll(w):
+        s = x @ w
+        return float(np.sum(np.logaddexp(0, s) - y * s))
+
     w = np.array([1.0, 0.0])
+    cur = nll(w)
     for _ in range(iters):
         p = 1 / (1 + np.exp(-x @ w))
         grad = x.T @ (p - y)
         h = (x * (p * (1 - p))[:, None]).T @ x + 1e-9 * np.eye(2)
         step = np.linalg.solve(h, grad)
-        w -= step
-        if np.abs(step).max() < 1e-10:
+        t = 1.0
+        while nll(w - t * step) > cur and t > 1e-6:
+            t /= 2
+        w = w - t * step
+        new = nll(w)
+        if abs(cur - new) < 1e-12 * max(1.0, abs(cur)) or np.abs(t * step).max() < 1e-10:
             break
-    if w[0] <= 0:
-        raise ValueError(f"teacher score anti- or un-correlated with gold (slope {w[0]:.3g})")
-    return float(1 / w[0]), float(-w[1] / w[0])
+        cur = new
+    a, c = w[0] / sd, w[1] - w[0] * mu / sd  # back to raw z: logit = a * z + c
+    if a <= 0:
+        raise ValueError(f"teacher score anti- or un-correlated with gold (slope {a:.3g})")
+    return float(1 / a), float(-c / a)
 
 
 def apply_bias_temp(z: np.ndarray, T: float, b: float) -> np.ndarray:

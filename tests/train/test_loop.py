@@ -196,3 +196,13 @@ def test_balance_yes_trains_and_labels_only_yes_no_items(examples):
     cfg = TrainConfig(epochs=1, step_samples=4, token_budget=4096, eval_every_samples=10**9, fp16=False,
                       balance_yes=True)
     assert train(model, examples, [], cfg, out_dir=None, device="cpu")[-1]["samples"] == len(examples)
+
+
+def test_unknown_config_values_are_refused():
+    """P24: a typo in a string knob must not silently train the default."""
+    from mayaz.train.loop import TrainConfig
+    with pytest.raises(ValueError, match="band_gate"):
+        TrainConfig(band_gate="glod")
+    with pytest.raises(ValueError, match="schedule"):
+        TrainConfig(schedule="cosin")
+    TrainConfig(band_gate="gold", schedule="constant")

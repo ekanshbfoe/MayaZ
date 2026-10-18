@@ -45,6 +45,11 @@ class TrainConfig:
     llrd: float = 1.0  # layer-wise lr decay: encoder layer i gets lr_encoder * llrd**(n - 1 - i), embeddings llrd**n
     balance_yes: bool = False  # spread each template's yes and no items evenly through every epoch
 
+    def __post_init__(self) -> None:  # P24: a mistyped value must not silently train the default
+        for name, allowed in (("band_gate", ("target", "gold")), ("schedule", ("cosine", "constant"))):
+            if getattr(self, name) not in allowed:
+                raise ValueError(f"{name}={getattr(self, name)!r}; expected one of {allowed}")
+
 
 class EMA:
     """Exponential moving average of the trainable weights (R18): decay scaled to the run, 1 - 1/(frac * total),

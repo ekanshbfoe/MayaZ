@@ -256,12 +256,22 @@ def seed_floor_criterion(accs_a: list[float], accs_b: list[float]) -> dict:
             "threshold": a - floor, "seeds_a": len(accs_a), "seeds_b": len(accs_b)}
 
 
-def pick_recipe(passed: list[dict]) -> dict:
+def apply_amendment(gen: list[dict], amend: dict) -> list[dict]:
+    """A dated judging amendment recorded before the generation's results exist (e.g. g10: no-regression only, as the
+    roadmap gate says): "targets" / "judge" replace every candidate's; the kernel's generation.json is not changed."""
+    keys = {k: amend[k] for k in ("targets", "judge") if k in amend}
+    return [{**g, "cand": {**g.get("cand", {}), **keys}} for g in gen]
+
+
+def pick_recipe(passed: list[dict], prefer: str | None = None) -> dict:
     """Promotion among passing recipes: proxy dev half-A mean, then calib-dev mean. JevBench never decides (engineer
     decision 2026-10-15: it is a no-regression gate only). A recipe without a proxy score cannot be promoted
     (Fable Q1): it never reaches PASS, and this refuses it if it does."""
     if any(r.get("proxy_dev") is None for r in passed):
         raise SystemExit("refusing to promote: a passing recipe has no proxy dev score (Fable Q1)")
+    for r in passed:  # an amendment's preferred recipe wins whenever it passes (engineer decision, pre-registered)
+        if prefer and r["recipe"] == prefer:
+            return r
     return max(passed, key=lambda r: (r["proxy_dev"], r["calib_dev"]))
 
 
@@ -344,7 +354,7 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                                if s in res["gate1_summary_b"])
             rows.append("\t".join([g["cid"], a.gen, f"recipe {rname}: " + g["cand"].get("note", ""),
                                    ",".join(targets), verdict, "" if jv is None else f"{jv:.3f}", key, ""]))
-    promoted = pick_recipe([r for r in passed if r["verdict"] == "PASS"]) if any(
+    promoted = pick_recipe([r for r in passed if r["verdict"] == "PASS"], getattr(a, "prefer", None)) if any(
         r["verdict"] == "PASS" for r in passed) else None
     if promoted:
         new_seeds = [{"id": c, "gate1_preds": p, "jev_run": j, "calib_dev_acc": (g.get("calib_dev") or {})["accuracy"],
@@ -364,6 +374,7 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
         for r in rows:
             f.write(r + "\n")
     out = {"gen": a.gen, "mode": "by-recipe", "against": best["id"], "recipes": judged,
+           "amendment": getattr(a, "amendment", None),
            "promoted": promoted and promoted["id"], "failed_in_a_row_reset": bool(promoted)}
     (R / f"judged_{a.gen}.json").write_text(json.dumps(out, indent=1, default=float))
     print(json.dumps({"promoted": out["promoted"], **{r["id"]: r["verdict"] for r in judged}}, indent=1))
@@ -380,11 +391,16 @@ def main() -> None:
     ap.add_argument("--bench-dir", help="local 10%%-CPU benches (scripts/bench_server.py on calib-dev items, never "
                                         "calib-holdout): <dir>/<cid>.json, against best.json's 'bench'")
     ap.add_argument("--by-recipe", action="store_true", help="judge recipes on their seed means (rev. 2 rule)")
+    ap.add_argument("--amend", help="dated judging amendment JSON (targets / judge / prefer), recorded in the output")
     a = ap.parse_args()
     tr, gr = Path(a.train_run), Path(a.gate_run)
     best = json.loads(Path(a.best).read_text())
     gen = json.loads((tr / "gen/generation.json").read_text())
     ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    a.amendment = json.loads(Path(a.amend).read_text()) if a.amend else None
+    a.prefer = (a.amendment or {}).get("prefer")
+    if a.amendment:
+        gen = apply_amendment(gen, a.amendment)
     if a.by_recipe:
         judge_recipes(a, best, gen, tr, gr, ts)
         return

@@ -1,0 +1,9 @@
+{
+ "decided": "2026-10-18",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "reason": "g10 listed paws/condaqa as target slices, which the ratchet reads as 'must improve significantly'; the roadmap's Gen A gate is no-regression (yes/no failure rate at or below the baseline's, calib-dev within its floor). Judge both recipes no-regression only; the stability recipe is promoted whenever it passes.",
+ "targets": [],
+ "judge": true,
+ "prefer": "stab"
+}

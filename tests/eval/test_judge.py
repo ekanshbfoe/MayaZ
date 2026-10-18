@@ -256,3 +256,20 @@ def test_a_recipe_judged_without_target_slices_gets_a_no_regression_g1():
     real = {"criteria": {"G1_target": {"status": "FAIL", "slices": {}, "missing": ["wide_k"]}}}
     with pytest.raises(AssertionError):
         J.no_target_g1(real)
+
+
+def test_amendment_overrides_targets_and_is_recorded():
+    gen = [{"cid": "g-a-s0", "status": "ok", "cand": {"recipe": "a", "targets": ["paws"]}},
+           {"cid": "g-b-s0", "status": "ok", "cand": {"recipe": "b", "targets": ["paws"]}}]
+    amend = {"targets": [], "judge": True, "prefer": "b", "decided": "2026-10-18", "reason": "roadmap gate"}
+    out = J.apply_amendment(gen, amend)
+    assert all(g["cand"]["targets"] == [] and g["cand"]["judge"] for g in out)
+    assert gen[0]["cand"]["targets"] == ["paws"]  # the kernel's record is not mutated
+
+
+def test_preferred_recipe_is_promoted_when_it_passes():
+    passed = [{"recipe": "m1", "verdict": "PASS", "proxy_dev": 0.60, "calib_dev": 0.77},
+              {"recipe": "stab", "verdict": "PASS", "proxy_dev": 0.59, "calib_dev": 0.76}]
+    assert J.pick_recipe(passed, prefer="stab")["recipe"] == "stab"
+    assert J.pick_recipe(passed)["recipe"] == "m1"
+    assert J.pick_recipe(passed[:1], prefer="stab")["recipe"] == "m1"

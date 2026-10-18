@@ -9,7 +9,6 @@
    "epochs": 6,
    "consist_weight": 0.5,
    "margin_weight": 0.5,
-   "band_weight": 0.5,
    "band_gate": "gold"
   },
   "render": {},
@@ -20,7 +19,7 @@
   },
   "targets": [],
   "judge": true,
-  "note": "Gen B arm gold (train_r3_gold.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
+  "note": "Gen B arm gold (train_r3_gold.jsonl; alpha .5, margin .3): Gen A winner = plain M1 (band penalty off, so band_gate gold is inert), shared head_seed 0, judged no-regression; kd carries the pre-registered yes/no contrast vs gold and perm (Fable S1/S2)"
  },
  {
   "cid": "g11-kd-s0",
@@ -32,7 +31,6 @@
    "epochs": 6,
    "consist_weight": 0.5,
    "margin_weight": 0.5,
-   "band_weight": 0.5,
    "band_gate": "gold"
   },
   "render": {},
@@ -43,7 +41,7 @@
   },
   "targets": [],
   "judge": true,
-  "note": "Gen B arm kd (train_r3_kd.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging",
+  "note": "Gen B arm kd (train_r3_kd.jsonl; alpha .5, margin .3): Gen A winner = plain M1 (band penalty off, so band_gate gold is inert), shared head_seed 0, judged no-regression; kd carries the pre-registered yes/no contrast vs gold and perm (Fable S1/S2)",
   "contrast": {
    "metric": "proxy_noul_bal_acc",
    "over": [
@@ -62,7 +60,6 @@
    "epochs": 6,
    "consist_weight": 0.5,
    "margin_weight": 0.5,
-   "band_weight": 0.5,
    "band_gate": "gold"
   },
   "render": {},
@@ -73,7 +70,7 @@
   },
   "targets": [],
   "judge": true,
-  "note": "Gen B arm perm (train_r3_perm.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
+  "note": "Gen B arm perm (train_r3_perm.jsonl; alpha .5, margin .3): Gen A winner = plain M1 (band penalty off, so band_gate gold is inert), shared head_seed 0, judged no-regression; kd carries the pre-registered yes/no contrast vs gold and perm (Fable S1/S2)"
  },
  {
   "cid": "g11-gold-s1",
@@ -85,7 +82,6 @@
    "epochs": 6,
    "consist_weight": 0.5,
    "margin_weight": 0.5,
-   "band_weight": 0.5,
    "band_gate": "gold"
   },
   "render": {},
@@ -96,7 +92,7 @@
   },
   "targets": [],
   "judge": true,
-  "note": "Gen B arm gold (train_r3_gold.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
+  "note": "Gen B arm gold (train_r3_gold.jsonl; alpha .5, margin .3): Gen A winner = plain M1 (band penalty off, so band_gate gold is inert), shared head_seed 0, judged no-regression; kd carries the pre-registered yes/no contrast vs gold and perm (Fable S1/S2)"
  },
  {
   "cid": "g11-kd-s1",
@@ -108,7 +104,6 @@
    "epochs": 6,
    "consist_weight": 0.5,
    "margin_weight": 0.5,
-   "band_weight": 0.5,
    "band_gate": "gold"
   },
   "render": {},
@@ -119,7 +114,7 @@
   },
   "targets": [],
   "judge": true,
-  "note": "Gen B arm kd (train_r3_kd.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging",
+  "note": "Gen B arm kd (train_r3_kd.jsonl; alpha .5, margin .3): Gen A winner = plain M1 (band penalty off, so band_gate gold is inert), shared head_seed 0, judged no-regression; kd carries the pre-registered yes/no contrast vs gold and perm (Fable S1/S2)",
   "contrast": {
    "metric": "proxy_noul_bal_acc",
    "over": [
@@ -138,7 +133,6 @@
    "epochs": 6,
    "consist_weight": 0.5,
    "margin_weight": 0.5,
-   "band_weight": 0.5,
    "band_gate": "gold"
   },
   "render": {},
@@ -149,7 +143,7 @@
   },
   "targets": [],
   "judge": true,
-  "note": "Gen B arm perm (train_r3_perm.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
+  "note": "Gen B arm perm (train_r3_perm.jsonl; alpha .5, margin .3): Gen A winner = plain M1 (band penalty off, so band_gate gold is inert), shared head_seed 0, judged no-regression; kd carries the pre-registered yes/no contrast vs gold and perm (Fable S1/S2)"
  },
  {
   "cid": "g11-gold-s2",
@@ -161,7 +155,6 @@
    "epochs": 6,
    "consist_weight": 0.5,
    "margin_weight": 0.5,
-   "band_weight": 0.5,
    "band_gate": "gold"
   },
   "render": {},
@@ -172,7 +165,7 @@
   },
   "targets": [],
   "judge": true,
-  "note": "Gen B arm gold (train_r3_gold.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
+  "note": "Gen B arm gold (train_r3_gold.jsonl; alpha .5, margin .3): Gen A winner = plain M1 (band penalty off, so band_gate gold is inert), shared head_seed 0, judged no-regression; kd carries the pre-registered yes/no contrast vs gold and perm (Fable S1/S2)"
  },
  {
   "cid": "g11-kd-s2",
@@ -184,7 +177,6 @@
    "epochs": 6,
    "consist_weight": 0.5,
    "margin_weight": 0.5,
-   "band_weight": 0.5,
    "band_gate": "gold"
   },
   "render": {},
@@ -195,7 +187,7 @@
   },
   "targets": [],
   "judge": true,
-  "note": "Gen B arm kd (train_r3_kd.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging",
+  "note": "Gen B arm kd (train_r3_kd.jsonl; alpha .5, margin .3): Gen A winner = plain M1 (band penalty off, so band_gate gold is inert), shared head_seed 0, judged no-regression; kd carries the pre-registered yes/no contrast vs gold and perm (Fable S1/S2)",
   "contrast": {
    "metric": "proxy_noul_bal_acc",
    "over": [
@@ -214,7 +206,6 @@
    "epochs": 6,
    "consist_weight": 0.5,
    "margin_weight": 0.5,
-   "band_weight": 0.5,
    "band_gate": "gold"
   },
   "render": {},
@@ -225,7 +216,7 @@
   },
   "targets": [],
   "judge": true,
-  "note": "Gen B arm perm (train_r3_perm.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
+  "note": "Gen B arm perm (train_r3_perm.jsonl; alpha .5, margin .3): Gen A winner = plain M1 (band penalty off, so band_gate gold is inert), shared head_seed 0, judged no-regression; kd carries the pre-registered yes/no contrast vs gold and perm (Fable S1/S2)"
  },
  {
   "cid": "g11-gold-s3",
@@ -237,7 +228,6 @@
    "epochs": 6,
    "consist_weight": 0.5,
    "margin_weight": 0.5,
-   "band_weight": 0.5,
    "band_gate": "gold"
   },
   "render": {},
@@ -248,7 +238,7 @@
   },
   "targets": [],
   "judge": true,
-  "note": "Gen B arm gold (train_r3_gold.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
+  "note": "Gen B arm gold (train_r3_gold.jsonl; alpha .5, margin .3): Gen A winner = plain M1 (band penalty off, so band_gate gold is inert), shared head_seed 0, judged no-regression; kd carries the pre-registered yes/no contrast vs gold and perm (Fable S1/S2)"
  },
  {
   "cid": "g11-kd-s3",
@@ -260,7 +250,6 @@
    "epochs": 6,
    "consist_weight": 0.5,
    "margin_weight": 0.5,
-   "band_weight": 0.5,
    "band_gate": "gold"
   },
   "render": {},
@@ -271,7 +260,7 @@
   },
   "targets": [],
   "judge": true,
-  "note": "Gen B arm kd (train_r3_kd.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging",
+  "note": "Gen B arm kd (train_r3_kd.jsonl; alpha .5, margin .3): Gen A winner = plain M1 (band penalty off, so band_gate gold is inert), shared head_seed 0, judged no-regression; kd carries the pre-registered yes/no contrast vs gold and perm (Fable S1/S2)",
   "contrast": {
    "metric": "proxy_noul_bal_acc",
    "over": [
@@ -290,7 +279,6 @@
    "epochs": 6,
    "consist_weight": 0.5,
    "margin_weight": 0.5,
-   "band_weight": 0.5,
    "band_gate": "gold"
   },
   "render": {},
@@ -301,6 +289,6 @@
   },
   "targets": [],
   "judge": true,
-  "note": "Gen B arm perm (train_r3_perm.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
+  "note": "Gen B arm perm (train_r3_perm.jsonl; alpha .5, margin .3): Gen A winner = plain M1 (band penalty off, so band_gate gold is inert), shared head_seed 0, judged no-regression; kd carries the pre-registered yes/no contrast vs gold and perm (Fable S1/S2)"
  }
 ]

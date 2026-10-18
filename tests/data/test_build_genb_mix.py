@@ -75,3 +75,16 @@ def test_orphan_boolq_noise_view_drops_its_kev_target_in_both_arms():
         out, _ = B.build([*_mix(), orphan], PROBS, mode)
         o = out[-1]
         assert o["target"]["true"] > 0.85 and o["meta"]["label_source"] == "gold_v2", mode
+
+
+def test_permuted_teacher_keeps_each_task_x_gold_distribution_but_moves_items():
+    probs = {f"h{i}": {"task": "hs2", "keys": ["true", "false"], "p": [0.1 * i, 1 - 0.1 * i]} for i in range(1, 9)}
+    gold = {f"h{i}": "true" if i % 2 else "false" for i in range(1, 9)}
+    perm = B.permute_probs(probs, gold, salt="t")
+    assert set(perm) == set(probs)
+    for g in ("true", "false"):
+        ids = [i for i in probs if gold[i] == g]
+        assert sorted(perm[i]["p"][0] for i in ids) == sorted(probs[i]["p"][0] for i in ids)
+    assert any(perm[i]["p"] != probs[i]["p"] for i in probs)
+    assert perm == B.permute_probs(probs, gold, salt="t")  # deterministic
+    assert all(perm[i]["teachers"] == ["permuted"] for i in perm)

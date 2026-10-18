@@ -4,6 +4,8 @@ Usage: python scripts/build_genb_mix.py [--train data/mayaz_v2_17m/train_r2.json
            [--probs data/interim/dualteacher/teacher_probs.jsonl] [--alpha 0.5] [--margin 0.3]
            [--out data/mayaz_v2_17m]
 - arm 1, gold (train_r3_gold.jsonl): base BoolQ items (V1 Kev targets) get smoothed gold like WANLI and HelpSteer2;
+- arm 3, perm (train_r3_perm.jsonl, Fable S1 control): the kd arm with each teacher distribution moved to another
+  item of the same task and gold label - same smoothing per task x gold, no item-level teacher knowledge;
 - arm 2, kd (train_r3_kd.jsonl): every relabel item with a passing teacher (fit_dualteacher.py) gets the gold anchor
   target = alpha * onehot(gold) + (1 - alpha) * p_teacher, gold on top by `margin` (distil.kd_target, tau = 1); by
   the folding identity, soft-CE on it = alpha * CE(gold) + (1 - alpha) * CE(teacher). Items without a passing
@@ -11,7 +13,7 @@ Usage: python scripts/build_genb_mix.py [--train data/mayaz_v2_17m/train_r2.json
 The noisy views of a changed base BoolQ item copy its new target; BoolQ views whose original is not in the mix get
 smoothed gold in both arms. Asserted: identical ids and order, no other field
 changes, and no target change outside WANLI, HelpSteer2 and base BoolQ (PAWS, applies, injection, OOD, MuSiQue and
-the rest of V1 base keep theirs). Writes OUT/train_r3_{gold,kd}.jsonl and OUT/train_r3.manifest.json (aggregates).
+the rest of V1 base keep theirs). Writes OUT/train_r3_{gold,kd,perm}.jsonl and OUT/train_r3.manifest.json (aggregates).
 """
 from __future__ import annotations
 
@@ -32,6 +34,23 @@ ROOT = Path(__file__).resolve().parents[1]
 def relabel_block(it: dict) -> bool:
     b = it["meta"]["block"]
     return b in ("wanli", "helpsteer2") or (b == "base" and it["source"] == "boolq")
+
+
+def permute_probs(probs: dict[str, dict], gold: dict[str, str], salt: str = "mayaz-genb-perm-2026-10"
+                  ) -> dict[str, dict]:
+    """Control arm (Fable S1): each item gets the teacher distribution of another item with the same task and gold
+    label, shuffled deterministically. Per task x gold the target distribution - hence the smoothing strength - is
+    the KD arm's; the item-level teacher knowledge is gone."""
+    groups: dict[tuple, list[str]] = {}
+    for i in sorted(probs):
+        groups.setdefault((probs[i].get("task"), gold[i]), []).append(i)
+    out = {}
+    for key, ids in groups.items():
+        seed = int.from_bytes(hashlib.blake2b(f"{salt}|{key}".encode(), digest_size=8).digest(), "big")
+        src = list(np.random.default_rng(seed).permutation(ids))
+        for i, j in zip(ids, src, strict=True):
+            out[i] = {**probs[j], "id": i, "teachers": ["permuted"], "w": None}
+    return out
 
 
 def build(items: list[dict], probs: dict[str, dict], mode: str, alpha: float = 0.5, margin: float = 0.3
@@ -107,8 +126,10 @@ def main() -> None:
     man = {"train": a.train, "train_sha256": hashlib.sha256(train.read_bytes()).hexdigest(),
            "probs_sha256": hashlib.sha256((ROOT / a.probs).read_bytes()).hexdigest(), "alpha": a.alpha,
            "margin": a.margin, "teacher_items": len(probs), "arms": {}}
-    for mode in ("gold", "kd"):
-        out, st = build(items, probs, mode, a.alpha, a.margin)
+    gold = {it["id"]: it["gold"] for it in items}
+    perm = permute_probs({i: p for i, p in probs.items() if i in gold}, gold)
+    for mode, pr in (("gold", probs), ("kd", probs), ("perm", perm)):
+        out, st = build(items, pr, "kd" if mode == "perm" else mode, a.alpha, a.margin)
         p = ROOT / a.out / f"train_r3_{mode}.jsonl"
         p.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in out))
         man["arms"][mode] = {**st, "file": str(p.relative_to(ROOT)),

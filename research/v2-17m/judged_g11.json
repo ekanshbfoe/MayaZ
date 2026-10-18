@@ -1,0 +1,115 @@
+{
+ "gen": "g11",
+ "mode": "by-recipe",
+ "against": "g10-m1",
+ "recipes": [
+  {
+   "recipe": "gold",
+   "id": "g11-gold",
+   "runs": [
+    "g11-gold-s0",
+    "g11-gold-s1",
+    "g11-gold-s2",
+    "g11-gold-s3"
+   ],
+   "dropped_runs": [],
+   "verdict": "FAIL",
+   "reason": "G1 regressed condaqa +0.193, paws +0.153, wide_k +0.032; G1_stability; G2_anchor; calib-dev 0.759 vs 0.772",
+   "targets": [],
+   "calib_dev": 0.7586501901140684,
+   "proxy_dev": 0.7371428571428571,
+   "jevbench": 0.42857142857142855,
+   "proxy_noul": [
+    0.5869503802298979,
+    0.5534459699071226,
+    0.5618493020627819,
+    0.5449830924394656
+   ],
+   "preds": [
+    "runs/v2gen_g11/gate1/g11-gold-s0/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g11/gate1/g11-gold-s1/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g11/gate1/g11-gold-s2/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g11/gate1/g11-gold-s3/preds_mayaz-17m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g11/jevbench/g11-gold-s0/mayaz-17m-C",
+    "runs/v2gen_g11/jevbench/g11-gold-s1/mayaz-17m-C",
+    "runs/v2gen_g11/jevbench/g11-gold-s2/mayaz-17m-C",
+    "runs/v2gen_g11/jevbench/g11-gold-s3/mayaz-17m-C"
+   ]
+  },
+  {
+   "recipe": "kd",
+   "id": "g11-kd",
+   "runs": [
+    "g11-kd-s0",
+    "g11-kd-s1",
+    "g11-kd-s2",
+    "g11-kd-s3"
+   ],
+   "dropped_runs": [],
+   "verdict": "FAIL",
+   "reason": "G1 regressed condaqa +0.170, paws +0.101, wide_k +0.023",
+   "targets": [],
+   "calib_dev": 0.7634980988593156,
+   "proxy_dev": 0.7357142857142858,
+   "jevbench": 0.4448051948051948,
+   "proxy_noul": [
+    0.5842660444843177,
+    0.5831651178269401,
+    0.5694683728383397,
+    0.5779217395964416
+   ],
+   "preds": [
+    "runs/v2gen_g11/gate1/g11-kd-s0/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g11/gate1/g11-kd-s1/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g11/gate1/g11-kd-s2/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g11/gate1/g11-kd-s3/preds_mayaz-17m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g11/jevbench/g11-kd-s0/mayaz-17m-C",
+    "runs/v2gen_g11/jevbench/g11-kd-s1/mayaz-17m-C",
+    "runs/v2gen_g11/jevbench/g11-kd-s2/mayaz-17m-C",
+    "runs/v2gen_g11/jevbench/g11-kd-s3/mayaz-17m-C"
+   ]
+  },
+  {
+   "recipe": "perm",
+   "id": "g11-perm",
+   "runs": [
+    "g11-perm-s0",
+    "g11-perm-s1",
+    "g11-perm-s2",
+    "g11-perm-s3"
+   ],
+   "dropped_runs": [],
+   "verdict": "FAIL",
+   "reason": "G1 regressed condaqa +0.196, injection +0.075, paws +0.116, wide_k +0.018; G1_stability; G2_anchor",
+   "targets": [],
+   "calib_dev": 0.7663498098859316,
+   "proxy_dev": 0.7307142857142858,
+   "jevbench": 0.4329004329004329,
+   "proxy_noul": [
+    0.5740952089841966,
+    0.5878752347077715,
+    0.5338713583079604,
+    0.5217160098818754
+   ],
+   "preds": [
+    "runs/v2gen_g11/gate1/g11-perm-s0/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g11/gate1/g11-perm-s1/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g11/gate1/g11-perm-s2/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g11/gate1/g11-perm-s3/preds_mayaz-17m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g11/jevbench/g11-perm-s0/mayaz-17m-C",
+    "runs/v2gen_g11/jevbench/g11-perm-s1/mayaz-17m-C",
+    "runs/v2gen_g11/jevbench/g11-perm-s2/mayaz-17m-C",
+    "runs/v2gen_g11/jevbench/g11-perm-s3/mayaz-17m-C"
+   ]
+  }
+ ],
+ "amendment": null,
+ "promoted": null,
+ "failed_in_a_row_reset": false
+}

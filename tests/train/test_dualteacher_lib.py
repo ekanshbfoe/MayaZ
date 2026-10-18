@@ -6,8 +6,11 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+if not (ROOT / "kaggle/dualteacher/dt_lib.py").exists():  # the slim Kaggle code package ships neither kernel nor script
+    pytest.skip("Phase 1b code not shipped", allow_module_level=True)
 spec = importlib.util.spec_from_file_location("dt_lib", ROOT / "kaggle/dualteacher/dt_lib.py")
 L = importlib.util.module_from_spec(spec)
 sys.modules["dt_lib"] = L  # dataclasses look the module up

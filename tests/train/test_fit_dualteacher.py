@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+if not (ROOT / "scripts/fit_dualteacher.py").exists():  # the slim Kaggle code package ships neither kernel nor script
+    pytest.skip("Phase 1b code not shipped", allow_module_level=True)
 spec = importlib.util.spec_from_file_location("fdt", ROOT / "scripts/fit_dualteacher.py")
 F = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(F)

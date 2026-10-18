@@ -115,6 +115,8 @@ def failed_reason(res: dict) -> str:
             parts.append(f"calib-dev {c['acc_b']:.3f} vs {c['acc_a']:.3f}")
         elif k == "proxy_dev":
             parts.append(f"proxy A {c['acc_b']:.3f} vs {c['acc_a']:.3f}")
+        elif k.startswith("noul_vs_"):
+            parts.append(f"{k} {c['acc_b']:.3f} vs {c['acc_a']:.3f} (needs > {c['threshold']:.3f})")
         elif k == "rss":
             parts.append(f"RSS {c.get('vmhwm_b_mb')} MB")
         else:
@@ -207,6 +209,44 @@ def proxy_recipe(scores_a: list[float], scores_b: list[float | None]) -> dict:
     return {**seed_floor_criterion(scores_a, scores_b), "half": "A"}
 
 
+NOUL_FAMILIES = ("fact", "adequacy")  # the proxy's yes/no families (both halves; never used for selection)
+
+
+def noul_score(items: list[dict], correct: dict[str, int]) -> float:
+    """Fable S2 (Gen B gate "noul balanced accuracy improves"): balanced accuracy over the proxy's yes/no families,
+    halves A and B together (these families never enter selection, so B is not spent), item-weighted."""
+    from mayaz.proxy import proxy_score
+
+    return proxy_score(items, correct, None, NOUL_FAMILIES)["score"]
+
+
+def no_target_g1(res: dict) -> None:
+    """A recipe judged without target slices (candidate "judge": true, e.g. Gen B's no-regression arms): the locked
+    ratchet reads the empty list as one missing slice ""; G1 is then no-regression only (G1_others decides)."""
+    t = res["criteria"]["G1_target"]
+    assert t.get("missing") == [""] and not t.get("slices"), t
+    res["criteria"]["G1_target"] = {"status": "PASS", "slices": {}, "missing": [],
+                                    "note": "no target slices pre-registered: no-regression only (G1_others)"}
+
+
+def improvement_criterion(ref: list[float | None], cand: list[float | None]) -> dict:
+    """The candidate recipe's mean must exceed the reference recipe's by more than the seed floor (the calib-dev
+    rule, sign reversed: a gain, not a no-regression check). A missing run score makes it MISSING."""
+    if any(x is None for x in [*ref, *cand]) or not ref or not cand:
+        return {"status": "MISSING", "reason": "a run has no proxy noul score"}
+    c = seed_floor_criterion(ref, cand)
+    return {**c, "status": "PASS" if c["acc_b"] > c["acc_a"] + c["floor"] else "FAIL",
+            "threshold": c["acc_a"] + c["floor"], "delta": c["acc_b"] - c["acc_a"]}
+
+
+def contrast_criteria(recipe: str, spec: dict, scores: dict[str, list[float | None]]) -> dict:
+    """Pre-registered within-generation contrasts (candidate "contrast": {"metric": "proxy_noul_bal_acc", "over":
+    [reference recipes]}): one criterion per reference, recipe vs reference on the noul score."""
+    assert spec.get("metric") == "proxy_noul_bal_acc", spec
+    return {f"noul_vs_{ref}": improvement_criterion(scores.get(ref) or [None], scores[recipe])
+            for ref in spec["over"]}
+
+
 def seed_floor_criterion(accs_a: list[float], accs_b: list[float]) -> dict:
     from mayaz.eval.gate1 import robust_scale
 
@@ -235,6 +275,14 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
     if any(x is None for x in base_proxy):
         raise SystemExit("--by-recipe needs a proxy dev score (best.json seeds[].proxy) for every baseline seed")
     rows, judged, passed = [], [], []
+    noul: dict[str, list[float | None]] = {}
+    if any(g.get("cand", {}).get("contrast") for g in gen):
+        pitems = [json.loads(x) for h in ("A", "B") for x in open(ROOT / f"data/proxy_dev/proxy_dev_{h}.jsonl")
+                  if x.strip()]
+        for rname, runs in group_recipes(gen).items():
+            ps = [gr / f"proxy/{g['cid']}.json" for g in runs]
+            noul[rname] = [noul_score(pitems, json.loads(p.read_text())["correct"]) if p.exists() else None
+                           for p in ps]
     for rname, runs in group_recipes(gen).items():
         targets = runs[0]["cand"].get("targets") or []
         rid = rname if rname.startswith(f"{a.gen}-") else f"{a.gen}-{rname}"
@@ -248,7 +296,7 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
         jevs = [gr / f"jevbench/{c}/mayaz-17m-C" for c in cids]
         calib = [(g.get("calib_dev") or {}).get("accuracy") for g in runs]
         proxy = [proxy_score_a(gr / f"proxy/{c}.json") for c in cids]
-        if not targets or len(runs) < 2:
+        if (not targets and not runs[0]["cand"].get("judge")) or len(runs) < 2:
             verdict, res = "NOT_JUDGED", {"reason": "replicates only, or < 2 complete runs"}
         else:
             out = ROOT / f"doc/runs/ratchet_{rid}.json"
@@ -267,8 +315,12 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                 res = json.loads(out.read_text())
             else:
                 out.write_text(json.dumps(res, indent=1, default=float))
+            if not targets:
+                no_target_g1(res)
             res["criteria"]["calib_dev"] = calib_dev_recipe([x["calib_dev_acc"] for x in seeds], calib)
             res["criteria"]["proxy_dev"] = proxy_recipe(base_proxy, proxy)
+            if runs[0]["cand"].get("contrast"):
+                res["criteria"].update(contrast_criteria(rname, runs[0]["cand"]["contrast"], noul))
             resolve_rss(res)
             verdict = effective(res)
             res["reason"] = failed_reason(res) if verdict == "FAIL" else ""
@@ -278,6 +330,7 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                "reason": res.get("reason", ""),
                "targets": targets, "calib_dev": float(np.mean(calib)),
                "proxy_dev": float(np.mean(proxy)) if all(x is not None for x in proxy) else None, "jevbench": jv,
+               "proxy_noul": noul.get(rname),
                "preds": [str(p) for p in preds], "jev_runs": [str(j) for j in jevs]}
         judged.append(rec)
         if verdict in ("PASS", "PENDING"):

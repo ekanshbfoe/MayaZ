@@ -218,3 +218,41 @@ def test_judge_recipes_drops_runs_without_jevbench_instead_of_crashing(tmp_path,
     assert len(seen["b"]) == 2  # judged on the two complete runs
     rec = json.loads((tmp_path / "judged_gX.json").read_text())["recipes"][0]
     assert rec["dropped_runs"] == ["r-s2"]
+
+
+def _noul_items():
+    return [{"id": f"{fam}{i}", "type": "noul", "gold": "true" if i % 2 else "false",
+             "meta": {"family": fam, "half": "AB"[i % 2]}} for fam in ("fact", "adequacy") for i in range(8)] + \
+        [{"id": f"c{i}", "type": "choice", "gold": "a", "meta": {"family": "intent", "half": "A"}} for i in range(4)]
+
+
+def test_noul_score_is_balanced_accuracy_over_both_halves_of_the_yes_no_families_only():
+    items = _noul_items()
+    correct = {it["id"]: int(it["gold"] == "true") for it in items}  # a yes-always head
+    correct.update({f"c{i}": 0 for i in range(4)})
+    assert J.noul_score(items, correct) == pytest.approx(0.5)
+
+
+def test_improvement_criterion_needs_a_gain_beyond_the_seed_floor():
+    ref = [0.60, 0.61, 0.59, 0.60]
+    assert J.improvement_criterion(ref, [0.60, 0.62, 0.61, 0.60])["status"] == "FAIL"  # +0.5 pt < 1 pt floor
+    assert J.improvement_criterion(ref, [0.63, 0.64, 0.62, 0.63])["status"] == "PASS"
+    assert J.improvement_criterion(ref, [None, 0.7, 0.7, 0.7])["status"] == "MISSING"
+
+
+def test_contrast_criteria_compare_the_recipe_with_each_named_reference():
+    scores = {"kd": [0.66, 0.67, 0.65, 0.66], "gold": [0.60] * 4, "perm": [0.655, 0.66, 0.66, 0.665]}
+    spec = {"metric": "proxy_noul_bal_acc", "over": ["gold", "perm", "absent"]}
+    crit = J.contrast_criteria("kd", spec, scores)
+    assert crit["noul_vs_gold"]["status"] == "PASS" and crit["noul_vs_perm"]["status"] == "FAIL"
+    assert crit["noul_vs_absent"]["status"] == "MISSING"
+
+
+def test_a_recipe_judged_without_target_slices_gets_a_no_regression_g1():
+    res = {"criteria": {"G1_target": {"status": "FAIL", "slices": {}, "missing": [""]},
+                        "G1_others": {"status": "PASS", "worse": {}}}}
+    J.no_target_g1(res)
+    assert res["criteria"]["G1_target"]["status"] == "PASS" and res["criteria"]["G1_others"]["status"] == "PASS"
+    real = {"criteria": {"G1_target": {"status": "FAIL", "slices": {}, "missing": ["wide_k"]}}}
+    with pytest.raises(AssertionError):
+        J.no_target_g1(real)

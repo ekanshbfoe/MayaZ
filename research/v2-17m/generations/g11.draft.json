@@ -8,7 +8,9 @@
    "lr_encoder": 0.0001,
    "epochs": 6,
    "consist_weight": 0.5,
-   "margin_weight": 0.5
+   "margin_weight": 0.5,
+   "band_weight": 0.5,
+   "band_gate": "gold"
   },
   "render": {},
   "recipe": "gold",
@@ -16,11 +18,9 @@
    "recipe": "gold",
    "seed": 0
   },
-  "targets": [
-   "paws",
-   "condaqa"
-  ],
-  "note": "Gen B arm gold: train_r3_gold.jsonl (alpha .5, margin .3 in kd); DRAFT - 'train' is replaced by the Gen A winner's config before staging"
+  "targets": [],
+  "judge": true,
+  "note": "Gen B arm gold (train_r3_gold.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
  },
  {
   "cid": "g11-kd-s0",
@@ -31,7 +31,9 @@
    "lr_encoder": 0.0001,
    "epochs": 6,
    "consist_weight": 0.5,
-   "margin_weight": 0.5
+   "margin_weight": 0.5,
+   "band_weight": 0.5,
+   "band_gate": "gold"
   },
   "render": {},
   "recipe": "kd",
@@ -39,11 +41,39 @@
    "recipe": "kd",
    "seed": 0
   },
-  "targets": [
-   "paws",
-   "condaqa"
-  ],
-  "note": "Gen B arm kd: train_r3_kd.jsonl (alpha .5, margin .3 in kd); DRAFT - 'train' is replaced by the Gen A winner's config before staging"
+  "targets": [],
+  "judge": true,
+  "note": "Gen B arm kd (train_r3_kd.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging",
+  "contrast": {
+   "metric": "proxy_noul_bal_acc",
+   "over": [
+    "gold",
+    "perm"
+   ]
+  }
+ },
+ {
+  "cid": "g11-perm-s0",
+  "seed": 0,
+  "head_seed": 0,
+  "train_file": "train_r3_perm.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "perm",
+  "arm": {
+   "recipe": "perm",
+   "seed": 0
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B arm perm (train_r3_perm.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
  },
  {
   "cid": "g11-gold-s1",
@@ -54,7 +84,9 @@
    "lr_encoder": 0.0001,
    "epochs": 6,
    "consist_weight": 0.5,
-   "margin_weight": 0.5
+   "margin_weight": 0.5,
+   "band_weight": 0.5,
+   "band_gate": "gold"
   },
   "render": {},
   "recipe": "gold",
@@ -62,11 +94,9 @@
    "recipe": "gold",
    "seed": 1
   },
-  "targets": [
-   "paws",
-   "condaqa"
-  ],
-  "note": "Gen B arm gold: train_r3_gold.jsonl (alpha .5, margin .3 in kd); DRAFT - 'train' is replaced by the Gen A winner's config before staging"
+  "targets": [],
+  "judge": true,
+  "note": "Gen B arm gold (train_r3_gold.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
  },
  {
   "cid": "g11-kd-s1",
@@ -77,7 +107,9 @@
    "lr_encoder": 0.0001,
    "epochs": 6,
    "consist_weight": 0.5,
-   "margin_weight": 0.5
+   "margin_weight": 0.5,
+   "band_weight": 0.5,
+   "band_gate": "gold"
   },
   "render": {},
   "recipe": "kd",
@@ -85,11 +117,39 @@
    "recipe": "kd",
    "seed": 1
   },
-  "targets": [
-   "paws",
-   "condaqa"
-  ],
-  "note": "Gen B arm kd: train_r3_kd.jsonl (alpha .5, margin .3 in kd); DRAFT - 'train' is replaced by the Gen A winner's config before staging"
+  "targets": [],
+  "judge": true,
+  "note": "Gen B arm kd (train_r3_kd.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging",
+  "contrast": {
+   "metric": "proxy_noul_bal_acc",
+   "over": [
+    "gold",
+    "perm"
+   ]
+  }
+ },
+ {
+  "cid": "g11-perm-s1",
+  "seed": 1,
+  "head_seed": 0,
+  "train_file": "train_r3_perm.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "perm",
+  "arm": {
+   "recipe": "perm",
+   "seed": 1
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B arm perm (train_r3_perm.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
  },
  {
   "cid": "g11-gold-s2",
@@ -100,7 +160,9 @@
    "lr_encoder": 0.0001,
    "epochs": 6,
    "consist_weight": 0.5,
-   "margin_weight": 0.5
+   "margin_weight": 0.5,
+   "band_weight": 0.5,
+   "band_gate": "gold"
   },
   "render": {},
   "recipe": "gold",
@@ -108,11 +170,9 @@
    "recipe": "gold",
    "seed": 2
   },
-  "targets": [
-   "paws",
-   "condaqa"
-  ],
-  "note": "Gen B arm gold: train_r3_gold.jsonl (alpha .5, margin .3 in kd); DRAFT - 'train' is replaced by the Gen A winner's config before staging"
+  "targets": [],
+  "judge": true,
+  "note": "Gen B arm gold (train_r3_gold.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
  },
  {
   "cid": "g11-kd-s2",
@@ -123,7 +183,9 @@
    "lr_encoder": 0.0001,
    "epochs": 6,
    "consist_weight": 0.5,
-   "margin_weight": 0.5
+   "margin_weight": 0.5,
+   "band_weight": 0.5,
+   "band_gate": "gold"
   },
   "render": {},
   "recipe": "kd",
@@ -131,11 +193,39 @@
    "recipe": "kd",
    "seed": 2
   },
-  "targets": [
-   "paws",
-   "condaqa"
-  ],
-  "note": "Gen B arm kd: train_r3_kd.jsonl (alpha .5, margin .3 in kd); DRAFT - 'train' is replaced by the Gen A winner's config before staging"
+  "targets": [],
+  "judge": true,
+  "note": "Gen B arm kd (train_r3_kd.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging",
+  "contrast": {
+   "metric": "proxy_noul_bal_acc",
+   "over": [
+    "gold",
+    "perm"
+   ]
+  }
+ },
+ {
+  "cid": "g11-perm-s2",
+  "seed": 2,
+  "head_seed": 0,
+  "train_file": "train_r3_perm.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "perm",
+  "arm": {
+   "recipe": "perm",
+   "seed": 2
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B arm perm (train_r3_perm.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
  },
  {
   "cid": "g11-gold-s3",
@@ -146,7 +236,9 @@
    "lr_encoder": 0.0001,
    "epochs": 6,
    "consist_weight": 0.5,
-   "margin_weight": 0.5
+   "margin_weight": 0.5,
+   "band_weight": 0.5,
+   "band_gate": "gold"
   },
   "render": {},
   "recipe": "gold",
@@ -154,11 +246,9 @@
    "recipe": "gold",
    "seed": 3
   },
-  "targets": [
-   "paws",
-   "condaqa"
-  ],
-  "note": "Gen B arm gold: train_r3_gold.jsonl (alpha .5, margin .3 in kd); DRAFT - 'train' is replaced by the Gen A winner's config before staging"
+  "targets": [],
+  "judge": true,
+  "note": "Gen B arm gold (train_r3_gold.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
  },
  {
   "cid": "g11-kd-s3",
@@ -169,7 +259,9 @@
    "lr_encoder": 0.0001,
    "epochs": 6,
    "consist_weight": 0.5,
-   "margin_weight": 0.5
+   "margin_weight": 0.5,
+   "band_weight": 0.5,
+   "band_gate": "gold"
   },
   "render": {},
   "recipe": "kd",
@@ -177,10 +269,38 @@
    "recipe": "kd",
    "seed": 3
   },
-  "targets": [
-   "paws",
-   "condaqa"
-  ],
-  "note": "Gen B arm kd: train_r3_kd.jsonl (alpha .5, margin .3 in kd); DRAFT - 'train' is replaced by the Gen A winner's config before staging"
+  "targets": [],
+  "judge": true,
+  "note": "Gen B arm kd (train_r3_kd.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging",
+  "contrast": {
+   "metric": "proxy_noul_bal_acc",
+   "over": [
+    "gold",
+    "perm"
+   ]
+  }
+ },
+ {
+  "cid": "g11-perm-s3",
+  "seed": 3,
+  "head_seed": 0,
+  "train_file": "train_r3_perm.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "perm",
+  "arm": {
+   "recipe": "perm",
+   "seed": 3
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B arm perm (train_r3_perm.jsonl; alpha .5, margin .3, band_gate gold in every arm, Fable S1). DRAFT: 'train' becomes the Gen A winner's config plus band_weight .5 / band_gate gold before staging"
  }
 ]

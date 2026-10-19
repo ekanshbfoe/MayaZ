@@ -41,8 +41,9 @@
   "runs/v2gen_g10/jevbench/g10-m1-s3/mayaz-17m-C"
  ],
  "anchor_jev_acc": 0.43722943722943725,
- "bench": "runs/bench_g5/g5-h3-e6.json",
+ "bench": null,
  "previous": "g5-h3-e6",
  "gen": "g10",
- "note": "recipe promotion (seed means); ship as a greedy soup judged soup-vs-soup (Phase 6)"
+ "note": "recipe promotion (seed means); ship as a greedy soup judged soup-vs-soup (Phase 6)",
+ "bench_note": "Fable P25, 2026-10-19: the g5-h3-e6 bench (runs/bench_g5/g5-h3-e6.json) was never re-run for g10-m1; cleared so no latency reading is taken against the wrong model. Latency stays PENDING until the Phase 6 bench of the shipped soup."
 }

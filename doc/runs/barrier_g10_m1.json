@@ -37,5 +37,16 @@
   "min_interior_barrier": 0.0129,
   "status": "PASS",
   "decision": "engineer 2026-10-18: gate read at alpha 0.5 as written; the alpha .75 point (0.35 pt below the straight line) is within the ~1.2 pt noise of a difference (Fable Q14)"
+ },
+ "chord_barrier": {
+  "barrier": 0.0071,
+  "alpha": 0.5,
+  "drops": {
+   "0.25": 0.0021,
+   "0.5": 0.0071,
+   "0.75": 0.0036
+  },
+  "se": null,
+  "note": "Fable B7, recomputed 2026-10-19 from the recorded curve: largest drop below the chord between the endpoints; no per-item correctness was kept, so no SE (about 1.2 pt for a difference on 735 items, Q14). Reading: not refuted."
  }
 }

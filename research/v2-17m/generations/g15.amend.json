@@ -1,0 +1,9 @@
+{
+ "decided": "2026-10-19",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "reason": "Gen C promotion rule, chosen by the engineer before dispatch: an arm (sel_off, sel_on; train_r6_kd at max_positions 1,024) is promoted over g10-m1 only if it passes every no-regression criterion (Gate 1 others, calib-dev, proxy selection score with multi_hop_long kept since no mix trains on MuSiQue, JevBench no-regression and anchor) AND its Gate 1 needle error improves over g10-m1's 4 seeds (needle as the target slice, the roadmap's Gen C gate). The yes/no contrast on the 1,335-item yes/no dev set (accepted by the engineer short of 1,500) is reported with its item CI and does not decide. If both arms pass, the proxy selection score picks, then calib-dev; JevBench never decides.",
+ "targets": ["needle"],
+ "judge": true,
+ "contrast": {"metric": "yesno_dev_bal_acc", "over": ["baseline"], "decides": false}
+}

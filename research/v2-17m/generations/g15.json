@@ -1,0 +1,238 @@
+[
+ {
+  "cid": "g15-sel_off-s0",
+  "seed": 0,
+  "head_seed": 0,
+  "train_file": "train_r6_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {
+   "max_positions": 1024
+  },
+  "recipe": "sel_off",
+  "arm": {
+   "recipe": "sel_off",
+   "seed": 0
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen C arm 1, selector off: g14's train_r6_kd (51,089 items, engineer cap override) rendered at max_positions 1,024 (head-only cut beyond it, as V1); plain M1, shared head_seed 0, judged against g10-m1",
+  "cap_override": {
+   "max_items": 51089,
+   "decided": "2026-10-19",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g15-sel_off-s1",
+  "seed": 1,
+  "head_seed": 0,
+  "train_file": "train_r6_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {
+   "max_positions": 1024
+  },
+  "recipe": "sel_off",
+  "arm": {
+   "recipe": "sel_off",
+   "seed": 1
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen C arm 1, selector off: g14's train_r6_kd (51,089 items, engineer cap override) rendered at max_positions 1,024 (head-only cut beyond it, as V1); plain M1, shared head_seed 0, judged against g10-m1",
+  "cap_override": {
+   "max_items": 51089,
+   "decided": "2026-10-19",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g15-sel_off-s2",
+  "seed": 2,
+  "head_seed": 0,
+  "train_file": "train_r6_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {
+   "max_positions": 1024
+  },
+  "recipe": "sel_off",
+  "arm": {
+   "recipe": "sel_off",
+   "seed": 2
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen C arm 1, selector off: g14's train_r6_kd (51,089 items, engineer cap override) rendered at max_positions 1,024 (head-only cut beyond it, as V1); plain M1, shared head_seed 0, judged against g10-m1",
+  "cap_override": {
+   "max_items": 51089,
+   "decided": "2026-10-19",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g15-sel_off-s3",
+  "seed": 3,
+  "head_seed": 0,
+  "train_file": "train_r6_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {
+   "max_positions": 1024
+  },
+  "recipe": "sel_off",
+  "arm": {
+   "recipe": "sel_off",
+   "seed": 3
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen C arm 1, selector off: g14's train_r6_kd (51,089 items, engineer cap override) rendered at max_positions 1,024 (head-only cut beyond it, as V1); plain M1, shared head_seed 0, judged against g10-m1",
+  "cap_override": {
+   "max_items": 51089,
+   "decided": "2026-10-19",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g15-sel_on-s0",
+  "seed": 0,
+  "head_seed": 0,
+  "train_file": "train_r6_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {
+   "max_positions": 1024,
+   "select": true
+  },
+  "recipe": "sel_on",
+  "arm": {
+   "recipe": "sel_on",
+   "seed": 0
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen C arm 2, select-then-read on: g14's train_r6_kd rendered at max_positions 1,024 with the BM25 selector (head_keep 64) for states over budget; otherwise identical to sel_off; judged against g10-m1",
+  "cap_override": {
+   "max_items": 51089,
+   "decided": "2026-10-19",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g15-sel_on-s1",
+  "seed": 1,
+  "head_seed": 0,
+  "train_file": "train_r6_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {
+   "max_positions": 1024,
+   "select": true
+  },
+  "recipe": "sel_on",
+  "arm": {
+   "recipe": "sel_on",
+   "seed": 1
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen C arm 2, select-then-read on: g14's train_r6_kd rendered at max_positions 1,024 with the BM25 selector (head_keep 64) for states over budget; otherwise identical to sel_off; judged against g10-m1",
+  "cap_override": {
+   "max_items": 51089,
+   "decided": "2026-10-19",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g15-sel_on-s2",
+  "seed": 2,
+  "head_seed": 0,
+  "train_file": "train_r6_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {
+   "max_positions": 1024,
+   "select": true
+  },
+  "recipe": "sel_on",
+  "arm": {
+   "recipe": "sel_on",
+   "seed": 2
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen C arm 2, select-then-read on: g14's train_r6_kd rendered at max_positions 1,024 with the BM25 selector (head_keep 64) for states over budget; otherwise identical to sel_off; judged against g10-m1",
+  "cap_override": {
+   "max_items": 51089,
+   "decided": "2026-10-19",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g15-sel_on-s3",
+  "seed": 3,
+  "head_seed": 0,
+  "train_file": "train_r6_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {
+   "max_positions": 1024,
+   "select": true
+  },
+  "recipe": "sel_on",
+  "arm": {
+   "recipe": "sel_on",
+   "seed": 3
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen C arm 2, select-then-read on: g14's train_r6_kd rendered at max_positions 1,024 with the BM25 selector (head_keep 64) for states over budget; otherwise identical to sel_off; judged against g10-m1",
+  "cap_override": {
+   "max_items": 51089,
+   "decided": "2026-10-19",
+   "by": "engineer"
+  }
+ }
+]

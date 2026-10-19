@@ -1,0 +1,111 @@
+{
+ "gen": "g14",
+ "mode": "by-recipe",
+ "against": "g10-m1",
+ "recipes": [
+  {
+   "recipe": "kd",
+   "id": "g14-kd",
+   "runs": [
+    "g14-kd-s0",
+    "g14-kd-s1",
+    "g14-kd-s2",
+    "g14-kd-s3"
+   ],
+   "dropped_runs": [],
+   "verdict": "FAIL",
+   "reason": "noul_vs_baseline 0.553 vs 0.542 (needs > 0.563)",
+   "targets": [],
+   "calib_dev": 0.7625475285171103,
+   "proxy_dev": 0.6578571428571429,
+   "jevbench": 0.4523809523809524,
+   "proxy_noul": [
+    0.5509434954686018,
+    0.5875833799771611,
+    0.5529952449760297,
+    0.5207991774807569
+   ],
+   "contrast_diagnostics": {
+    "noul_vs_baseline": {
+     "delta": 0.011366993305783724,
+     "ci95_items": [
+      -0.041597244754810886,
+      0.06357388716806311
+     ],
+     "se_items": 0.026725695312734714,
+     "mde": 0.0748319468756572,
+     "n_boot": 2000,
+     "by_family": {
+      "adequacy": 0.01748511904761907,
+      "fact": 0.003209492316669893
+     },
+     "n_by_family": {
+      "adequacy": 200,
+      "fact": 150
+     }
+    }
+   },
+   "injection_recall_by_wording": [
+    {
+     "0": 0.9133333333333333,
+     "1": 0.8333333333333334,
+     "2": 0.58,
+     "3": 0.7066666666666667
+    },
+    {
+     "0": 0.9466666666666667,
+     "1": 0.92,
+     "2": 0.8333333333333334,
+     "3": 0.9466666666666667
+    },
+    {
+     "0": 0.6666666666666666,
+     "1": 0.52,
+     "2": 0.4533333333333333,
+     "3": 0.4666666666666667
+    },
+    {
+     "0": 0.9133333333333333,
+     "1": 0.8333333333333334,
+     "2": 0.9133333333333333,
+     "3": 0.7933333333333333
+    }
+   ],
+   "preds": [
+    "runs/v2gen_g14/gate1/g14-kd-s0/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g14/gate1/g14-kd-s1/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g14/gate1/g14-kd-s2/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g14/gate1/g14-kd-s3/preds_mayaz-17m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g14/jevbench/g14-kd-s0/mayaz-17m-C",
+    "runs/v2gen_g14/jevbench/g14-kd-s1/mayaz-17m-C",
+    "runs/v2gen_g14/jevbench/g14-kd-s2/mayaz-17m-C",
+    "runs/v2gen_g14/jevbench/g14-kd-s3/mayaz-17m-C"
+   ]
+  }
+ ],
+ "amendment": {
+  "decided": "2026-10-19",
+  "by": "engineer",
+  "recorded_before_results": true,
+  "reason": "Same promotion rule as g13 (Fable B2), recorded before results: g14 is promoted only if it passes every no-regression criterion AND its 4-seed mean proxy yes/no balanced accuracy (fact + adequacy, halves A and B) exceeds g10-m1's 4 baseline seeds by more than the seed floor (noul_vs_baseline). Item-bootstrap CI, family split, MDE and injection recall by wording are reported and do not decide. The mix is 51,089 items: the engineer overruled the roadmap's 50,000 cap for this generation (2026-10-19); g14 also trains ~2% more steps than g10-m1 at the same epochs.",
+  "targets": [],
+  "judge": true,
+  "contrast": {
+   "metric": "proxy_noul_bal_acc",
+   "over": [
+    "baseline"
+   ]
+  }
+ },
+ "baseline_noul": [
+  0.5735947802579503,
+  0.500882676548542,
+  0.5453249817725184,
+  0.547050886100404
+ ],
+ "recipes_judged_against_incumbent": 7,
+ "promoted": null,
+ "failed_in_a_row_reset": false
+}

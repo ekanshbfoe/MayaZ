@@ -323,3 +323,10 @@ def test_contrast_criteria_name_follows_the_metric():
     scores = {"kd": [0.60, 0.61, 0.62, 0.63], "baseline": [0.50, 0.51, 0.52, 0.53]}
     crit = J.contrast_criteria("kd", {"metric": "yesno_dev_bal_acc", "over": ["baseline"]}, scores)
     assert list(crit) == ["yesno_vs_baseline"] and crit["yesno_vs_baseline"]["status"] == "PASS"
+
+
+def test_amendment_passes_a_reported_only_contrast_through():
+    gen = [{"cid": "g15-a-s0", "cand": {"recipe": "a"}}]
+    spec = {"metric": "yesno_dev_bal_acc", "over": ["baseline"], "decides": False}
+    out = J.apply_amendment(gen, {"targets": ["needle"], "judge": True, "contrast": spec})
+    assert out[0]["cand"]["contrast"]["decides"] is False and out[0]["cand"]["targets"] == ["needle"]

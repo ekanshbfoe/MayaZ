@@ -463,7 +463,11 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
             res["criteria"]["calib_dev"] = calib_dev_recipe([x["calib_dev_acc"] for x in seeds], calib)
             res["criteria"]["proxy_dev"] = proxy_recipe(base_proxy, proxy)
             if runs[0]["cand"].get("contrast"):
-                res["criteria"].update(contrast_criteria(rname, runs[0]["cand"]["contrast"], noul))
+                cc = contrast_criteria(rname, runs[0]["cand"]["contrast"], noul)
+                if runs[0]["cand"]["contrast"].get("decides", True):
+                    res["criteria"].update(cc)
+                else:  # pre-registered as reported only (Gen C: the needle target decides)
+                    res["contrast_report"] = cc
                 res["contrast_diagnostics"] = {
                     f"{prefix}_vs_{ref}": contrast_diagnostics(citems, correct[ref], correct[rname])
                     for ref in runs[0]["cand"]["contrast"]["over"]
@@ -479,6 +483,7 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                "targets": targets, "calib_dev": float(np.mean(calib)),
                "proxy_dev": float(np.mean(proxy)) if all(x is not None for x in proxy) else None, "jevbench": jv,
                "contrast_metric": spec and spec["metric"], "contrast_scores": noul.get(rname),
+               "contrast_report": res.get("contrast_report"),
                "contrast_diagnostics": res.get("contrast_diagnostics"),
                "selection_families_excluded": exclude, "train": reports[rname],
                "proxy_split": proxy_split(pitems, run_correct, reports[rname]["blocks"]),

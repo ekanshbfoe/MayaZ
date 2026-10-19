@@ -239,13 +239,82 @@ def improvement_criterion(ref: list[float | None], cand: list[float | None]) -> 
             "threshold": c["acc_a"] + c["floor"], "delta": c["acc_b"] - c["acc_a"]}
 
 
+# contrast metric -> (criterion prefix, run folder in the kernel output / best.json seed key, item files): both read
+# the yes/no families (NOUL_FAMILIES) by balanced accuracy; the yes/no dev set (scripts/build_yesno_dev.py, about
+# 1,500 items, engineer decision 2026-10-19) is the same metric on four times the proxy's 350 items
+CONTRAST_METRICS = {"proxy_noul_bal_acc": ("noul", "proxy", "data/proxy_dev/proxy_dev"),
+                    "yesno_dev_bal_acc": ("yesno", "yesno", "data/yesno_dev/yesno_dev")}
+
+
 def contrast_criteria(recipe: str, spec: dict, scores: dict[str, list[float | None]]) -> dict:
-    """Pre-registered contrasts (candidate "contrast": {"metric": "proxy_noul_bal_acc", "over": [reference recipes]}):
-    one criterion per reference, recipe vs reference on the noul score. The reference "baseline" is the incumbent's
+    """Pre-registered contrasts (candidate "contrast": {"metric": a CONTRAST_METRICS key, "over": [references]}):
+    one criterion per reference, recipe vs reference on the metric. The reference "baseline" is the incumbent's
     seeds (best.json; Fable B2), so a recipe without a within-generation control still has to show a gain."""
-    assert spec.get("metric") == "proxy_noul_bal_acc", spec
-    return {f"noul_vs_{ref}": improvement_criterion(scores.get(ref) or [None], scores[recipe])
+    prefix = CONTRAST_METRICS[spec.get("metric")][0]
+    return {f"{prefix}_vs_{ref}": improvement_criterion(scores.get(ref) or [None], scores[recipe])
             for ref in spec["over"]}
+
+
+# Fable B10: a selection family built by the same generator as a training block is in-distribution for any mix that
+# holds the block (g11: proxy A +8 pt from multi_hop_long alone, JevBench flat); it leaves the selection score of a
+# generation in which the baseline or any recipe trains on that block
+FAMILY_TRAIN_BLOCK = {"multi_hop_long": "musique"}
+# Fable Q5: proxy sources that are in every V2 mix through the V1 base; the added blocks count by their own name
+BASE_SOURCES = ("massive", "clinc150", "boolq", "amazon_reviews")
+
+
+def train_report(train_file: str) -> dict:
+    """The data report of a training file (data/mayaz_v2_17m/report_<stem>.json): blocks and sha256 (Fable B12)."""
+    p = ROOT / "data/mayaz_v2_17m" / f"report_{Path(train_file).stem}.json"
+    d = json.loads(p.read_text()) if p.exists() else {}
+    sha = d.get("sha256")
+    return {"file": train_file, "blocks": sorted(d.get("by_block") or {}),
+            "sha256": sha if isinstance(sha, str) else (sha or {}).get("train")}
+
+
+def baseline_train_file(seeds: list[dict]) -> str | None:
+    """The incumbent's training file, from the generation spec that names its first seed."""
+    for p in sorted((R / "generations").glob("g*.json")):
+        if p.name.endswith(".amend.json"):
+            continue
+        for c in json.loads(p.read_text()):
+            if c.get("cid") == seeds[0]["id"]:
+                return c.get("train_file", "train.jsonl")
+    return None
+
+
+def excluded_families(blocks: list[list[str]]) -> list[str]:
+    """Fable B10: selection families out of this generation's selection score (any side trains on their block)."""
+    held = {b for bs in blocks for b in bs}
+    return sorted(f for f, b in FAMILY_TRAIN_BLOCK.items() if b in held)
+
+
+def selection_a(path: Path, items: list[dict], exclude: list[str]) -> float | None:
+    """proxy_score_a, recomputed from the run's per-item correctness without the excluded families (Fable B10)."""
+    if not exclude:
+        return proxy_score_a(path)
+    if not path.exists():
+        return None
+    from mayaz.proxy import SELECTION_FAMILIES, proxy_score
+
+    fams = tuple(f for f in SELECTION_FAMILIES if f not in exclude)
+    return proxy_score(items, json.loads(path.read_text())["correct"], "A", fams)["score"]
+
+
+def proxy_split(items: list[dict], runs: list[dict | None], blocks: list[str]) -> dict | None:
+    """Fable Q5 (reported, never decides): recipe-mean proxy score (A + B, all families) on items whose source is in
+    this mix vs not in it (V1 base sources plus the added blocks by name)."""
+    if not runs or None in runs or not items:
+        return None
+    from mayaz.proxy import proxy_score
+
+    src = set(blocks) | (set(BASE_SOURCES) if "base" in blocks else set())
+    out = {}
+    for name, keep in (("in_training", True), ("unseen", False)):
+        xs = [it for it in items if (it["source"] in src) == keep]
+        out[name] = {"score": float(np.mean([proxy_score(xs, c)["score"] for c in runs])) if xs else None,
+                     "n": len(xs), "families": sorted({it["meta"]["family"] for it in xs})}
+    return out
 
 
 def _noul_arrays(items: list[dict]) -> tuple[list[dict], np.ndarray, np.ndarray]:
@@ -331,20 +400,30 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
     seeds = best.get("seeds") or []
     if len(seeds) < 2:
         raise SystemExit("--by-recipe needs best.json 'seeds' with >= 2 runs of the baseline recipe")
-    base_proxy = [proxy_score_a(ROOT / x["proxy"]) if x.get("proxy") else None for x in seeds]
+    pitems = [json.loads(x) for h in ("A", "B") if (ROOT / f"data/proxy_dev/proxy_dev_{h}.jsonl").exists()
+              for x in open(ROOT / f"data/proxy_dev/proxy_dev_{h}.jsonl") if x.strip()]
+    base_train = train_report(baseline_train_file(seeds) or "")
+    reports = {r: train_report(runs[0]["cand"].get("train_file", "train.jsonl"))
+               for r, runs in group_recipes(gen).items()}
+    exclude = excluded_families([base_train["blocks"], *(x["blocks"] for x in reports.values())])
+    base_proxy = [selection_a(ROOT / x["proxy"], pitems, exclude) if x.get("proxy") else None for x in seeds]
     if any(x is None for x in base_proxy):
         raise SystemExit("--by-recipe needs a proxy dev score (best.json seeds[].proxy) for every baseline seed")
+    base_correct = [json.loads((ROOT / x["proxy"]).read_text()).get("correct") for x in seeds]
     rows, judged, passed = [], [], []
     noul: dict[str, list[float | None]] = {}
     correct: dict[str, list[dict | None]] = {}
-    if any(g.get("cand", {}).get("contrast") for g in gen):
-        pitems = [json.loads(x) for h in ("A", "B") for x in open(ROOT / f"data/proxy_dev/proxy_dev_{h}.jsonl")
-                  if x.strip()]
-        groups = {**{r: [gr / f"proxy/{g['cid']}.json" for g in runs] for r, runs in group_recipes(gen).items()},
-                  "baseline": [ROOT / x["proxy"] for x in seeds]}
+    spec = next((g["cand"]["contrast"] for g in gen if g.get("cand", {}).get("contrast")), None)
+    prefix, folder, files = CONTRAST_METRICS[spec["metric"]] if spec else (None, None, None)
+    if spec:
+        citems = [json.loads(x) for h in ("A", "B") for x in open(ROOT / f"{files}_{h}.jsonl") if x.strip()]
+        if any(not x.get(folder) for x in seeds):
+            raise SystemExit(f"contrast {spec['metric']} needs best.json seeds[].{folder} for every baseline seed")
+        groups = {**{r: [gr / f"{folder}/{g['cid']}.json" for g in runs] for r, runs in group_recipes(gen).items()},
+                  "baseline": [ROOT / x[folder] for x in seeds]}
         for rname, ps in groups.items():
             correct[rname] = [json.loads(p.read_text())["correct"] if p.exists() else None for p in ps]
-            noul[rname] = [None if c is None else noul_score(pitems, c) for c in correct[rname]]
+            noul[rname] = [None if c is None else noul_score(citems, c) for c in correct[rname]]
     for rname, runs in group_recipes(gen).items():
         targets = runs[0]["cand"].get("targets") or []
         rid = rname if rname.startswith(f"{a.gen}-") else f"{a.gen}-{rname}"
@@ -357,7 +436,9 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
         preds = [gr / f"gate1/{c}/preds_mayaz-17m_s0.jsonl" for c in cids]
         jevs = [gr / f"jevbench/{c}/mayaz-17m-C" for c in cids]
         calib = [(g.get("calib_dev") or {}).get("accuracy") for g in runs]
-        proxy = [proxy_score_a(gr / f"proxy/{c}.json") for c in cids]
+        proxy = [selection_a(gr / f"proxy/{c}.json", pitems, exclude) for c in cids]
+        run_correct = [json.loads(p.read_text()).get("correct") if p.exists() else None
+                       for p in (gr / f"proxy/{c}.json" for c in cids)]
         if (not targets and not runs[0]["cand"].get("judge")) or len(runs) < 2:
             verdict, res = "NOT_JUDGED", {"reason": "replicates only, or < 2 complete runs"}
         else:
@@ -384,7 +465,7 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
             if runs[0]["cand"].get("contrast"):
                 res["criteria"].update(contrast_criteria(rname, runs[0]["cand"]["contrast"], noul))
                 res["contrast_diagnostics"] = {
-                    f"noul_vs_{ref}": contrast_diagnostics(pitems, correct[ref], correct[rname])
+                    f"{prefix}_vs_{ref}": contrast_diagnostics(citems, correct[ref], correct[rname])
                     for ref in runs[0]["cand"]["contrast"]["over"]
                     if correct.get(ref) and None not in correct[ref] and None not in correct[rname]}
             resolve_rss(res)
@@ -397,7 +478,10 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                "reason": res.get("reason", ""),
                "targets": targets, "calib_dev": float(np.mean(calib)),
                "proxy_dev": float(np.mean(proxy)) if all(x is not None for x in proxy) else None, "jevbench": jv,
-               "proxy_noul": noul.get(rname), "contrast_diagnostics": res.get("contrast_diagnostics"),
+               "contrast_metric": spec and spec["metric"], "contrast_scores": noul.get(rname),
+               "contrast_diagnostics": res.get("contrast_diagnostics"),
+               "selection_families_excluded": exclude, "train": reports[rname],
+               "proxy_split": proxy_split(pitems, run_correct, reports[rname]["blocks"]),
                "injection_recall_by_wording": [s.get("injection", {}).get("recall_by_wording")
                                                for s in res.get("gate1_summary_bs") or []],
                "preds": [str(p) for p in preds], "jev_runs": [str(j) for j in jevs]}
@@ -433,7 +517,10 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
         for r in rows:
             f.write(r + "\n")
     out = {"gen": a.gen, "mode": "by-recipe", "against": best["id"], "recipes": judged,
-           "amendment": getattr(a, "amendment", None), "baseline_noul": noul.get("baseline"),
+           "amendment": getattr(a, "amendment", None), "contrast_metric": spec and spec["metric"],
+           "baseline_contrast_scores": noul.get("baseline"), "baseline_train": base_train,
+           "baseline_proxy_split": proxy_split(pitems, base_correct, base_train["blocks"]),
+           "selection_families_excluded": exclude,
            "recipes_judged_against_incumbent": attempts_against(best["id"], a.gen) + sum(
                r["verdict"] != "NOT_JUDGED" for r in judged),
            "promoted": promoted and promoted["id"], "failed_in_a_row_reset": bool(promoted)}

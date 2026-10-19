@@ -1,5 +1,6 @@
 """scripts/v2_judge_generation.py: helpers (archiving must never keep a corrupt or placeholder weight file)."""
 import importlib.util
+import json
 import zipfile
 from pathlib import Path
 
@@ -293,3 +294,32 @@ def test_amendment_can_add_a_contrast_over_the_incumbent():
     gen = [{"cid": "g13-kd-s0", "cand": {"recipe": "kd", "judge": True}}]
     out = J.apply_amendment(gen, {"contrast": {"metric": "proxy_noul_bal_acc", "over": ["baseline"]}})
     assert out[0]["cand"]["contrast"]["over"] == ["baseline"] and "contrast" not in gen[0]["cand"]
+
+
+def test_selection_drops_a_family_whose_block_is_in_training(tmp_path):
+    assert J.excluded_families([["base"], ["base", "wanli"]]) == []
+    assert J.excluded_families([["base"], ["base", "musique"]]) == ["multi_hop_long"]
+    items = [{"id": f"{f}{i}", "type": "choice", "gold": "a", "source": "x",
+              "meta": {"family": f, "half": "A"}} for f in ("intent", "multi_hop_long") for i in range(2)]
+    p = tmp_path / "run.json"
+    p.write_text(json.dumps({"score_by_half": {"A": 0.5}, "correct": {"intent0": 1, "intent1": 1,
+                                                                       "multi_hop_long0": 0, "multi_hop_long1": 0}}))
+    assert J.selection_a(p, items, []) == 0.5  # no exclusion: the kernel's own score
+    assert J.selection_a(p, items, ["multi_hop_long"]) == 1.0
+
+
+def test_proxy_split_separates_sources_in_training_from_unseen():
+    items = [{"id": "e", "type": "choice", "gold": "a", "source": "squad", "meta": {"family": "extraction"}},
+             {"id": "f", "type": "choice", "gold": "a", "source": "boolq", "meta": {"family": "fact"}},
+             {"id": "m", "type": "choice", "gold": "a", "source": "musique", "meta": {"family": "multi_hop_long"}}]
+    runs = [{"e": 1, "f": 0, "m": 1}, {"e": 0, "f": 0, "m": 1}]
+    sp = J.proxy_split(items, runs, ["base", "helpsteer2"])
+    assert sp["in_training"] == {"score": 0.0, "n": 1, "families": ["fact"]}
+    assert sp["unseen"]["n"] == 2 and sp["unseen"]["score"] == 0.75
+    assert J.proxy_split(items, runs, ["base", "musique"])["in_training"]["n"] == 2
+
+
+def test_contrast_criteria_name_follows_the_metric():
+    scores = {"kd": [0.60, 0.61, 0.62, 0.63], "baseline": [0.50, 0.51, 0.52, 0.53]}
+    crit = J.contrast_criteria("kd", {"metric": "yesno_dev_bal_acc", "over": ["baseline"]}, scores)
+    assert list(crit) == ["yesno_vs_baseline"] and crit["yesno_vs_baseline"]["status"] == "PASS"

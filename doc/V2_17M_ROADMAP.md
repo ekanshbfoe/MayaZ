@@ -52,6 +52,10 @@
   - Built from permissively licensed validation/test splits, and contamination-checked.
   - Validated by scoring the archived checkpoints and the M1-recipe seeds.
   - **Gate:** Spearman ρ ≥ 0.6 against their JevBench readings.
+  - *Decision note, 2026-10-16 (Fable Q11):*
+    - The gate as run is **recipe-level split-half reliability ≥ 0.8** (option 1, `doc/runs/gate_0.4_r2.json`).
+    - The selection score reads only intent, routing, ordinal and multi_hop_long (`mayaz.proxy.SELECTION_FAMILIES`).
+    - The gate is still FAIL and provisional at 0.61.
 - **0.5 ONNX microbenchmark** at L ∈ {512, 1,024, 1,536} × K ∈ {2, 20, 64}.
   - **Gate:** VmHWM < 360 MB at (1,536, 64).
   - Latency is measured at JevBench state lengths.
@@ -135,18 +139,51 @@
 
 ## Generations (2 recipes × 4 seeds each, judged on recipe means)
 
+**Standing rules added 2026-10-19:**
+- **Fable B6.** JevBench decides nothing. Not the kd-arm choice for g13, not any arm choice. Earlier commit messages that listed JevBench among kd's merits (7122d02, 01ed721) are superseded: that choice rests on the yes/no contrast and Gate 1 only. JevBench stays the no-regression anchor.
+- **Engineer rule.** No dataset build or other heavy CPU job runs on the local machine. These go on Kaggle CPU kernels (`kaggle/cpujob`).
+- **Scoreboard.** g10-m1 stays in `best.json` as the yardstick until a recipe passes. It is the 4-seed baseline that every later generation is judged against.
+
 - **Gen A: stability and soup feasibility.**
   - The M1 recipe vs M1 + EMA + LLRD + in-batch balance + gold-gated band penalty, with a shared `head_seed`.
   - **Gate:** yes/no failure rate at or below the baseline's; calib-dev within its floor; interpolation barrier < 1 pt at α = 0.5. If the barrier test fails, souping falls back to EMA.
+  - *Result, g10, 2026-10-18:*
+    - **M1 promoted (g10-m1).**
+    - **stab FAIL:** Gate 1 noise +1.9 pt, wide_k +1.9 pt.
+    - The engineer read the barrier at α = 0.5: 0.71 pt below the chord, PASS (`doc/runs/barrier_g10_m1.json`).
+    - Per Fable B7 the barrier is now the largest drop below the chord, with an item SE (`scripts/soup_v2.py`). The g10 reading has no SE: its 735 items give about 1.2 pt (Q14), so "not refuted" is the honest reading.
 - **Gen B: data reallocation.**
   - ~~The new 50k mix with a gold-only judgement pool vs the same mix with Kev τ = 1 on the judgement pool.~~ (Kev failed Phase 1.)
   - Revised 2026-10-17:
     - **Arm 1, gold-only:** `train_r2`, with base BoolQ set to smoothed gold.
     - **Arm 2, dual-teacher KD:** `train_r3_kd`, the same items, with gold-anchor targets on WANLI, HelpSteer2 and base BoolQ.
   - **Gate:** wide-K and calib-dev within their floors; proxy-dev above its floor; noul balanced accuracy improves.
+  - *What ran (dated notes, Fable B5). Every recipe was judged against g10-m1; none was promoted. The verdicts are in `research/v2-17m/judged_g1{1..4}.json`.*
+    - **g11 (2026-10-18), three arms on `train_r2` / `r3`:**
+      - The arms were gold, kd and perm (the S1 permuted control).
+      - All three FAIL on CondaQA (+17–20 pt) and PAWS (+10–15 pt): the r2 mix cut PAWS 3,177 → 2,359 and shrank base BoolQ.
+      - Proxy A rose about 8 pt, from MuSiQue alone (B10).
+    - **g12, Gen B′ (2026-10-19):**
+      - `train_r4_{gold,kd}`: h3 kept (PAWS 3,177), plus WANLI, HelpSteer2 and teacher BoolQ.
+      - kd FAILs only on Gate 1 injection (+12.5 pt). gold FAILs more widely.
+      - *Fable B3:* this gold arm is not a gold control. It replaces h3's V1-KD BoolQ targets with smoothed gold, so kd − gold partly measures soft vs hard BoolQ targets. Any future gold arm is "incumbent targets + new blocks smoothed gold". The teacher-knowledge test remains g11's kd − perm.
+    - **g13, Gen B″ (2026-10-19):**
+      - `train_r5_kd`: the two-wording injection block (2,180), with base paying 1,089 items.
+      - Injection was fixed (.204), but noise, calib-dev and the anchor FAIL.
+      - The pre-registered yes/no gain over g10-m1 was +2.5 pt, against a 2.9 pt floor (Fable B2 amendment).
+    - **g14 (2026-10-19; the engineer overruled the 50k cap, 51,089 items):**
+      - `train_r6_kd` = r4's full base + r5's injection block + KD targets.
+      - The first generation to pass **every** no-regression check.
+      - It FAILs only the yes/no gain: +1.1 pt against a 2.2 pt floor. The item CI is [−4.2, +6.4] and the MDE is 7.5 pt.
+      - **The engineer carries this mix into Gen C.**
 - **Gen C: select-then-read at 1,024 positions.**
   - Selector on vs off, both with the long-state block.
   - **Gate:** needle and long-state proxy slices improve; latency at JevBench lengths is within budget; RSS < 400 MB.
+  - *Engineer decision, 2026-10-19:*
+    - Gen C trains on g14's `train_r6_kd` (51,089 items, cap override), and **not** on a long-state block. Both arms render at `max_positions` 1,024, and the selector is the only difference.
+    - So `multi_hop_long` is unseen in training, and the B10 rule (`v2_judge_generation.FAMILY_TRAIN_BLOCK`) keeps it in the selection score. If a MuSiQue block ever enters a mix, that family leaves the generation's selection score.
+    - The yes/no dev set (about 1,500 items, `scripts/build_yesno_dev.py`, built on a Kaggle CPU kernel) replaces the 350-item proxy reading for any yes/no contrast.
+    - Before Gen C, the pre-Gen-C audit items B3, B5, B6, B7, B10, B11, B12 and P25 are done in code or here.
 - **Gen D: lr 2e-4 at matched optimiser steps**, using √batch scaling (R18). Skipped if Gen A still shows yes/no failures.
 - **Gens E and later: exhaust the 17M architecture.**
   1. Segment embeddings + injection head.

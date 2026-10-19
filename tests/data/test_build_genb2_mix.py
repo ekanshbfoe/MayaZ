@@ -47,3 +47,13 @@ def test_assemble_keeps_size_and_non_base_blocks_and_adds_judgement_items():
     ids = {x["id"] for x in items}
     assert len(items) == len(_h3()) and {"w1", "w2", "h1", "p1", "q1", "n1"} <= ids
     assert st["dropped"] == 3 and st["added_by_block"] == {"wanli": 2, "helpsteer2": 1}
+
+
+def test_swap_takes_a_block_whole_from_r2_and_base_pays_for_the_extra_items():
+    h3 = _h3() + [_it("i1", "injection", "jailbreak", "noul", group="ga")]
+    r2 = _r2() + [_it("i1", "injection", "jailbreak", "noul", group="ga"),
+                  _it("i1b", "injection", "jailbreak", "noul", group="ga")]
+    items, st = B.assemble(h3, r2, ("injection",))
+    ids = {x["id"] for x in items}
+    assert len(items) == len(h3) and {"i1", "i1b", "p1"} <= ids
+    assert st["dropped"] == 4 and st["swapped_from_r2"] == {"injection": 2}

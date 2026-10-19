@@ -15,6 +15,9 @@ Usage: python scripts/build_genb2_mix.py [--h3 data/mayaz_v2_17m/train_h3.jsonl]
   gold) and kd (gold anchor where a passing teacher exists; h3's BoolQ items that train_r2 did not have get no
   teacher label and keep the gold arm's target).
 Writes OUT/train_r4_{gold,kd}.jsonl, OUT/report_train_r4_{gold,kd}.json and OUT/train_r4.manifest.json.
+Gen B'' (2026-10-19, after kd' failed only Gate 1 injection): --swap injection --arms kd --tag r5 also replaces h3's
+one-wording injection block (1,091) by train_r2's two-wording block (2,180, a superset), base giving up the 1,089
+extra items as well.
 """
 from __future__ import annotations
 
@@ -52,18 +55,22 @@ def drop_rows(h3: list[dict], r2_ids: set[str], n: int, salt: str = "mayaz-genb2
     raise ValueError(f"only {len(out)} droppable base items, {n} needed")
 
 
-def assemble(h3: list[dict], r2: list[dict]) -> tuple[list[dict], dict]:
+def assemble(h3: list[dict], r2: list[dict], swap: tuple[str, ...] = ()) -> tuple[list[dict], dict]:
+    """swap: blocks taken whole from train_r2 instead of train_h3."""
+    assert "base" not in swap
     added = [it for it in r2 if it["meta"]["block"] in ADDED_BLOCKS]
-    drop = drop_rows(h3, {it["id"] for it in r2}, len(added))
-    items = [it for it in h3 if it["id"] not in drop] + added
+    swapped = [it for it in r2 if it["meta"]["block"] in swap]
+    n_out = sum(it["meta"]["block"] in swap for it in h3)
+    drop = drop_rows(h3, {it["id"] for it in r2}, len(added) + len(swapped) - n_out)
+    items = [it for it in h3 if it["id"] not in drop and it["meta"]["block"] not in swap] + swapped + added
     assert len({it["id"] for it in items}) == len(items) == len(h3)
     h3_groups = {it["group"] for it in h3}
     assert not any(it["group"] in h3_groups for it in added), "an added item shares a group with h3"
     by_block = lambda xs: dict(Counter(it["meta"]["block"] for it in xs))  # noqa: E731
     keep = Counter(it["meta"]["block"] for it in items)
     for b, c in Counter(it["meta"]["block"] for it in h3).items():
-        assert b == "base" or keep[b] == c, b
-    return items, {"dropped": len(drop), "dropped_by_source": dict(Counter(
+        assert b == "base" or b in swap or keep[b] == c, b
+    return items, {"swapped_from_r2": by_block(swapped), "dropped": len(drop), "dropped_by_source": dict(Counter(
         it["source"] for it in h3 if it["id"] in drop)), "added_by_block": by_block(added), "by_block": by_block(items)}
 
 
@@ -75,30 +82,34 @@ def main() -> None:
     ap.add_argument("--alpha", type=float, default=0.5)
     ap.add_argument("--margin", type=float, default=0.3)
     ap.add_argument("--out", default="data/mayaz_v2_17m")
+    ap.add_argument("--swap", nargs="*", default=[])
+    ap.add_argument("--arms", nargs="+", default=["gold", "kd"])
+    ap.add_argument("--tag", default="r4")
     a = ap.parse_args()
     load = lambda p: [json.loads(x) for x in open(ROOT / p) if x.strip()]  # noqa: E731
     sha = lambda p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest()  # noqa: E731
-    items, mix = assemble(load(a.h3), load(a.r2))
+    items, mix = assemble(load(a.h3), load(a.r2), tuple(a.swap))
     ids = {it["id"] for it in items}
     probs = {(r := json.loads(x))["id"]: r for x in open(ROOT / a.probs) if x.strip()}
     probs = {i: p for i, p in probs.items() if i in ids}
     man = {"h3": a.h3, "h3_sha256": sha(a.h3), "r2": a.r2, "r2_sha256": sha(a.r2), "probs_sha256": sha(a.probs),
            "alpha": a.alpha, "margin": a.margin, "teacher_items": len(probs), "mix": mix, "arms": {}}
-    for mode in ("gold", "kd"):
+    for mode in a.arms:
         out, st = genb.build(items, probs, mode, a.alpha, a.margin)
-        p = ROOT / a.out / f"train_r4_{mode}.jsonl"
+        p = ROOT / a.out / f"train_{a.tag}_{mode}.jsonl"
         p.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in out))
         arm = {**st, "file": str(p.relative_to(ROOT)), "sha256": sha(p.relative_to(ROOT)),
                "relabel_profile": genb._profile(out)}
         man["arms"][mode] = arm
-        (ROOT / a.out / f"report_train_r4_{mode}.json").write_text(json.dumps({
+        (ROOT / a.out / f"report_train_{a.tag}_{mode}.json").write_text(json.dumps({
             "file": arm["file"], "sha256": arm["sha256"], "built_from": a.h3, "built_from_sha256": man["h3_sha256"],
             "added_from": a.r2, "added_from_sha256": man["r2_sha256"], "teacher_probs_sha256": man["probs_sha256"],
             "alpha": a.alpha, "margin": a.margin, **mix, "changed": st["changed"],
             "changed_by_block": st["changed_by_block"], "relabel_profile": arm["relabel_profile"],
-            "note": "train_h3 with every non-base block intact (PAWS 3,177) plus train_r2's WANLI and HelpSteer2; "
-                    "V1 base gives up as many choice/score rows (scripts/build_genb2_mix.py)"}, indent=1))
-    (ROOT / a.out / "train_r4.manifest.json").write_text(json.dumps(man, indent=1))
+            "note": "train_h3 with every non-base block intact (PAWS 3,177) except the swapped ones, plus train_r2's "
+                    "WANLI and HelpSteer2; V1 base gives up as many choice/score rows (scripts/build_genb2_mix.py)"},
+            indent=1))
+    (ROOT / a.out / f"train_{a.tag}.manifest.json").write_text(json.dumps(man, indent=1))
     print(json.dumps(man, indent=1))
 
 

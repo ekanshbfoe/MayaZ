@@ -1,4 +1,5 @@
 """scripts/soup_v2.py: greedy soup selected on proxy half A, reported on B; head alignment enforced; barrier test."""
+import importlib.util
 import json
 import subprocess
 import sys
@@ -9,6 +10,10 @@ import torch
 from mayaz.model.decision import MayaZ
 from mayaz.model.encoder import tiny_config
 from mayaz.train.loop import save_checkpoint
+
+_spec = importlib.util.spec_from_file_location("soup_v2", Path(__file__).resolve().parents[2] / "scripts/soup_v2.py")
+soup = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(soup)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -69,3 +74,13 @@ def test_soup_v2_never_reads_calib_holdout_test_or_jevbench():
     src = (ROOT / "scripts/soup_v2.py").read_text()
     for banned in ("calib_dev", "holdout", "test.jsonl", "jevbench"):
         assert banned not in src
+
+
+def test_chord_barrier_is_the_drop_below_the_straight_line_not_the_endpoint_gap():
+    items = [{"id": str(i), "meta": {"family": "intent"}} for i in range(4)]
+    curve = [{"alpha": a, "proxy_A": s} for a, s in ((0.0, 1.0), (0.25, 0.75), (0.5, 0.5), (0.75, 0.0), (1.0, 0.0))]
+    correct = [dict(zip("0123", v, strict=True)) for v in
+               ((1, 1, 1, 1), (1, 1, 1, 0), (1, 1, 0, 0), (0, 0, 0, 0), (0, 0, 0, 0))]
+    b = soup.chord_barrier(items, curve, correct)
+    assert b["alpha"] == 0.75 and abs(b["barrier"] - 0.25) < 1e-9  # mean(ends) - min(interior) would read 0.5
+    assert b["n_items"] == 4 and b["se"] == 0.0  # every item drops by the same 0.25

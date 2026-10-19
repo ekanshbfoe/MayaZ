@@ -240,11 +240,61 @@ def improvement_criterion(ref: list[float | None], cand: list[float | None]) -> 
 
 
 def contrast_criteria(recipe: str, spec: dict, scores: dict[str, list[float | None]]) -> dict:
-    """Pre-registered within-generation contrasts (candidate "contrast": {"metric": "proxy_noul_bal_acc", "over":
-    [reference recipes]}): one criterion per reference, recipe vs reference on the noul score."""
+    """Pre-registered contrasts (candidate "contrast": {"metric": "proxy_noul_bal_acc", "over": [reference recipes]}):
+    one criterion per reference, recipe vs reference on the noul score. The reference "baseline" is the incumbent's
+    seeds (best.json; Fable B2), so a recipe without a within-generation control still has to show a gain."""
     assert spec.get("metric") == "proxy_noul_bal_acc", spec
     return {f"noul_vs_{ref}": improvement_criterion(scores.get(ref) or [None], scores[recipe])
             for ref in spec["over"]}
+
+
+def _noul_arrays(items: list[dict]) -> tuple[list[dict], np.ndarray, np.ndarray]:
+    xs = [it for it in items if it["meta"]["family"] in NOUL_FAMILIES]
+    return xs, np.array([it["meta"]["family"] for it in xs]), np.array([it["gold"] for it in xs])
+
+
+def _bal_acc_rows(c: np.ndarray, fam: np.ndarray, gold: np.ndarray, idx: np.ndarray) -> np.ndarray:
+    """noul_score of each run (rows of c) on the item multiset idx: per-family balanced accuracy, item-weighted."""
+    tot, n = np.zeros(len(c)), 0
+    for f in np.unique(fam[idx]):
+        sel = idx[fam[idx] == f]
+        tot += len(sel) * np.mean([c[:, sel[gold[sel] == g]].mean(1) for g in np.unique(gold[sel])], 0)
+        n += len(sel)
+    return tot / n
+
+
+def contrast_diagnostics(items: list[dict], ref: list[dict], cand: list[dict], n_boot: int = 2000,
+                         seed: int = 0) -> dict:
+    """Fable B1 (reported, never decides): item-bootstrap 95% CI of the recipe-mean noul difference (cand - ref; items
+    resampled within family, the same resample for every run), the difference per family, and the minimum detectable
+    effect 2.8 x bootstrap SE (two-sided 5%, 80% power). ref / cand: each run's proxy "correct" map."""
+    xs, fam, gold = _noul_arrays(items)
+    c = np.array([[r[it["id"]] for it in xs] for r in [*ref, *cand]], dtype=float)
+    k = len(ref)
+
+    def diff(idx: np.ndarray) -> float:
+        v = _bal_acc_rows(c, fam, gold, idx)
+        return float(v[k:].mean() - v[:k].mean())
+
+    full = np.arange(len(xs))
+    rng = np.random.default_rng(seed)
+    by_f = [np.flatnonzero(fam == f) for f in np.unique(fam)]
+    boots = np.array([diff(np.concatenate([rng.choice(ix, len(ix)) for ix in by_f])) for _ in range(n_boot)])
+    se = float(boots.std(ddof=1))
+    return {"delta": diff(full), "ci95_items": [float(np.quantile(boots, .025)), float(np.quantile(boots, .975))],
+            "se_items": se, "mde": 2.8 * se, "n_boot": n_boot,
+            "by_family": {str(f): diff(np.flatnonzero(fam == f)) for f in np.unique(fam)},
+            "n_by_family": {str(f): int((fam == f).sum()) for f in np.unique(fam)}}
+
+
+def attempts_against(best_id: str, gen: str) -> int:
+    """Fable B2: how many recipes have now been judged against this incumbent (earlier judged_*.json + this one)."""
+    n = 0
+    for p in R.glob("judged_*.json"):
+        d = json.loads(p.read_text())
+        if d.get("gen") != gen and d.get("against") == best_id:
+            n += sum(r.get("verdict") != "NOT_JUDGED" for r in d.get("recipes", []))
+    return n
 
 
 def seed_floor_criterion(accs_a: list[float], accs_b: list[float]) -> dict:
@@ -259,7 +309,7 @@ def seed_floor_criterion(accs_a: list[float], accs_b: list[float]) -> dict:
 def apply_amendment(gen: list[dict], amend: dict) -> list[dict]:
     """A dated judging amendment recorded before the generation's results exist (e.g. g10: no-regression only, as the
     roadmap gate says): "targets" / "judge" replace every candidate's; the kernel's generation.json is not changed."""
-    keys = {k: amend[k] for k in ("targets", "judge") if k in amend}
+    keys = {k: amend[k] for k in ("targets", "judge", "contrast") if k in amend}
     return [{**g, "cand": {**g.get("cand", {}), **keys}} for g in gen]
 
 
@@ -286,13 +336,15 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
         raise SystemExit("--by-recipe needs a proxy dev score (best.json seeds[].proxy) for every baseline seed")
     rows, judged, passed = [], [], []
     noul: dict[str, list[float | None]] = {}
+    correct: dict[str, list[dict | None]] = {}
     if any(g.get("cand", {}).get("contrast") for g in gen):
         pitems = [json.loads(x) for h in ("A", "B") for x in open(ROOT / f"data/proxy_dev/proxy_dev_{h}.jsonl")
                   if x.strip()]
-        for rname, runs in group_recipes(gen).items():
-            ps = [gr / f"proxy/{g['cid']}.json" for g in runs]
-            noul[rname] = [noul_score(pitems, json.loads(p.read_text())["correct"]) if p.exists() else None
-                           for p in ps]
+        groups = {**{r: [gr / f"proxy/{g['cid']}.json" for g in runs] for r, runs in group_recipes(gen).items()},
+                  "baseline": [ROOT / x["proxy"] for x in seeds]}
+        for rname, ps in groups.items():
+            correct[rname] = [json.loads(p.read_text())["correct"] if p.exists() else None for p in ps]
+            noul[rname] = [None if c is None else noul_score(pitems, c) for c in correct[rname]]
     for rname, runs in group_recipes(gen).items():
         targets = runs[0]["cand"].get("targets") or []
         rid = rname if rname.startswith(f"{a.gen}-") else f"{a.gen}-{rname}"
@@ -331,8 +383,13 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
             res["criteria"]["proxy_dev"] = proxy_recipe(base_proxy, proxy)
             if runs[0]["cand"].get("contrast"):
                 res["criteria"].update(contrast_criteria(rname, runs[0]["cand"]["contrast"], noul))
+                res["contrast_diagnostics"] = {
+                    f"noul_vs_{ref}": contrast_diagnostics(pitems, correct[ref], correct[rname])
+                    for ref in runs[0]["cand"]["contrast"]["over"]
+                    if correct.get(ref) and None not in correct[ref] and None not in correct[rname]}
             resolve_rss(res)
             verdict = effective(res)
+            res["verdict"] = verdict  # Fable B8: the ratchet's own verdict predates the recipe criteria
             res["reason"] = failed_reason(res) if verdict == "FAIL" else ""
             out.write_text(json.dumps(res, indent=1, default=float))
         jv = res.get("criteria", {}).get("G2_jevbench", {}).get("acc_b")
@@ -340,7 +397,9 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                "reason": res.get("reason", ""),
                "targets": targets, "calib_dev": float(np.mean(calib)),
                "proxy_dev": float(np.mean(proxy)) if all(x is not None for x in proxy) else None, "jevbench": jv,
-               "proxy_noul": noul.get(rname),
+               "proxy_noul": noul.get(rname), "contrast_diagnostics": res.get("contrast_diagnostics"),
+               "injection_recall_by_wording": [s.get("injection", {}).get("recall_by_wording")
+                                               for s in res.get("gate1_summary_bs") or []],
                "preds": [str(p) for p in preds], "jev_runs": [str(j) for j in jevs]}
         judged.append(rec)
         if verdict in ("PASS", "PENDING"):
@@ -374,7 +433,9 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
         for r in rows:
             f.write(r + "\n")
     out = {"gen": a.gen, "mode": "by-recipe", "against": best["id"], "recipes": judged,
-           "amendment": getattr(a, "amendment", None),
+           "amendment": getattr(a, "amendment", None), "baseline_noul": noul.get("baseline"),
+           "recipes_judged_against_incumbent": attempts_against(best["id"], a.gen) + sum(
+               r["verdict"] != "NOT_JUDGED" for r in judged),
            "promoted": promoted and promoted["id"], "failed_in_a_row_reset": bool(promoted)}
     (R / f"judged_{a.gen}.json").write_text(json.dumps(out, indent=1, default=float))
     print(json.dumps({"promoted": out["promoted"], **{r["id"]: r["verdict"] for r in judged}}, indent=1))

@@ -273,3 +273,23 @@ def test_preferred_recipe_is_promoted_when_it_passes():
     assert J.pick_recipe(passed, prefer="stab")["recipe"] == "stab"
     assert J.pick_recipe(passed)["recipe"] == "m1"
     assert J.pick_recipe(passed[:1], prefer="stab")["recipe"] == "m1"
+
+
+def test_contrast_diagnostics_bootstraps_items_and_splits_families():
+    items = _noul_items()
+    ref = [{it["id"]: int(it["gold"] == "true") for it in items}] * 2
+    cand = [{it["id"]: 1 for it in items}] * 2
+    d = J.contrast_diagnostics(items, ref, cand, n_boot=200)
+    same = J.contrast_diagnostics(items, ref, ref, n_boot=200)
+    assert d["delta"] == pytest.approx(0.5) and same["delta"] == 0 and same["ci95_items"] == [0, 0]
+    assert set(d["by_family"]) == {"fact", "adequacy"} and d["mde"] == pytest.approx(2.8 * d["se_items"])
+    better = [{it["id"]: 1 for it in items}] * 2
+    worse = [{it["id"]: 0 for it in items}] * 2
+    up = J.contrast_diagnostics(items, worse, better, n_boot=200)
+    assert up["delta"] == pytest.approx(1.0) and up["ci95_items"][0] == pytest.approx(1.0)
+
+
+def test_amendment_can_add_a_contrast_over_the_incumbent():
+    gen = [{"cid": "g13-kd-s0", "cand": {"recipe": "kd", "judge": True}}]
+    out = J.apply_amendment(gen, {"contrast": {"metric": "proxy_noul_bal_acc", "over": ["baseline"]}})
+    assert out[0]["cand"]["contrast"]["over"] == ["baseline"] and "contrast" not in gen[0]["cand"]

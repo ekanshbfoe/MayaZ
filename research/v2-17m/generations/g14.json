@@ -1,0 +1,90 @@
+[
+ {
+  "cid": "g14-kd-s0",
+  "seed": 0,
+  "head_seed": 0,
+  "train_file": "train_r6_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "kd",
+  "arm": {
+   "recipe": "kd",
+   "seed": 0
+  },
+  "targets": [],
+  "judge": true,
+  "note": "g14 kd only (train_r6_kd.jsonl, 51,089 items; engineer decision overruling the 50k cap): train_r5_kd's two-wording injection block (2,180) with the full r4 base restored (36,952); plain M1 (band penalty off), shared head_seed 0, judged against g10-m1"
+ },
+ {
+  "cid": "g14-kd-s1",
+  "seed": 1,
+  "head_seed": 0,
+  "train_file": "train_r6_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "kd",
+  "arm": {
+   "recipe": "kd",
+   "seed": 1
+  },
+  "targets": [],
+  "judge": true,
+  "note": "g14 kd only (train_r6_kd.jsonl, 51,089 items; engineer decision overruling the 50k cap): train_r5_kd's two-wording injection block (2,180) with the full r4 base restored (36,952); plain M1 (band penalty off), shared head_seed 0, judged against g10-m1"
+ },
+ {
+  "cid": "g14-kd-s2",
+  "seed": 2,
+  "head_seed": 0,
+  "train_file": "train_r6_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "kd",
+  "arm": {
+   "recipe": "kd",
+   "seed": 2
+  },
+  "targets": [],
+  "judge": true,
+  "note": "g14 kd only (train_r6_kd.jsonl, 51,089 items; engineer decision overruling the 50k cap): train_r5_kd's two-wording injection block (2,180) with the full r4 base restored (36,952); plain M1 (band penalty off), shared head_seed 0, judged against g10-m1"
+ },
+ {
+  "cid": "g14-kd-s3",
+  "seed": 3,
+  "head_seed": 0,
+  "train_file": "train_r6_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "kd",
+  "arm": {
+   "recipe": "kd",
+   "seed": 3
+  },
+  "targets": [],
+  "judge": true,
+  "note": "g14 kd only (train_r6_kd.jsonl, 51,089 items; engineer decision overruling the 50k cap): train_r5_kd's two-wording injection block (2,180) with the full r4 base restored (36,952); plain M1 (band penalty off), shared head_seed 0, judged against g10-m1"
+ }
+]

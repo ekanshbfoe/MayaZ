@@ -1,0 +1,14 @@
+{
+ "decided": "2026-10-19",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "reason": "Same promotion rule as g13 (Fable B2), recorded before results: g14 is promoted only if it passes every no-regression criterion AND its 4-seed mean proxy yes/no balanced accuracy (fact + adequacy, halves A and B) exceeds g10-m1's 4 baseline seeds by more than the seed floor (noul_vs_baseline). Item-bootstrap CI, family split, MDE and injection recall by wording are reported and do not decide. The mix is 51,089 items: the engineer overruled the roadmap's 50,000 cap for this generation (2026-10-19); g14 also trains ~2% more steps than g10-m1 at the same epochs.",
+ "targets": [],
+ "judge": true,
+ "contrast": {
+  "metric": "proxy_noul_bal_acc",
+  "over": [
+   "baseline"
+  ]
+ }
+}

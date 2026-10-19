@@ -1,0 +1,9 @@
+{
+ "decided": "2026-10-19",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "reason": "Fable post-Gen-B audit B2: g13 (kd only, no within-generation control) had no improvement criterion, so a no-regression PASS would promote a mix whose benefit was never tested against the incumbent. g13 is promoted only if it passes every no-regression criterion AND its 4-seed mean proxy yes/no balanced accuracy (fact + adequacy, halves A and B) exceeds g10-m1's 4 baseline seeds by more than the seed floor (noul_vs_baseline). The item-bootstrap CI, per-family split and MDE (B1) and injection recall by wording (B4) are reported and do not decide.",
+ "targets": [],
+ "judge": true,
+ "contrast": {"metric": "proxy_noul_bal_acc", "over": ["baseline"]}
+}

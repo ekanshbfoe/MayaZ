@@ -136,6 +136,9 @@ def gate(cid, cand, workers):
     if not rc:  # Fable Q1: proxy dev score (selection = half A); the judge refuses to promote a recipe without it
         sh(f"{to} {PY} {CODE}/scripts/proxy_eval.py --proxy {CODE}/proxy --release {rel}/mayaz-17m "
            f"--out {WORK}/proxy --threads 1 --max-temp 1000", lf, genv, check=False)
+        if os.path.exists(f"{CODE}/yesno/yesno_dev_A.jsonl"):  # the yes/no dev set (contrast metric from Gen C)
+            sh(f"{to} {PY} {CODE}/scripts/proxy_eval.py --proxy {CODE}/yesno --prefix yesno_dev "
+               f"--release {rel}/mayaz-17m --out {WORK}/yesno --threads 1 --max-temp 1000", lf, genv, check=False)
     preds = f"{WORK}/gate1/{cid}/preds_mayaz-17m_s0.jsonl"
     if not rc and cand.get("targets") and not JOB.get("by_recipe") and os.path.exists(f"{best}/gate1_preds.jsonl"):
         os.makedirs(f"{WORK}/ratchet", exist_ok=True)

@@ -71,6 +71,13 @@ def main() -> None:
     cands = json.loads((ROOT / a.cands).read_text())
     if a.data:
         train.stage_data({c.get("train_file", "train.jsonl") for c in cands})
+    for c in cands:  # Fable B12 / S9d: the training file's sha travels with the candidate into generation.json
+        rep = ROOT / "data/mayaz_v2_17m" / f"report_{Path(c.get('train_file', 'train.jsonl')).stem}.json"
+        sha = json.loads(rep.read_text()).get("sha256") if rep.exists() else None
+        c["train_sha256"] = sha if isinstance(sha, str) else (sha or {}).get("train")
+    if any(c.get("contrast", {}).get("metric") == "yesno_dev_bal_acc" for c in cands) and not (
+            code / "code/yesno/yesno_dev_A.jsonl").exists():
+        raise SystemExit("a candidate's contrast reads the yes/no dev set, which is not built (data/yesno_dev)")
     by_recipe = all(c.get("recipe") for c in cands)
     seen: dict[str, str] = {}
     for c in cands:  # P2: the kernel groups by recipe name, the judge by (name, config); they must agree

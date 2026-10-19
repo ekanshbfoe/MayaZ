@@ -43,6 +43,10 @@ def build_code(out: Path) -> None:
     (out / "code/proxy").mkdir()
     for h in ("A", "B"):  # Fable Q1: every gated run is scored on the proxy dev set (selection: half A)
         shutil.copy(ROOT / f"data/proxy_dev/proxy_dev_{h}.jsonl", out / f"code/proxy/proxy_dev_{h}.jsonl")
+    if (ROOT / "data/yesno_dev/yesno_dev_A.jsonl").exists():  # the yes/no dev set (scripts/build_yesno_dev.py)
+        (out / "code/yesno").mkdir()
+        for h in ("A", "B"):
+            shutil.copy(ROOT / f"data/yesno_dev/yesno_dev_{h}.jsonl", out / f"code/yesno/yesno_dev_{h}.jsonl")
     (out / "dataset-metadata.json").write_text(json.dumps(
         {"title": "MayaZ v2 code", "id": f"{USER}/{CODE_DS}", "licenses": [{"name": "other"}], "isPrivate": True}))
 

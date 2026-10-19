@@ -5,12 +5,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 import torch
 
 from mayaz.model.decision import MayaZ
 from mayaz.model.encoder import tiny_config
 from mayaz.train.loop import save_checkpoint
 
+if not (Path(__file__).resolve().parents[2] / "scripts/soup_v2.py").exists():  # the slim Kaggle code package
+    pytest.skip("soup_v2 not shipped", allow_module_level=True)
 _spec = importlib.util.spec_from_file_location("soup_v2", Path(__file__).resolve().parents[2] / "scripts/soup_v2.py")
 soup = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(soup)

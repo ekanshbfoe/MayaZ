@@ -50,9 +50,12 @@ def link(src, dst):
 def setup():
     code_src = os.path.dirname(os.path.dirname(one(f"{INPUT}/**/scripts/build_yesno_dev.py")))  # as run_v2gen
     shutil.copytree(code_src, CODE, symlinks=True)
-    v1 = os.path.dirname(one(f"{INPUT}/**/calib_holdout.jsonl"))
-    one(f"{v1}/eval/boolq.jsonl")  # V1 eval must be there (fact excludes its rows)
-    link(v1, f"{CODE}/data/mayaz_v1")
+    # V1: the mayaz-v1 dataset (train, calib, test, eval/) plus the later calib-dev / calib-holdout split, which only
+    # mayaz-v2-cpu-input carries (v1/); holdout is read for exact keys only
+    v1 = os.path.dirname(os.path.dirname(one(f"{INPUT}/**/eval/boolq.jsonl")))
+    for f in [*glob.glob(f"{v1}/*.jsonl"), *glob.glob(f"{INPUT}/**/v1/*.jsonl", recursive=True)]:
+        link(f, f"{CODE}/data/mayaz_v1/{os.path.basename(f)}")
+    link(f"{v1}/eval", f"{CODE}/data/mayaz_v1/eval")
     for f in JOB["v2_files"]:
         link(one(f"{INPUT}/**/{f}"), f"{CODE}/data/mayaz_v2_17m/{f}")
     for f in JOB.get("raw_files", []):

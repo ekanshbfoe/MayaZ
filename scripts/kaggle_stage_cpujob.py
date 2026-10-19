@@ -7,7 +7,8 @@ Jobs:
           current train file (scripts/scan_train_overlap.py, the new set included) and the baseline seeds' readings
           on it (scripts/proxy_eval.py --prefix yesno_dev); models come from their training kernels' outputs.
 Rebuilds the private code dataset (mayaz-v2-code, as kaggle_stage_v2gen.py does) and the input dataset
-mayaz-v2-cpu-input (train_h3 and the BoolQ raw split, which no other private dataset carries). Then:
+mayaz-v2-cpu-input (train_h3, the BoolQ raw split and V1's calib-dev / calib-holdout split, which no other private
+dataset carries). Then:
        kaggle datasets version -p data/kaggle/v2_code -r zip -m MSG
        kaggle datasets create|version -p data/kaggle/v2_cpu_input -r zip -m MSG
        kaggle kernels push -p data/kaggle/cpujob_<job>
@@ -43,6 +44,9 @@ def build_cpu_input(out: Path) -> None:
     (out / "raw/boolq").mkdir(parents=True)
     shutil.copy(ROOT / "data/mayaz_v2_17m/train_h3.jsonl", out / "train_h3.jsonl")
     shutil.copy(ROOT / "data/raw/boolq/test.parquet", out / "raw/boolq/test.parquet")
+    (out / "v1").mkdir()
+    for f in ("calib_dev.jsonl", "calib_holdout.jsonl"):  # newer than the mayaz-v1 dataset; holdout: keys only
+        shutil.copy(ROOT / "data/mayaz_v1" / f, out / "v1" / f)
     (out / "dataset-metadata.json").write_text(json.dumps(
         {"title": "MayaZ v2 cpu input", "id": f"{gate.USER}/{CPU_INPUT}", "licenses": [{"name": "other"}],
          "isPrivate": True}))

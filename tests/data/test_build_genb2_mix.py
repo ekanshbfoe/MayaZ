@@ -57,3 +57,11 @@ def test_swap_takes_a_block_whole_from_r2_and_base_pays_for_the_extra_items():
     ids = {x["id"] for x in items}
     assert len(items) == len(h3) and {"i1", "i1b", "p1"} <= ids
     assert st["dropped"] == 4 and st["swapped_from_r2"] == {"injection": 2}
+
+
+def test_swap_grows_keeps_base_and_enlarges_the_mix():
+    h3 = _h3() + [_it("i1", "injection", "jailbreak", "noul", group="ga")]
+    r2 = _r2() + [_it("i1", "injection", "jailbreak", "noul", group="ga"),
+                  _it("i1b", "injection", "jailbreak", "noul", group="ga")]
+    items, st = B.assemble(h3, r2, ("injection",), swap_grows=True)
+    assert len(items) == len(h3) + 1 and st["dropped"] == 3 and st["swapped_from_r2"] == {"injection": 2}

@@ -18,6 +18,8 @@ Writes OUT/train_r4_{gold,kd}.jsonl, OUT/report_train_r4_{gold,kd}.json and OUT/
 Gen B'' (2026-10-19, after kd' failed only Gate 1 injection): --swap injection --arms kd --tag r5 also replaces h3's
 one-wording injection block (1,091) by train_r2's two-wording block (2,180, a superset), base giving up the 1,089
 extra items as well.
+g14 (2026-10-19, engineer decision overruling the 50k cap): --swap injection --swap-grows --arms kd --tag r6 keeps the
+two-wording injection block without base paying for its 1,089 extra items (51,089 items, base 36,952 as in r4).
 """
 from __future__ import annotations
 
@@ -55,15 +57,18 @@ def drop_rows(h3: list[dict], r2_ids: set[str], n: int, salt: str = "mayaz-genb2
     raise ValueError(f"only {len(out)} droppable base items, {n} needed")
 
 
-def assemble(h3: list[dict], r2: list[dict], swap: tuple[str, ...] = ()) -> tuple[list[dict], dict]:
-    """swap: blocks taken whole from train_r2 instead of train_h3."""
+def assemble(h3: list[dict], r2: list[dict], swap: tuple[str, ...] = (), swap_grows: bool = False
+             ) -> tuple[list[dict], dict]:
+    """swap: blocks taken whole from train_r2 instead of train_h3; swap_grows: the mix grows by the swapped blocks'
+    extra items instead of base paying for them."""
     assert "base" not in swap
     added = [it for it in r2 if it["meta"]["block"] in ADDED_BLOCKS]
     swapped = [it for it in r2 if it["meta"]["block"] in swap]
     n_out = sum(it["meta"]["block"] in swap for it in h3)
-    drop = drop_rows(h3, {it["id"] for it in r2}, len(added) + len(swapped) - n_out)
+    grow = len(swapped) - n_out if swap_grows else 0
+    drop = drop_rows(h3, {it["id"] for it in r2}, len(added) + len(swapped) - n_out - grow)
     items = [it for it in h3 if it["id"] not in drop and it["meta"]["block"] not in swap] + swapped + added
-    assert len({it["id"] for it in items}) == len(items) == len(h3)
+    assert len({it["id"] for it in items}) == len(items) == len(h3) + grow
     h3_groups = {it["group"] for it in h3}
     assert not any(it["group"] in h3_groups for it in added), "an added item shares a group with h3"
     by_block = lambda xs: dict(Counter(it["meta"]["block"] for it in xs))  # noqa: E731
@@ -83,12 +88,13 @@ def main() -> None:
     ap.add_argument("--margin", type=float, default=0.3)
     ap.add_argument("--out", default="data/mayaz_v2_17m")
     ap.add_argument("--swap", nargs="*", default=[])
+    ap.add_argument("--swap-grows", action="store_true")
     ap.add_argument("--arms", nargs="+", default=["gold", "kd"])
     ap.add_argument("--tag", default="r4")
     a = ap.parse_args()
     load = lambda p: [json.loads(x) for x in open(ROOT / p) if x.strip()]  # noqa: E731
     sha = lambda p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest()  # noqa: E731
-    items, mix = assemble(load(a.h3), load(a.r2), tuple(a.swap))
+    items, mix = assemble(load(a.h3), load(a.r2), tuple(a.swap), a.swap_grows)
     ids = {it["id"] for it in items}
     probs = {(r := json.loads(x))["id"]: r for x in open(ROOT / a.probs) if x.strip()}
     probs = {i: p for i, p in probs.items() if i in ids}

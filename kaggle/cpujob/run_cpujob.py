@@ -35,6 +35,8 @@ def log(*a):
 def one(pattern):
     hits = sorted(glob.glob(pattern, recursive=True))
     if not hits:
+        tree = sorted(glob.glob(f"{INPUT}/**/*", recursive=True))
+        log("input tree:", len(tree), "paths;", *[t for t in tree if t.count("/") <= 7][:80])
         raise SystemExit(f"[cpujob] input not found: {pattern}")
     return hits[0]
 
@@ -46,7 +48,7 @@ def link(src, dst):
 
 
 def setup():
-    code_src = os.path.dirname(os.path.dirname(one(f"{INPUT}/**/code/scripts/proxy_eval.py")))
+    code_src = os.path.dirname(os.path.dirname(one(f"{INPUT}/**/scripts/build_yesno_dev.py")))  # as run_v2gen
     shutil.copytree(code_src, CODE, symlinks=True)
     v1 = os.path.dirname(one(f"{INPUT}/**/calib_holdout.jsonl"))
     one(f"{v1}/eval/boolq.jsonl")  # V1 eval must be there (fact excludes its rows)

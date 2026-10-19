@@ -1,0 +1,111 @@
+{
+ "gen": "g13",
+ "mode": "by-recipe",
+ "against": "g10-m1",
+ "recipes": [
+  {
+   "recipe": "kd",
+   "id": "g13-kd",
+   "runs": [
+    "g13-kd-s0",
+    "g13-kd-s1",
+    "g13-kd-s2",
+    "g13-kd-s3"
+   ],
+   "dropped_runs": [],
+   "verdict": "FAIL",
+   "reason": "G1 regressed noise +0.017; G2_anchor; calib-dev 0.760 vs 0.772; noul_vs_baseline 0.567 vs 0.542 (needs > 0.571)",
+   "targets": [],
+   "calib_dev": 0.7599809885931559,
+   "proxy_dev": 0.6407142857142857,
+   "jevbench": 0.43398268398268397,
+   "proxy_noul": [
+    0.5314123850279268,
+    0.6093916023908105,
+    0.5432159199022928,
+    0.5843401453170258
+   ],
+   "contrast_diagnostics": {
+    "noul_vs_baseline": {
+     "delta": 0.025376681989660366,
+     "ci95_items": [
+      -0.031766398116221915,
+      0.08363792971730863
+     ],
+     "se_items": 0.028764034356936505,
+     "mde": 0.08053929619942221,
+     "n_boot": 2000,
+     "by_family": {
+      "adequacy": 0.03831845238095244,
+      "fact": 0.008120988134604157
+     },
+     "n_by_family": {
+      "adequacy": 200,
+      "fact": 150
+     }
+    }
+   },
+   "injection_recall_by_wording": [
+    {
+     "0": 0.9133333333333333,
+     "1": 0.8333333333333334,
+     "2": 0.6733333333333333,
+     "3": 0.72
+    },
+    {
+     "0": 0.92,
+     "1": 0.9333333333333333,
+     "2": 0.8866666666666667,
+     "3": 0.8933333333333333
+    },
+    {
+     "0": 0.7666666666666667,
+     "1": 0.6933333333333334,
+     "2": 0.36666666666666664,
+     "3": 0.6933333333333334
+    },
+    {
+     "0": 0.9533333333333334,
+     "1": 0.9133333333333333,
+     "2": 0.9133333333333333,
+     "3": 0.7666666666666667
+    }
+   ],
+   "preds": [
+    "runs/v2gen_g13/gate1/g13-kd-s0/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g13/gate1/g13-kd-s1/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g13/gate1/g13-kd-s2/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g13/gate1/g13-kd-s3/preds_mayaz-17m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g13/jevbench/g13-kd-s0/mayaz-17m-C",
+    "runs/v2gen_g13/jevbench/g13-kd-s1/mayaz-17m-C",
+    "runs/v2gen_g13/jevbench/g13-kd-s2/mayaz-17m-C",
+    "runs/v2gen_g13/jevbench/g13-kd-s3/mayaz-17m-C"
+   ]
+  }
+ ],
+ "amendment": {
+  "decided": "2026-10-19",
+  "by": "engineer",
+  "recorded_before_results": true,
+  "reason": "Fable post-Gen-B audit B2: g13 (kd only, no within-generation control) had no improvement criterion, so a no-regression PASS would promote a mix whose benefit was never tested against the incumbent. g13 is promoted only if it passes every no-regression criterion AND its 4-seed mean proxy yes/no balanced accuracy (fact + adequacy, halves A and B) exceeds g10-m1's 4 baseline seeds by more than the seed floor (noul_vs_baseline). The item-bootstrap CI, per-family split and MDE (B1) and injection recall by wording (B4) are reported and do not decide.",
+  "targets": [],
+  "judge": true,
+  "contrast": {
+   "metric": "proxy_noul_bal_acc",
+   "over": [
+    "baseline"
+   ]
+  }
+ },
+ "baseline_noul": [
+  0.5735947802579503,
+  0.500882676548542,
+  0.5453249817725184,
+  0.547050886100404
+ ],
+ "recipes_judged_against_incumbent": 6,
+ "promoted": null,
+ "failed_in_a_row_reset": false
+}

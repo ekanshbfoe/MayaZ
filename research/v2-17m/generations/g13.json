@@ -1,0 +1,90 @@
+[
+ {
+  "cid": "g13-kd-s0",
+  "seed": 0,
+  "head_seed": 0,
+  "train_file": "train_r5_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "kd",
+  "arm": {
+   "recipe": "kd",
+   "seed": 0
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B'' kd only (train_r5_kd.jsonl; alpha .5, margin .3): train_r4_kd with h3's one-wording injection block (1,091) replaced by train_r2's two-wording block (2,180), base 35,863; plain M1 (band penalty off), shared head_seed 0, judged no-regression against g10-m1"
+ },
+ {
+  "cid": "g13-kd-s1",
+  "seed": 1,
+  "head_seed": 0,
+  "train_file": "train_r5_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "kd",
+  "arm": {
+   "recipe": "kd",
+   "seed": 1
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B'' kd only (train_r5_kd.jsonl; alpha .5, margin .3): train_r4_kd with h3's one-wording injection block (1,091) replaced by train_r2's two-wording block (2,180), base 35,863; plain M1 (band penalty off), shared head_seed 0, judged no-regression against g10-m1"
+ },
+ {
+  "cid": "g13-kd-s2",
+  "seed": 2,
+  "head_seed": 0,
+  "train_file": "train_r5_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "kd",
+  "arm": {
+   "recipe": "kd",
+   "seed": 2
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B'' kd only (train_r5_kd.jsonl; alpha .5, margin .3): train_r4_kd with h3's one-wording injection block (1,091) replaced by train_r2's two-wording block (2,180), base 35,863; plain M1 (band penalty off), shared head_seed 0, judged no-regression against g10-m1"
+ },
+ {
+  "cid": "g13-kd-s3",
+  "seed": 3,
+  "head_seed": 0,
+  "train_file": "train_r5_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "kd",
+  "arm": {
+   "recipe": "kd",
+   "seed": 3
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B'' kd only (train_r5_kd.jsonl; alpha .5, margin .3): train_r4_kd with h3's one-wording injection block (1,091) replaced by train_r2's two-wording block (2,180), base 35,863; plain M1 (band penalty off), shared head_seed 0, judged no-regression against g10-m1"
+ }
+]

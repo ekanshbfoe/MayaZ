@@ -7,28 +7,32 @@
    "gate1_preds": "runs/v2gen_g10/gate1/g10-m1-s0/preds_mayaz-17m_s0.jsonl",
    "jev_run": "runs/v2gen_g10/jevbench/g10-m1-s0/mayaz-17m-C",
    "calib_dev_acc": 0.7673003802281368,
-   "proxy": "runs/v2gen_g10/proxy/g10-m1-s0.json"
+   "proxy": "runs/v2gen_g10/proxy/g10-m1-s0.json",
+   "yesno": "runs/cpujob_yesno/yesno_scores/g10-m1-s0.json"
   },
   {
    "id": "g10-m1-s1",
    "gate1_preds": "runs/v2gen_g10/gate1/g10-m1-s1/preds_mayaz-17m_s0.jsonl",
    "jev_run": "runs/v2gen_g10/jevbench/g10-m1-s1/mayaz-17m-C",
    "calib_dev_acc": 0.7790874524714829,
-   "proxy": "runs/v2gen_g10/proxy/g10-m1-s1.json"
+   "proxy": "runs/v2gen_g10/proxy/g10-m1-s1.json",
+   "yesno": "runs/cpujob_yesno/yesno_scores/g10-m1-s1.json"
   },
   {
    "id": "g10-m1-s2",
    "gate1_preds": "runs/v2gen_g10/gate1/g10-m1-s2/preds_mayaz-17m_s0.jsonl",
    "jev_run": "runs/v2gen_g10/jevbench/g10-m1-s2/mayaz-17m-C",
    "calib_dev_acc": 0.7703422053231939,
-   "proxy": "runs/v2gen_g10/proxy/g10-m1-s2.json"
+   "proxy": "runs/v2gen_g10/proxy/g10-m1-s2.json",
+   "yesno": "runs/cpujob_yesno/yesno_scores/g10-m1-s2.json"
   },
   {
    "id": "g10-m1-s3",
    "gate1_preds": "runs/v2gen_g10/gate1/g10-m1-s3/preds_mayaz-17m_s0.jsonl",
    "jev_run": "runs/v2gen_g10/jevbench/g10-m1-s3/mayaz-17m-C",
    "calib_dev_acc": 0.7711026615969582,
-   "proxy": "runs/v2gen_g10/proxy/g10-m1-s3.json"
+   "proxy": "runs/v2gen_g10/proxy/g10-m1-s3.json",
+   "yesno": "runs/cpujob_yesno/yesno_scores/g10-m1-s3.json"
   }
  ],
  "gate1_preds": "runs/v2gen_g10/gate1/g10-m1-s0/preds_mayaz-17m_s0.jsonl",

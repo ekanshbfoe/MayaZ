@@ -1,0 +1,92 @@
+{
+ "label": "MayaZ V2 yes/no dev (aggregates only)",
+ "salt": "mayaz-v2-yesno-2026-10",
+ "seed": 0,
+ "n": 1335,
+ "licences": {
+  "boolq": "cc-by-sa-3.0",
+  "helpsteer2": "cc-by-4.0"
+ },
+ "revisions": {
+  "google/boolq": "35b264d03638db9f4ce671b711558bf7ff0f80d5",
+  "nvidia/HelpSteer2": "990b2711a36180dd19d9c94b8627844866f8982a"
+ },
+ "protected_sets": {
+  "v1_train": 27493,
+  "v1_calib": 1587,
+  "v1_calib_dev": 826,
+  "v1_calib_holdout": 761,
+  "v1_test": 1516,
+  "v1_eval": 25562,
+  "v2_calib_dev": 826,
+  "train_h3": 31049,
+  "train_r6_kd": 32643,
+  "gate1": 4712,
+  "proxy_dev": 1491,
+  "jevbench_public": 231
+ },
+ "near_dup_threshold": 0.6,
+ "families": {
+  "fact": {
+   "pool": 1270,
+   "eligible": 789,
+   "dropped": {
+    "duplicate_state": 13,
+    "exact:proxy_dev": 5,
+    "exact:v1_calib": 6,
+    "exact:v1_eval": 155,
+    "exact:v1_test": 5,
+    "exact:v1_train": 111,
+    "in_proxy_dev": 150,
+    "near:v1_eval": 14,
+    "near:v1_test": 2,
+    "near:v1_train": 20
+   },
+   "kept": 789,
+   "gold": {
+    "true": 496,
+    "false": 293
+   }
+  },
+  "adequacy": {
+   "pool": 915,
+   "eligible": 546,
+   "dropped": {
+    "exact:proxy_dev": 16,
+    "in_proxy_dev": 343,
+    "near:proxy_dev": 5,
+    "near:train_r6_kd": 4,
+    "near:v1_train": 1
+   },
+   "kept": 546,
+   "gold": {
+    "true": 449,
+    "false": 97
+   }
+  }
+ },
+ "half_A": {
+  "n": 647,
+  "sha256": "2f766d460d11d0abf7378871ede16aadaf8f1f31ad5542f03413afc5ab4a432a",
+  "by_family": {
+   "fact": 379,
+   "adequacy": 268
+  },
+  "by_gold": {
+   "true": 471,
+   "false": 176
+  }
+ },
+ "half_B": {
+  "n": 688,
+  "sha256": "8edbf1bff32dffb9e44be4f529b18c94dbe202c96154367ee1b936f63afbea9a",
+  "by_family": {
+   "fact": 410,
+   "adequacy": 278
+  },
+  "by_gold": {
+   "true": 474,
+   "false": 214
+  }
+ }
+}

@@ -44,3 +44,14 @@ def test_runner_refuses_training_items_from_eval_only_sources(tmp_path):
     items = [{"id": "x", "source": "sst5", "type": "score"}]  # eval-only, non-commercial
     with pytest.raises(ValueError, match="sst5"):
         RC.run_one({"cid": "c"}, items, [], "tiny", tmp_path, "cpu", True)
+
+
+def test_item_cap_is_50k_unless_a_dated_engineer_override_raises_it():
+    import pytest
+    assert RC.item_cap({"cid": "c"}) == 50_000
+    assert RC.item_cap({"cid": "c", "cap_override": {"max_items": 52_000, "decided": "2026-10-19",
+                                                     "by": "engineer"}}) == 52_000
+    for bad in ({"max_items": 52_000, "by": "engineer"}, {"max_items": 52_000, "decided": "x", "by": "auto"},
+                {"max_items": 40_000, "decided": "x", "by": "engineer"}):
+        with pytest.raises(ValueError, match="cap_override"):
+            RC.item_cap({"cid": "c", "cap_override": bad})

@@ -57,6 +57,20 @@ def build_model(c: dict, backbone: str):
     return model
 
 
+ITEM_CAP = 50_000  # doc/rules/v2.md §1
+
+
+def item_cap(c: dict) -> int:
+    """The 17M item cap for one candidate: ITEM_CAP unless the candidate carries a dated engineer override
+    ("cap_override": {"max_items", "decided", "by": "engineer"}; g14, 2026-10-19)."""
+    o = c.get("cap_override")
+    if not o:
+        return ITEM_CAP
+    if o.get("by") != "engineer" or not o.get("decided") or int(o.get("max_items", 0)) <= ITEM_CAP:
+        raise ValueError(f"{c.get('cid')}: cap_override needs max_items > {ITEM_CAP}, decided and by: engineer")
+    return int(o["max_items"])
+
+
 def run_one(c: dict, train_items: list[dict], dev_items: list[dict], backbone: str, out: Path, device: str,
             smoke: bool) -> dict:
     cid = c["cid"]
@@ -68,8 +82,8 @@ def run_one(c: dict, train_items: list[dict], dev_items: list[dict], backbone: s
     tok = TextEncoder()
     if c.get("train_file"):  # a data variant inside --data (same cap, same overlap checks)
         train_items = load_items(Path(c["data_dir"]) / c["train_file"])
-        if len(train_items) > 50_000:
-            raise ValueError(f"{c['train_file']}: {len(train_items)} items exceed the 17M cap")
+        if len(train_items) > item_cap(c):
+            raise ValueError(f"{c['train_file']}: {len(train_items)} items exceed the 17M cap ({item_cap(c)})")
     check_trainable(train_items)  # P10: the licence gate holds for every training path, not only the builder
     items = train_items[:2000] if smoke else train_items
     priors = template_priors(items) if tcfg.la_tau else None
@@ -137,7 +151,7 @@ def main() -> None:
     # the default train.jsonl is only needed (and only staged) when a candidate has no train_file of its own
     train_items = load_items(data / "train.jsonl") if any(not c.get("train_file") for c in cands) else []
     dev_items = load_items(data / "calib_dev.jsonl")
-    if len(train_items) > 50_000:
+    if len(train_items) > ITEM_CAP:
         raise SystemExit(f"{len(train_items)} train items exceed the 17M cap (doc/rules/v2.md §1)")
     results = []
     for c in cands[:1] if a.smoke else cands:

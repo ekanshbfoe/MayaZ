@@ -1,0 +1,100 @@
+"""Kaggle job (CPU only, no GPU quota): the data builds and scans the local machine must not run (engineer rule
+2026-10-19: no heavy CPU work locally). The stager (scripts/kaggle_stage_cpujob.py) writes JOB at the top of this file.
+
+Inputs: mayaz-v2-code (code/: src, scripts, gate1/suites, proxy/), mayaz-v2-17m-data (calib_dev, the current train
+file), mayaz-v1 (V1 train/calib/test/eval, protected keys only), mayaz-v2-cpu-input (train_h3, BoolQ raw), and the
+training kernels named in kernel_sources (their gen/cands/<cid>/mayaz-17m/ releases). The repo layout is rebuilt under
+/kaggle/temp/mayaz (data/ as symlinks), so the scripts run with their usual paths. Steps (JOB["steps"]) run in order;
+a step may list "parallel" sub-steps. Outputs: whatever the steps write under /kaggle/working, plus job.log and
+timeline.json.
+"""
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+JOB = {}  # replaced by scripts/kaggle_stage_cpujob.py
+T0 = time.time()
+WORK, INPUT, TEMP = "/kaggle/working", "/kaggle/input", "/kaggle/temp"
+CODE, JB, MODELS = f"{TEMP}/mayaz", f"{TEMP}/jevbench", f"{TEMP}/models"
+PY = sys.executable
+TIMELINE = []
+LOG = open(f"{WORK}/job.log", "a")
+
+
+def log(*a):
+    line = f"[cpujob] [{time.time() - T0:7.0f}s] " + " ".join(map(str, a))
+    print(line, flush=True)
+    LOG.write(line + "\n")
+    LOG.flush()
+
+
+def one(pattern):
+    hits = sorted(glob.glob(pattern, recursive=True))
+    if not hits:
+        raise SystemExit(f"[cpujob] input not found: {pattern}")
+    return hits[0]
+
+
+def link(src, dst):
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    if not os.path.lexists(dst):
+        os.symlink(src, dst)
+
+
+def setup():
+    code_src = os.path.dirname(os.path.dirname(one(f"{INPUT}/**/code/scripts/proxy_eval.py")))
+    shutil.copytree(code_src, CODE, symlinks=True)
+    v1 = os.path.dirname(one(f"{INPUT}/**/calib_holdout.jsonl"))
+    one(f"{v1}/eval/boolq.jsonl")  # V1 eval must be there (fact excludes its rows)
+    link(v1, f"{CODE}/data/mayaz_v1")
+    for f in JOB["v2_files"]:
+        link(one(f"{INPUT}/**/{f}"), f"{CODE}/data/mayaz_v2_17m/{f}")
+    for f in JOB.get("raw_files", []):
+        link(one(f"{INPUT}/**/raw/{f}"), f"{CODE}/data/raw/{f}")
+    link(f"{CODE}/gate1/suites", f"{CODE}/data/gate1/suites")
+    link(f"{CODE}/proxy", f"{CODE}/data/proxy_dev")
+    subprocess.run(f"git clone -q https://github.com/fstandhartinger/jevbench.git {JB} && "
+                   f"git -C {JB} checkout -q {JOB['jevbench_sha']}", shell=True, check=True)
+    subprocess.run(f"{PY} -m pip install -q " + " ".join(JOB["pip"]), shell=True, check=True)
+    for name, pat in JOB.get("models", {}).items():
+        onnx = one(f"{INPUT}/{pat}")
+        d = f"{MODELS}/{name}/mayaz-17m"
+        os.makedirs(d, exist_ok=True)
+        for f in ("mayaz_fp32.onnx", "tokenizer.json", "render.json"):
+            if os.path.exists(f"{os.path.dirname(onnx)}/{f}"):
+                link(f"{os.path.dirname(onnx)}/{f}", f"{d}/{f}")
+    log("setup done | cpus", os.cpu_count(), "| models", len(JOB.get("models", {})))
+
+
+def expand(cmd):
+    return cmd.format(PY=PY, CODE=CODE, JB=JB, WORK=WORK, MODELS=MODELS)
+
+
+def run(steps):
+    env = {**os.environ, "PYTHONPATH": f"{CODE}/src", "PYTHONDONTWRITEBYTECODE": "1", "OMP_NUM_THREADS": "1"}
+    for st in steps:
+        cmds = st["parallel"] if "parallel" in st else [st]
+        t = time.time()
+        procs = []
+        for c in cmds:
+            log("$", c["name"], expand(c["cmd"]))
+            procs.append((c, subprocess.Popen(expand(c["cmd"]), shell=True, cwd=CODE, env=env,
+                                              stdout=open(f"{WORK}/{c['name']}.log", "w"),
+                                              stderr=subprocess.STDOUT)))
+        for c, p in procs:
+            rc = p.wait()
+            TIMELINE.append({"step": c["name"], "rc": rc, "s": round(time.time() - t, 1)})
+            log(c["name"], "exit", rc, f"{time.time() - t:.0f}s")
+            print(open(f"{WORK}/{c['name']}.log").read()[-3000:], flush=True)
+        json.dump(TIMELINE, open(f"{WORK}/timeline.json", "w"), indent=1)
+        if any(x["rc"] for x in TIMELINE):
+            raise SystemExit("[cpujob] a step failed; see its log")
+
+
+setup()
+run(JOB["steps"])
+log("done")

@@ -2,6 +2,7 @@
 
 Usage: python scripts/proxy_eval.py --proxy data/proxy_dev --release DIR[,DIR...] --out runs/proxy_scores
        python scripts/proxy_eval.py --proxy data/proxy_dev --rescore runs/proxy_scores_r2
+       python scripts/proxy_eval.py --proxy data/yesno_dev --prefix yesno_dev --release DIR --out runs/yesno_scores
            [--threads 1] [--max-temp 68]
 Each release DIR holds mayaz_fp32.onnx, tokenizer.json and (V2) render.json, like the server's tier folder. The item
 is rendered exactly as the server renders it (render.json when present, else the V1 default), argmax of the logits
@@ -27,8 +28,8 @@ from mayaz.proxy import SELECTION_FAMILIES, proxy_score, selection_score
 from mayaz.runtime import Session
 
 
-def _items(proxy: Path) -> list[dict]:
-    return [json.loads(x) for h in ("A", "B") for x in open(proxy / f"proxy_dev_{h}.jsonl") if x.strip()]
+def _items(proxy: Path, prefix: str = "proxy_dev") -> list[dict]:
+    return [json.loads(x) for h in ("A", "B") for x in open(proxy / f"{prefix}_{h}.jsonl") if x.strip()]
 
 
 def _cpu_temp() -> float:
@@ -95,8 +96,10 @@ def main() -> None:
     ap.add_argument("--out", default="runs/proxy_scores")
     ap.add_argument("--threads", type=int, default=1)
     ap.add_argument("--max-temp", type=float, default=68.0)
+    ap.add_argument("--prefix", default="proxy_dev", help="item files PROXY/<prefix>_{A,B}.jsonl (yesno_dev: the "
+                                                          "yes/no dev set, scored by score_all)")
     a = ap.parse_args()
-    items = _items(Path(a.proxy))
+    items = _items(Path(a.proxy), a.prefix)
     if a.rescore:
         print(json.dumps({"rescored": rescore(items, Path(a.rescore))}))
         return

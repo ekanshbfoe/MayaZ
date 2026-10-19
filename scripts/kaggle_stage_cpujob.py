@@ -1,0 +1,107 @@
+"""Stage a CPU-only Kaggle job (kaggle/cpujob/run_cpujob.py): data builds, scans and model scoring that the local
+machine must not run (engineer rule 2026-10-19).
+
+Usage: python scripts/kaggle_stage_cpujob.py --job yesno [--models g10-m1-s0,...]
+Jobs:
+  yesno   build the yes/no dev set (scripts/build_yesno_dev.py), then in parallel the B11/Q8 overlap scan of the
+          current train file (scripts/scan_train_overlap.py, the new set included) and the baseline seeds' readings
+          on it (scripts/proxy_eval.py --prefix yesno_dev); models come from their training kernels' outputs.
+Rebuilds the private code dataset (mayaz-v2-code, as kaggle_stage_v2gen.py does) and the input dataset
+mayaz-v2-cpu-input (train_h3 and the BoolQ raw split, which no other private dataset carries). Then:
+       kaggle datasets version -p data/kaggle/v2_code -r zip -m MSG
+       kaggle datasets create|version -p data/kaggle/v2_cpu_input -r zip -m MSG
+       kaggle kernels push -p data/kaggle/cpujob_<job>
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import re
+import shutil
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load(name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+gen = _load("kaggle_stage_v2gen")
+gate = gen.gate
+CPU_INPUT = "mayaz-v2-cpu-input"
+TRAIN = "train_r6_kd.jsonl"  # what g14 and Gen C train on
+
+
+def build_cpu_input(out: Path) -> None:
+    if out.exists():
+        shutil.rmtree(out)
+    (out / "raw/boolq").mkdir(parents=True)
+    shutil.copy(ROOT / "data/mayaz_v2_17m/train_h3.jsonl", out / "train_h3.jsonl")
+    shutil.copy(ROOT / "data/raw/boolq/test.parquet", out / "raw/boolq/test.parquet")
+    (out / "dataset-metadata.json").write_text(json.dumps(
+        {"title": "MayaZ v2 cpu input", "id": f"{gate.USER}/{CPU_INPUT}", "licenses": [{"name": "other"}],
+         "isPrivate": True}))
+
+
+def yesno_job(models: list[str]) -> tuple[dict, set[str]]:
+    kernels, pats = set(), {}
+    for m in models:
+        g = re.fullmatch(r"(g\d+)-.+", m)
+        if not g:
+            raise SystemExit(f"model id {m!r} is not <gen>-<recipe>-s<seed>")
+        kernels.add(f"{gate.USER}/mayaz-v2-gen-{g[1]}")
+        pats[m] = f"**/gen/cands/{m}/mayaz-17m/mayaz_fp32.onnx"
+    workers = [models[i::3] for i in range(3)]
+    score = [{"name": f"yesno_score_w{i}",
+              "cmd": "{PY} scripts/proxy_eval.py --proxy {WORK}/yesno_dev --prefix yesno_dev --release "
+                     + ",".join(f"{{MODELS}}/{m}/mayaz-17m" for m in part)
+                     + " --out {WORK}/yesno_scores --threads 1 --max-temp 1000"}
+             for i, part in enumerate(workers) if part]
+    steps = [{"name": "build_yesno_dev",
+              "cmd": "{PY} scripts/build_yesno_dev.py --jevbench {JB} --out {WORK}/yesno_dev"},
+             {"parallel": [{"name": "scan_train_overlap",
+                            "cmd": f"{{PY}} scripts/scan_train_overlap.py --train data/mayaz_v2_17m/{TRAIN} "
+                                   "--jevbench {JB} --extra yesno_dev={WORK}/yesno_dev "
+                                   f"--out {{WORK}}/scan_{TRAIN.removesuffix('.jsonl')}.json"}, *score]}]
+    job = {"pip": ["onnxruntime==1.23.2", "tokenizers==0.23.3"], "jevbench_sha": gate.JEVBENCH_SHA,
+           "v2_files": ["calib_dev.jsonl", "train_h3.jsonl", TRAIN], "raw_files": ["boolq/test.parquet"],
+           "models": pats, "steps": steps}
+    return job, kernels
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--job", choices=["yesno"], required=True)
+    ap.add_argument("--models", default="g10-m1-s0,g10-m1-s1,g10-m1-s2,g10-m1-s3")
+    a = ap.parse_args()
+    code = ROOT / "data/kaggle/v2_code"
+    gate.build_code(code)
+    gen.stage_best(code, json.loads((ROOT / "research/v2-17m/best.json").read_text()),
+                   ROOT / "research/v2-17m/noise_floor.json")
+    build_cpu_input(ROOT / "data/kaggle/v2_cpu_input")
+    job, kernels = yesno_job(a.models.split(","))
+    k = ROOT / f"data/kaggle/cpujob_{a.job}"
+    if k.exists():
+        shutil.rmtree(k)
+    k.mkdir(parents=True)
+    runner = (ROOT / "kaggle/cpujob/run_cpujob.py").read_text()
+    marker = "JOB = {}  # replaced by scripts/kaggle_stage_cpujob.py"
+    assert marker in runner
+    (k / "run_cpujob.py").write_text(runner.replace(marker, f"JOB = {job!r}"))
+    (k / "kernel-metadata.json").write_text(json.dumps({
+        "id": f"{gate.USER}/mayaz-v2-cpu-{a.job}", "title": f"mayaz-v2-cpu-{a.job}", "code_file": "run_cpujob.py",
+        "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": False, "enable_tpu": False,
+        "enable_internet": True,
+        "dataset_sources": [f"{gate.USER}/{gate.CODE_DS}", f"{gate.USER}/mayaz-v2-17m-data", f"{gate.USER}/mayaz-v1",
+                            f"{gate.USER}/{CPU_INPUT}"],
+        "competition_sources": [], "kernel_sources": sorted(kernels), "model_sources": []}, indent=1))
+    print("staged", k, "| models", list(job["models"]), "| kernels", sorted(kernels))
+
+
+if __name__ == "__main__":
+    main()

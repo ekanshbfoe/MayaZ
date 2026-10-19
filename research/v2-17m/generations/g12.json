@@ -1,0 +1,202 @@
+[
+ {
+  "cid": "g12-gold-s0",
+  "seed": 0,
+  "head_seed": 0,
+  "train_file": "train_r4_gold.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "gold",
+  "arm": {
+   "recipe": "gold",
+   "seed": 0
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B' arm gold (train_r4_gold.jsonl; alpha .5, margin .3): train_h3 with PAWS 3,177 and every non-base block intact, plus train_r2's WANLI and HelpSteer2, base BoolQ relabelled; plain M1 (band penalty off), shared head_seed 0, judged no-regression; kd pre-registers the yes/no contrast vs gold"
+ },
+ {
+  "cid": "g12-gold-s1",
+  "seed": 1,
+  "head_seed": 0,
+  "train_file": "train_r4_gold.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "gold",
+  "arm": {
+   "recipe": "gold",
+   "seed": 1
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B' arm gold (train_r4_gold.jsonl; alpha .5, margin .3): train_h3 with PAWS 3,177 and every non-base block intact, plus train_r2's WANLI and HelpSteer2, base BoolQ relabelled; plain M1 (band penalty off), shared head_seed 0, judged no-regression; kd pre-registers the yes/no contrast vs gold"
+ },
+ {
+  "cid": "g12-gold-s2",
+  "seed": 2,
+  "head_seed": 0,
+  "train_file": "train_r4_gold.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "gold",
+  "arm": {
+   "recipe": "gold",
+   "seed": 2
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B' arm gold (train_r4_gold.jsonl; alpha .5, margin .3): train_h3 with PAWS 3,177 and every non-base block intact, plus train_r2's WANLI and HelpSteer2, base BoolQ relabelled; plain M1 (band penalty off), shared head_seed 0, judged no-regression; kd pre-registers the yes/no contrast vs gold"
+ },
+ {
+  "cid": "g12-gold-s3",
+  "seed": 3,
+  "head_seed": 0,
+  "train_file": "train_r4_gold.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "gold",
+  "arm": {
+   "recipe": "gold",
+   "seed": 3
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B' arm gold (train_r4_gold.jsonl; alpha .5, margin .3): train_h3 with PAWS 3,177 and every non-base block intact, plus train_r2's WANLI and HelpSteer2, base BoolQ relabelled; plain M1 (band penalty off), shared head_seed 0, judged no-regression; kd pre-registers the yes/no contrast vs gold"
+ },
+ {
+  "cid": "g12-kd-s0",
+  "seed": 0,
+  "head_seed": 0,
+  "train_file": "train_r4_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "kd",
+  "arm": {
+   "recipe": "kd",
+   "seed": 0
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B' arm kd (train_r4_kd.jsonl; alpha .5, margin .3): train_h3 with PAWS 3,177 and every non-base block intact, plus train_r2's WANLI and HelpSteer2, base BoolQ relabelled; plain M1 (band penalty off), shared head_seed 0, judged no-regression; kd pre-registers the yes/no contrast vs gold",
+  "contrast": {
+   "metric": "proxy_noul_bal_acc",
+   "over": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "cid": "g12-kd-s1",
+  "seed": 1,
+  "head_seed": 0,
+  "train_file": "train_r4_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "kd",
+  "arm": {
+   "recipe": "kd",
+   "seed": 1
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B' arm kd (train_r4_kd.jsonl; alpha .5, margin .3): train_h3 with PAWS 3,177 and every non-base block intact, plus train_r2's WANLI and HelpSteer2, base BoolQ relabelled; plain M1 (band penalty off), shared head_seed 0, judged no-regression; kd pre-registers the yes/no contrast vs gold",
+  "contrast": {
+   "metric": "proxy_noul_bal_acc",
+   "over": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "cid": "g12-kd-s2",
+  "seed": 2,
+  "head_seed": 0,
+  "train_file": "train_r4_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "kd",
+  "arm": {
+   "recipe": "kd",
+   "seed": 2
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B' arm kd (train_r4_kd.jsonl; alpha .5, margin .3): train_h3 with PAWS 3,177 and every non-base block intact, plus train_r2's WANLI and HelpSteer2, base BoolQ relabelled; plain M1 (band penalty off), shared head_seed 0, judged no-regression; kd pre-registers the yes/no contrast vs gold",
+  "contrast": {
+   "metric": "proxy_noul_bal_acc",
+   "over": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "cid": "g12-kd-s3",
+  "seed": 3,
+  "head_seed": 0,
+  "train_file": "train_r4_kd.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "kd",
+  "arm": {
+   "recipe": "kd",
+   "seed": 3
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen B' arm kd (train_r4_kd.jsonl; alpha .5, margin .3): train_h3 with PAWS 3,177 and every non-base block intact, plus train_r2's WANLI and HelpSteer2, base BoolQ relabelled; plain M1 (band penalty off), shared head_seed 0, judged no-regression; kd pre-registers the yes/no contrast vs gold",
+  "contrast": {
+   "metric": "proxy_noul_bal_acc",
+   "over": [
+    "gold"
+   ]
+  }
+ }
+]

@@ -19,7 +19,12 @@
   },
   "targets": [],
   "judge": true,
-  "note": "g14 kd only (train_r6_kd.jsonl, 51,089 items; engineer decision overruling the 50k cap): train_r5_kd's two-wording injection block (2,180) with the full r4 base restored (36,952); plain M1 (band penalty off), shared head_seed 0, judged against g10-m1"
+  "note": "g14 kd only (train_r6_kd.jsonl, 51,089 items; engineer decision overruling the 50k cap): train_r5_kd's two-wording injection block (2,180) with the full r4 base restored (36,952); plain M1 (band penalty off), shared head_seed 0, judged against g10-m1",
+  "cap_override": {
+   "max_items": 51089,
+   "decided": "2026-10-19",
+   "by": "engineer"
+  }
  },
  {
   "cid": "g14-kd-s1",
@@ -41,7 +46,12 @@
   },
   "targets": [],
   "judge": true,
-  "note": "g14 kd only (train_r6_kd.jsonl, 51,089 items; engineer decision overruling the 50k cap): train_r5_kd's two-wording injection block (2,180) with the full r4 base restored (36,952); plain M1 (band penalty off), shared head_seed 0, judged against g10-m1"
+  "note": "g14 kd only (train_r6_kd.jsonl, 51,089 items; engineer decision overruling the 50k cap): train_r5_kd's two-wording injection block (2,180) with the full r4 base restored (36,952); plain M1 (band penalty off), shared head_seed 0, judged against g10-m1",
+  "cap_override": {
+   "max_items": 51089,
+   "decided": "2026-10-19",
+   "by": "engineer"
+  }
  },
  {
   "cid": "g14-kd-s2",
@@ -63,7 +73,12 @@
   },
   "targets": [],
   "judge": true,
-  "note": "g14 kd only (train_r6_kd.jsonl, 51,089 items; engineer decision overruling the 50k cap): train_r5_kd's two-wording injection block (2,180) with the full r4 base restored (36,952); plain M1 (band penalty off), shared head_seed 0, judged against g10-m1"
+  "note": "g14 kd only (train_r6_kd.jsonl, 51,089 items; engineer decision overruling the 50k cap): train_r5_kd's two-wording injection block (2,180) with the full r4 base restored (36,952); plain M1 (band penalty off), shared head_seed 0, judged against g10-m1",
+  "cap_override": {
+   "max_items": 51089,
+   "decided": "2026-10-19",
+   "by": "engineer"
+  }
  },
  {
   "cid": "g14-kd-s3",
@@ -85,6 +100,11 @@
   },
   "targets": [],
   "judge": true,
-  "note": "g14 kd only (train_r6_kd.jsonl, 51,089 items; engineer decision overruling the 50k cap): train_r5_kd's two-wording injection block (2,180) with the full r4 base restored (36,952); plain M1 (band penalty off), shared head_seed 0, judged against g10-m1"
+  "note": "g14 kd only (train_r6_kd.jsonl, 51,089 items; engineer decision overruling the 50k cap): train_r5_kd's two-wording injection block (2,180) with the full r4 base restored (36,952); plain M1 (band penalty off), shared head_seed 0, judged against g10-m1",
+  "cap_override": {
+   "max_items": 51089,
+   "decided": "2026-10-19",
+   "by": "engineer"
+  }
  }
 ]

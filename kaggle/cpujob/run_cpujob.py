@@ -69,7 +69,7 @@ def setup():
         onnx = one(f"{INPUT}/{pat}")
         d = f"{MODELS}/{name}/mayaz-17m"
         os.makedirs(d, exist_ok=True)
-        for f in ("mayaz_fp32.onnx", "tokenizer.json", "render.json"):
+        for f in ("mayaz_fp32.onnx", "tokenizer.json", "render.json", "temperatures.json"):
             if os.path.exists(f"{os.path.dirname(onnx)}/{f}"):
                 link(f"{os.path.dirname(onnx)}/{f}", f"{d}/{f}")
     log("setup done | cpus", os.cpu_count(), "| models", len(JOB.get("models", {})))

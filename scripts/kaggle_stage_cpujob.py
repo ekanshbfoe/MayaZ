@@ -1,11 +1,16 @@
 """Stage a CPU-only Kaggle job (kaggle/cpujob/run_cpujob.py): data builds, scans and model scoring that the local
 machine must not run (engineer rule 2026-10-19).
 
-Usage: python scripts/kaggle_stage_cpujob.py --job yesno [--models g10-m1-s0,...]
+Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay [--models g10-m1-s0,...]
 Jobs:
-  yesno   build the yes/no dev set (scripts/build_yesno_dev.py), then in parallel the B11/Q8 overlap scan of the
-          current train file (scripts/scan_train_overlap.py, the new set included) and the baseline seeds' readings
-          on it (scripts/proxy_eval.py --prefix yesno_dev); models come from their training kernels' outputs.
+  yesno        build the yes/no dev set (scripts/build_yesno_dev.py), then in parallel the B11/Q8 overlap scan of the
+               current train file (scripts/scan_train_overlap.py, the new set included) and the baseline seeds'
+               readings on it (scripts/proxy_eval.py --prefix yesno_dev); models come from their training kernels'
+               outputs.
+  yesno_score  only the readings, on the committed yes/no dev set shipped in the code package (code/yesno; Fable C1:
+               g14's seeds).
+  replay       the server replay of synthetic shapes at the releases' own render config (scripts/replay_server.py;
+               Fable C2/C11), alone on the kernel so latency is not shared.
 Rebuilds the private code dataset (mayaz-v2-code, as kaggle_stage_v2gen.py does) and the input dataset
 mayaz-v2-cpu-input (train_h3, the BoolQ raw split and V1's calib-dev / calib-holdout split, which no other private
 dataset carries). Then:
@@ -78,9 +83,30 @@ def yesno_job(models: list[str]) -> tuple[dict, set[str]]:
     return job, kernels
 
 
+def score_job(models: list[str]) -> tuple[dict, set[str]]:
+    job, kernels = yesno_job(models)
+    score = job["steps"][1]["parallel"][1:]
+    for c in score:
+        c["cmd"] = c["cmd"].replace("--proxy {WORK}/yesno_dev", "--proxy {CODE}/yesno")
+    return {**job, "v2_files": ["calib_dev.jsonl", "train_h3.jsonl"], "steps": [{"parallel": score}]}, kernels
+
+
+def replay_job(models: list[str]) -> tuple[dict, set[str]]:
+    job, kernels = yesno_job(models)
+    rels = ",".join(f"{{MODELS}}/{m}/mayaz-17m" for m in models)
+    steps = [{"name": "replay_server",
+              "cmd": f"{{PY}} scripts/replay_server.py --release {rels} --pool data/mayaz_v2_17m/{TRAIN} "
+                     "--out {WORK}/replay/replay.json"}]
+    return {**job, "pip": [*job["pip"], "fastapi==0.141.1", "uvicorn==0.52.4"],
+            "v2_files": ["calib_dev.jsonl", "train_h3.jsonl", TRAIN], "steps": steps}, kernels
+
+
+JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--job", choices=["yesno"], required=True)
+    ap.add_argument("--job", choices=sorted(JOBS), required=True)
     ap.add_argument("--models", default="g10-m1-s0,g10-m1-s1,g10-m1-s2,g10-m1-s3")
     a = ap.parse_args()
     code = ROOT / "data/kaggle/v2_code"
@@ -88,7 +114,7 @@ def main() -> None:
     gen.stage_best(code, json.loads((ROOT / "research/v2-17m/best.json").read_text()),
                    ROOT / "research/v2-17m/noise_floor.json")
     build_cpu_input(ROOT / "data/kaggle/v2_cpu_input")
-    job, kernels = yesno_job(a.models.split(","))
+    job, kernels = JOBS[a.job](a.models.split(","))
     k = ROOT / f"data/kaggle/cpujob_{a.job}"
     if k.exists():
         shutil.rmtree(k)
@@ -98,7 +124,8 @@ def main() -> None:
     assert marker in runner
     (k / "run_cpujob.py").write_text(runner.replace(marker, f"JOB = {job!r}"))
     (k / "kernel-metadata.json").write_text(json.dumps({
-        "id": f"{gate.USER}/mayaz-v2-cpu-{a.job}", "title": f"mayaz-v2-cpu-{a.job}", "code_file": "run_cpujob.py",
+        "id": f"{gate.USER}/mayaz-v2-cpu-{a.job.replace('_', '-')}",
+        "title": f"mayaz-v2-cpu-{a.job.replace('_', '-')}", "code_file": "run_cpujob.py",
         "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": False, "enable_tpu": False,
         "enable_internet": True,
         "dataset_sources": [f"{gate.USER}/{gate.CODE_DS}", f"{gate.USER}/mayaz-v2-17m-data", f"{gate.USER}/mayaz-v1",

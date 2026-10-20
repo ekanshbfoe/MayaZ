@@ -14,7 +14,10 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,6 +69,13 @@ def main() -> None:
     a = ap.parse_args()
     code = ROOT / "data/kaggle/v2_code"
     gate.build_code(code)
+    # Fable C8: tests ship wholesale, scripts selectively - a test importing an unshipped script must skip, or the
+    # kernel's preflight dies in collection (g15 v1); collect the staged package here first (collection only)
+    r = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", "-m", "gpu",
+                        "tests/model", "tests/train"], cwd=code / "code", capture_output=True, text=True,
+                       env={**os.environ, "PYTHONPATH": str(code / "code/src"), "PYTHONDONTWRITEBYTECODE": "1"})
+    if r.returncode not in (0, 5):  # 5 = nothing selected
+        raise SystemExit("staged package fails test collection:\n" + r.stdout[-3000:])
     best = json.loads(Path(a.best).read_text())
     stage_best(code, best, Path(a.floor))
     cands = json.loads((ROOT / a.cands).read_text())

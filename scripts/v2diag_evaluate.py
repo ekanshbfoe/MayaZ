@@ -109,7 +109,8 @@ def _score(it: dict) -> dict:
         tok = _MODEL.tok
         rend = render_item({"type": it["type"], "state": it["state"], "question": it["question"],
                             "options": [{"key": o["key"], "text": option_text(it["type"], o["key"], o["description"])}
-                                        for o in it["options"]]}, tok)
+                                        for o in it["options"]]}, tok,
+                           _MODEL.render_for(len(it["options"])))  # Fable C9: the release's render.json
         full, kept = len(tok.ids(state_text(it["state"]))), rend.state_len
     return {"id": it["id"], "probs": r["probabilities"], "choice": r["choice"], "confidence": r["confidence"],
             "tokens": r["tokens"], "state_tokens": full, "state_kept": kept, "ms": round(ms, 2)}

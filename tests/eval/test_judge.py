@@ -330,3 +330,55 @@ def test_amendment_passes_a_reported_only_contrast_through():
     spec = {"metric": "yesno_dev_bal_acc", "over": ["baseline"], "decides": False}
     out = J.apply_amendment(gen, {"targets": ["needle"], "judge": True, "contrast": spec})
     assert out[0]["cand"]["contrast"]["decides"] is False and out[0]["cand"]["targets"] == ["needle"]
+
+
+def test_rss_reads_the_recipe_own_runs_and_keeps_the_any_run_value(tmp_path):
+    jevs = []
+    for i, peak in enumerate((296.9, 332.3)):
+        d = tmp_path / f"r{i}"
+        d.mkdir()
+        (d / "memory.json").write_text(json.dumps({"samples": [{"VmHWM": 200.0}, {"VmHWM": peak}]}))
+        jevs.append(d)
+    res = {"criteria": {"G2_jevbench": {"status": "PASS", "vmhwm_max_mb_run": 335.8}, "rss": {"status": "PENDING"}}}
+    J.resolve_rss(res, jevs)
+    rss = res["criteria"]["rss"]
+    assert rss["vmhwm_b_mb"] == 332.3 and rss["vmhwm_max_mb_any"] == 335.8 and rss["status"] == "PASS"
+
+
+def test_needle_visibility_follows_the_render_window():
+    if not J.NEEDLE_SOURCE.exists():
+        pytest.skip("calib-dev not present")
+    assert len(J.needle_visible(None)) == 103  # 512 head-only (Fable C3)
+    assert len(J.needle_visible({"max_positions": 1024})) == 160
+    assert len(J.needle_visible({"select": True})) == 77
+    assert J.needle_visible(None) <= J.needle_visible({"max_positions": 1024})
+
+
+def test_needle_split_scores_visible_and_hidden_separately(tmp_path):
+    gold = {it["id"]: it["gold"] for it in map(json.loads, open(J.NEEDLE_SUITE))}
+    ids = sorted(gold)
+    visible = frozenset(ids[:10])
+    p = tmp_path / "preds.jsonl"
+    p.write_text("".join(json.dumps({"id": i, "choice": gold[i] if i in visible else "__wrong__"}) + "\n"
+                         for i in ids))
+    s = J.needle_split([p, p], visible)
+    assert s["visible"] == {"n": 10, "acc": 1.0, "accs": [1.0, 1.0]}
+    assert s["hidden"]["n"] == len(ids) - 10 and s["hidden"]["acc"] == 0.0
+    assert J.needle_split([tmp_path / "missing.jsonl"], visible) is None
+
+
+def test_seed_max_rule_fails_on_one_collapsed_seed_and_travels_by_amendment():
+    sums = [{"injection": {"error": e}} for e in (0.138, 0.250, 0.648, 0.362)]
+    c = J.seed_max_criterion(sums, {"injection": 0.40})
+    assert c["status"] == "FAIL" and c["over"] == {"injection": [0.648]}
+    assert J.seed_max_criterion(sums[:2], {"injection": 0.40})["status"] == "PASS"
+    out = J.apply_amendment([{"cid": "x", "cand": {}}], {"seed_max_error": {"injection": 0.40}})
+    assert out[0]["cand"]["seed_max_error"] == {"injection": 0.40}
+    assert "injection 0.648 > 0.40" in J.failed_reason({"criteria": {"G1_seed_max": c}})
+
+
+def test_failed_reason_names_the_deciding_needle_clause():
+    crit = {"G1_target": {"status": "FAIL", "slices": {"needle": {"delta": -0.024, "ci95": [-0.073, 0.028]}}}}
+    assert "CI upper +0.028 not < 0" in J.failed_reason({"criteria": crit})
+    crit["G1_target"]["slices"]["needle"] = {"delta": -0.005, "ci95": [-0.02, -0.001]}
+    assert "inside the seed floor" in J.failed_reason({"criteria": crit})

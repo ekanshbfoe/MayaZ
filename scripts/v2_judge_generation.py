@@ -104,9 +104,11 @@ def failed_reason(res: dict) -> str:
     parts = []
     for k in bad:
         c = res["criteria"][k]
-        if k == "G1_target":
-            parts.append("G1 target " + ", ".join(f"{s} {v['delta']:+.3f}" for s, v in c.get("slices", {}).items())
-                         + (f" missing {c['missing']}" if c.get("missing") else ""))
+        if k == "G1_target":  # Fable C6: name the deciding clause (rule: delta < -floor and CI upper < 0)
+            parts.append("G1 target " + ", ".join(
+                f"{s} {v['delta']:+.3f} (" + (f"CI upper {v['ci95'][1]:+.3f} not < 0" if v["ci95"][1] >= 0
+                                               else "inside the seed floor") + ")"
+                for s, v in c.get("slices", {}).items()) + (f" missing {c['missing']}" if c.get("missing") else ""))
         elif k == "G1_others":
             parts.append("G1 regressed " + ", ".join(f"{s} {v['delta']:+.3f}" for s, v in c["worse"].items()))
         elif k == "G2_jevbench":
@@ -119,6 +121,9 @@ def failed_reason(res: dict) -> str:
             parts.append(f"{k} {c['acc_b']:.3f} vs {c['acc_a']:.3f} (needs > {c['threshold']:.3f})")
         elif k == "rss":
             parts.append(f"RSS {c.get('vmhwm_b_mb')} MB")
+        elif k == "G1_seed_max":
+            parts.append("seed max " + ", ".join(f"{s} {e:.3f} > {c['max_error'][s]:.2f}"
+                                                 for s, es in c["over"].items() for e in es))
         else:
             parts.append(k)
     return "; ".join(parts)
@@ -172,18 +177,35 @@ def group_recipes(gen: list[dict]) -> dict[str, list[dict]]:
     return out
 
 
-def resolve_rss(res: dict) -> None:
+def recipe_vmhwm(jevs: list[Path]) -> float | None:
+    """Peak VmHWM over the recipe's own JevBench runs (memory.json samples); None when a run has no samples."""
+    peaks = []
+    for j in jevs:
+        p = Path(j) / "memory.json"
+        samples = json.loads(p.read_text()).get("samples") if p.exists() else None
+        if not samples:
+            return None
+        peaks.append(max(x["VmHWM"] for x in samples))
+    return max(peaks) if peaks else None
+
+
+def resolve_rss(res: dict, jevs: list[Path] | None = None) -> None:
     """P1 (Fable audit 0.1-0.3): a recipe's peak RSS is known from its JevBench runs (VmHWM sampled while the served
     model answered 231 items); judge it against the 400 MB budget instead of leaving it pending. Latency stays
-    pending (allowed by effective()) until the shipped soup is benchmarked. No measurement = stays PENDING."""
+    pending (allowed by effective()) until the shipped soup is benchmarked. No measurement = stays PENDING.
+    Fable C5: the peak is the recipe's own runs' (the ratchet's value also covers the baseline's runs; kept as
+    vmhwm_max_mb_any)."""
     crit = res.get("criteria", {})
     if crit.get("rss", {}).get("status") != "PENDING":
         return
-    hwm = crit.get("G2_jevbench", {}).get("vmhwm_max_mb_run")
+    anyrun = crit.get("G2_jevbench", {}).get("vmhwm_max_mb_run")
+    hwm = recipe_vmhwm(jevs) if jevs else None
+    if hwm is None:
+        hwm = anyrun
     if hwm is None or hwm != hwm:
         return
     crit["rss"] = {"status": "PASS" if hwm < RSS_MB else "FAIL", "vmhwm_b_mb": hwm, "limit_mb": RSS_MB,
-                   "source": "peak VmHWM of the recipe's JevBench runs"}
+                   "vmhwm_max_mb_any": anyrun, "source": "peak VmHWM of the recipe's own JevBench runs"}
 
 
 def calib_dev_recipe(accs_a: list[float], accs_b: list[float]) -> dict:
@@ -272,15 +294,80 @@ def train_report(train_file: str) -> dict:
             "sha256": sha if isinstance(sha, str) else (sha or {}).get("train")}
 
 
-def baseline_train_file(seeds: list[dict]) -> str | None:
-    """The incumbent's training file, from the generation spec that names its first seed."""
+def baseline_cand(seeds: list[dict]) -> dict | None:
+    """The incumbent's candidate spec, from the generation spec that names its first seed."""
     for p in sorted((R / "generations").glob("g*.json")):
         if p.name.endswith(".amend.json"):
             continue
         for c in json.loads(p.read_text()):
             if c.get("cid") == seeds[0]["id"]:
-                return c.get("train_file", "train.jsonl")
+                return c
     return None
+
+
+def baseline_train_file(seeds: list[dict]) -> str | None:
+    """The incumbent's training file, from the generation spec that names its first seed."""
+    c = baseline_cand(seeds)
+    return None if c is None else c.get("train_file", "train.jsonl")
+
+
+NEEDLE_SUITE = ROOT / "data/gate1/suites/needle.jsonl"
+NEEDLE_SOURCE = ROOT / "data/mayaz_v1/calib_dev.jsonl"  # build_gate1.needle_items: the needle is this item's state
+_VISIBLE: dict[str, frozenset[str]] = {}
+
+
+def needle_visible(render: dict | None) -> frozenset[str]:
+    """Fable C3: ids of the Gate 1 needle items whose needle (the calib-dev item's own state, inner tokens) lies whole
+    inside the state tokens the render keeps. Deterministic from the render config and the locked suite (512 head-only:
+    103 of 240; 1,024: 160; 512 select: 77). The suite is read, never changed; no evaluator is involved."""
+    key = json.dumps(render or {}, sort_keys=True)
+    if key not in _VISIBLE:
+        from mayaz.model.render import RenderConfig, TextEncoder, render_item
+        from mayaz.text import option_text, state_text
+
+        tok, cfg = TextEncoder(), RenderConfig.from_dict(render)
+        src = {}
+        for x in open(NEEDLE_SOURCE):
+            it = json.loads(x)
+            src[it["id"]] = it["state"]
+        vis = set()
+        for x in open(NEEDLE_SUITE):
+            it = json.loads(x)
+            nd = tok.ids(state_text(src[it["group"]]))[1:-1]
+            opts = [{"key": o["key"], "text": option_text(it["type"], o["key"], o.get("description"))}
+                    for o in it["options"]]
+            r = render_item({"type": it["type"], "state": it["state"], "question": it["question"], "options": opts},
+                            tok, cfg)
+            kept, n = r.input_ids[1:1 + r.state_len], len(nd)
+            if any(kept[i:i + n] == nd for i in range(len(kept) - n + 1)):
+                vis.add(it["id"])
+        _VISIBLE[key] = frozenset(vis)
+    return _VISIBLE[key]
+
+
+def needle_split(preds: list[Path], visible: frozenset[str]) -> dict | None:
+    """Fable C3 (reported, never decides): per-run needle accuracy on the window-visible and hidden items."""
+    if not preds or not all(Path(p).exists() for p in preds):
+        return None
+    gold = {it["id"]: it["gold"] for it in map(json.loads, open(NEEDLE_SUITE))}
+    out = {}
+    for name, keep in (("visible", True), ("hidden", False)):
+        ids = {i for i in gold if (i in visible) == keep}
+        accs = []
+        for p in preds:
+            rows = [r for r in map(json.loads, open(p)) if r["id"] in ids]
+            accs.append(float(np.mean([r["choice"] == gold[r["id"]] for r in rows])) if rows else None)
+        out[name] = {"n": len(ids), "acc": None if None in accs else float(np.mean(accs)), "accs": accs}
+    return out
+
+
+def seed_max_criterion(summaries: list[dict], max_error: dict[str, float]) -> dict:
+    """Fable C7 (pre-registered by amendment "seed_max_error"): no candidate seed above the absolute error bound on
+    the named Gate 1 slices, so a collapsed seed in the yardstick is not inherited as an allowance."""
+    over = {s: [x[s]["error"] for x in summaries if x[s]["error"] > m] for s, m in max_error.items()}
+    over = {s: es for s, es in over.items() if es}
+    return {"status": "FAIL" if over else "PASS", "max_error": max_error, "over": over,
+            "errors_b": {s: [x[s]["error"] for x in summaries] for s in max_error}}
 
 
 def excluded_families(blocks: list[list[str]]) -> list[str]:
@@ -378,7 +465,7 @@ def seed_floor_criterion(accs_a: list[float], accs_b: list[float]) -> dict:
 def apply_amendment(gen: list[dict], amend: dict) -> list[dict]:
     """A dated judging amendment recorded before the generation's results exist (e.g. g10: no-regression only, as the
     roadmap gate says): "targets" / "judge" replace every candidate's; the kernel's generation.json is not changed."""
-    keys = {k: amend[k] for k in ("targets", "judge", "contrast") if k in amend}
+    keys = {k: amend[k] for k in ("targets", "judge", "contrast", "seed_max_error") if k in amend}
     return [{**g, "cand": {**g.get("cand", {}), **keys}} for g in gen]
 
 
@@ -466,13 +553,17 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                 cc = contrast_criteria(rname, runs[0]["cand"]["contrast"], noul)
                 if runs[0]["cand"]["contrast"].get("decides", True):
                     res["criteria"].update(cc)
-                else:  # pre-registered as reported only (Gen C: the needle target decides)
-                    res["contrast_report"] = cc
+                else:  # pre-registered as reported only (Gen C: the needle target decides); Fable C6: no verdict
+                    res["contrast_report"] = {k: {**v, "status": "REPORTED", "would_pass": v["status"] == "PASS"}
+                                              for k, v in cc.items()}
                 res["contrast_diagnostics"] = {
                     f"{prefix}_vs_{ref}": contrast_diagnostics(citems, correct[ref], correct[rname])
                     for ref in runs[0]["cand"]["contrast"]["over"]
                     if correct.get(ref) and None not in correct[ref] and None not in correct[rname]}
-            resolve_rss(res)
+            if runs[0]["cand"].get("seed_max_error"):
+                res["criteria"]["G1_seed_max"] = seed_max_criterion(res.get("gate1_summary_bs") or [],
+                                                                    runs[0]["cand"]["seed_max_error"])
+            resolve_rss(res, jevs)
             verdict = effective(res)
             res["verdict"] = verdict  # Fable B8: the ratchet's own verdict predates the recipe criteria
             res["reason"] = failed_reason(res) if verdict == "FAIL" else ""
@@ -487,6 +578,10 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                "contrast_diagnostics": res.get("contrast_diagnostics"),
                "selection_families_excluded": exclude, "train": reports[rname],
                "proxy_split": proxy_split(pitems, run_correct, reports[rname]["blocks"]),
+               # Fable C4: the baseline on the same partition (the recipe's in-training / unseen sources)
+               "proxy_split_baseline": proxy_split(pitems, base_correct, reports[rname]["blocks"]),
+               "needle_split": {"recipe": needle_split(preds, vis := needle_visible(runs[0]["cand"].get("render"))),
+                                "baseline_same_items": needle_split([ROOT / x["gate1_preds"] for x in seeds], vis)},
                "injection_recall_by_wording": [s.get("injection", {}).get("recall_by_wording")
                                                for s in res.get("gate1_summary_bs") or []],
                "preds": [str(p) for p in preds], "jev_runs": [str(j) for j in jevs]}
@@ -525,6 +620,8 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
            "amendment": getattr(a, "amendment", None), "contrast_metric": spec and spec["metric"],
            "baseline_contrast_scores": noul.get("baseline"), "baseline_train": base_train,
            "baseline_proxy_split": proxy_split(pitems, base_correct, base_train["blocks"]),
+           "baseline_needle_split": needle_split([ROOT / x["gate1_preds"] for x in seeds],
+                                                 needle_visible((baseline_cand(seeds) or {}).get("render"))),
            "selection_families_excluded": exclude,
            "recipes_judged_against_incumbent": attempts_against(best["id"], a.gen) + sum(
                r["verdict"] != "NOT_JUDGED" for r in judged),

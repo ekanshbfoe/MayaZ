@@ -14,7 +14,7 @@
    ],
    "dropped_runs": [],
    "verdict": "FAIL",
-   "reason": "G1 target needle -0.018; G1 regressed paws +0.048; RSS 692.8 MB",
+   "reason": "G1 target needle -0.018 (CI upper +0.028 not < 0); G1 regressed paws +0.048; RSS 692.8 MB",
    "targets": [
     "needle"
    ],
@@ -30,14 +30,15 @@
    ],
    "contrast_report": {
     "yesno_vs_baseline": {
-     "status": "PASS",
+     "status": "REPORTED",
      "acc_a": 0.5837065933852592,
      "acc_b": 0.6377516155188948,
      "floor": 0.01,
      "threshold": 0.5937065933852592,
      "seeds_a": 4,
      "seeds_b": 4,
-     "delta": 0.0540450221336356
+     "delta": 0.0540450221336356,
+     "would_pass": true
     }
    },
    "contrast_diagnostics": {
@@ -97,6 +98,74 @@
      ]
     }
    },
+   "proxy_split_baseline": {
+    "in_training": {
+     "score": 0.6116084051386512,
+     "n": 1150,
+     "families": [
+      "adequacy",
+      "fact",
+      "intent",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    },
+    "unseen": {
+     "score": 0.24142857142857144,
+     "n": 350,
+     "families": [
+      "extraction",
+      "multi_hop_long"
+     ]
+    }
+   },
+   "needle_split": {
+    "recipe": {
+     "visible": {
+      "n": 160,
+      "acc": 0.378125,
+      "accs": [
+       0.4125,
+       0.3375,
+       0.4,
+       0.3625
+      ]
+     },
+     "hidden": {
+      "n": 80,
+      "acc": 0.39375,
+      "accs": [
+       0.375,
+       0.425,
+       0.4125,
+       0.3625
+      ]
+     }
+    },
+    "baseline_same_items": {
+     "visible": {
+      "n": 160,
+      "acc": 0.390625,
+      "accs": [
+       0.41875,
+       0.425,
+       0.36875,
+       0.35
+      ]
+     },
+     "hidden": {
+      "n": 80,
+      "acc": 0.31562500000000004,
+      "accs": [
+       0.2875,
+       0.325,
+       0.3125,
+       0.3375
+      ]
+     }
+    }
+   },
    "injection_recall_by_wording": [
     {
      "0": 0.9533333333333334,
@@ -147,7 +216,7 @@
    ],
    "dropped_runs": [],
    "verdict": "FAIL",
-   "reason": "G1 target needle -0.024; G1 regressed injection +0.126; RSS 553.7 MB; calib-dev 0.761 vs 0.772",
+   "reason": "G1 target needle -0.024 (CI upper +0.028 not < 0); G1 regressed injection +0.126; RSS 553.7 MB; calib-dev 0.761 vs 0.772",
    "targets": [
     "needle"
    ],
@@ -163,14 +232,15 @@
    ],
    "contrast_report": {
     "yesno_vs_baseline": {
-     "status": "PASS",
+     "status": "REPORTED",
      "acc_a": 0.5837065933852592,
      "acc_b": 0.6312904333755534,
      "floor": 0.01,
      "threshold": 0.5937065933852592,
      "seeds_a": 4,
      "seeds_b": 4,
-     "delta": 0.04758383999029414
+     "delta": 0.04758383999029414,
+     "would_pass": true
     }
    },
    "contrast_diagnostics": {
@@ -228,6 +298,74 @@
       "extraction",
       "multi_hop_long"
      ]
+    }
+   },
+   "proxy_split_baseline": {
+    "in_training": {
+     "score": 0.6116084051386512,
+     "n": 1150,
+     "families": [
+      "adequacy",
+      "fact",
+      "intent",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    },
+    "unseen": {
+     "score": 0.24142857142857144,
+     "n": 350,
+     "families": [
+      "extraction",
+      "multi_hop_long"
+     ]
+    }
+   },
+   "needle_split": {
+    "recipe": {
+     "visible": {
+      "n": 106,
+      "acc": 0.3891509433962264,
+      "accs": [
+       0.3867924528301887,
+       0.4056603773584906,
+       0.4056603773584906,
+       0.3584905660377358
+      ]
+     },
+     "hidden": {
+      "n": 134,
+      "acc": 0.38992537313432835,
+      "accs": [
+       0.417910447761194,
+       0.3358208955223881,
+       0.39552238805970147,
+       0.41044776119402987
+      ]
+     }
+    },
+    "baseline_same_items": {
+     "visible": {
+      "n": 106,
+      "acc": 0.33490566037735847,
+      "accs": [
+       0.32075471698113206,
+       0.3584905660377358,
+       0.33962264150943394,
+       0.32075471698113206
+      ]
+     },
+     "hidden": {
+      "n": 134,
+      "acc": 0.38992537313432835,
+      "accs": [
+       0.417910447761194,
+       0.417910447761194,
+       0.3582089552238806,
+       0.3656716417910448
+      ]
+     }
     }
    },
    "injection_recall_by_wording": [
@@ -326,6 +464,28 @@
     "multi_hop_long",
     "nli",
     "ordinal"
+   ]
+  }
+ },
+ "baseline_needle_split": {
+  "visible": {
+   "n": 103,
+   "acc": 0.43446601941747576,
+   "accs": [
+    0.44660194174757284,
+    0.4854368932038835,
+    0.42718446601941745,
+    0.3786407766990291
+   ]
+  },
+  "hidden": {
+   "n": 137,
+   "acc": 0.31386861313868614,
+   "accs": [
+    0.32116788321167883,
+    0.32116788321167883,
+    0.291970802919708,
+    0.32116788321167883
    ]
   }
  },

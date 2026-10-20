@@ -145,7 +145,8 @@
    "status": "FAIL",
    "vmhwm_b_mb": 692.8,
    "limit_mb": 400.0,
-   "source": "peak VmHWM of the recipe's JevBench runs"
+   "vmhwm_max_mb_any": 692.8,
+   "source": "peak VmHWM of the recipe's own JevBench runs"
   },
   "latency": {
    "status": "PENDING"
@@ -647,14 +648,15 @@
  },
  "contrast_report": {
   "yesno_vs_baseline": {
-   "status": "PASS",
+   "status": "REPORTED",
    "acc_a": 0.5837065933852592,
    "acc_b": 0.6377516155188948,
    "floor": 0.01,
    "threshold": 0.5937065933852592,
    "seeds_a": 4,
    "seeds_b": 4,
-   "delta": 0.0540450221336356
+   "delta": 0.0540450221336356,
+   "would_pass": true
   }
  },
  "contrast_diagnostics": {
@@ -677,5 +679,5 @@
    }
   }
  },
- "reason": "G1 target needle -0.018; G1 regressed paws +0.048; RSS 692.8 MB"
+ "reason": "G1 target needle -0.018 (CI upper +0.028 not < 0); G1 regressed paws +0.048; RSS 692.8 MB"
 }

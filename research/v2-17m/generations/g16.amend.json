@@ -1,0 +1,20 @@
+{
+ "decided": "2026-10-20",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "reason": "g16 promotion rule (Fable C3/C7 design, engineer decisions 2026-10-20), recorded before dispatch: the needle recipe is promoted over g10-m1 only if it passes every no-regression criterion (Gate 1 others, calib-dev, proxy selection score, JevBench no-regression and anchor, RSS from the recipe's own runs) AND no seed's injection error exceeds .40 (absolute, so the yardstick's collapsed seed is not inherited; Fable C7) AND its Gate 1 needle error improves over g10-m1's 4 seeds (the locked target: delta < -floor and CI upper < 0). Reported, never deciding: needle accuracy on the 103 window-visible and 137 hidden items (prediction: visible >= .55 from g14's .483, hidden flat near .32; a rise on hidden voids the reading as prior learning or leakage), read against g14 as the attribution control; the yes/no dev contrast with its item CI. Stop rule: if visible-subset accuracy does not move beyond its seed floor, the needle slice is a reading-capacity limit of the 17M encoder at 512 positions, and no third needle mix follows. Known confound accepted: the 2,500 views add about 5 % optimiser steps at 6 epochs (no depth-control arm, engineer decision). JevBench never decides. This is the 10th recipe judged against g10-m1.",
+ "targets": [
+  "needle"
+ ],
+ "judge": true,
+ "seed_max_error": {
+  "injection": 0.4
+ },
+ "contrast": {
+  "metric": "yesno_dev_bal_acc",
+  "over": [
+   "baseline"
+  ],
+  "decides": false
+ }
+}

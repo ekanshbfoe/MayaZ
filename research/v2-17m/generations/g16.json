@@ -1,0 +1,110 @@
+[
+ {
+  "cid": "g16-needle-s0",
+  "seed": 0,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "needle",
+  "arm": {
+   "recipe": "needle",
+   "seed": 0
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen D' (data-side needle, engineer decisions 2026-10-20): train_r7_needle = g14's train_r6_kd byte-identical + 2,500 needle-in-filler views of base items inside the 512-position window (53,589 items, engineer override added on top of the cap); 512 positions head-only as g14; plain M1, shared head_seed 0; judged against g10-m1, attribution read against g14 (same mix, same render)",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g16-needle-s1",
+  "seed": 1,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "needle",
+  "arm": {
+   "recipe": "needle",
+   "seed": 1
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen D' (data-side needle, engineer decisions 2026-10-20): train_r7_needle = g14's train_r6_kd byte-identical + 2,500 needle-in-filler views of base items inside the 512-position window (53,589 items, engineer override added on top of the cap); 512 positions head-only as g14; plain M1, shared head_seed 0; judged against g10-m1, attribution read against g14 (same mix, same render)",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g16-needle-s2",
+  "seed": 2,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "needle",
+  "arm": {
+   "recipe": "needle",
+   "seed": 2
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen D' (data-side needle, engineer decisions 2026-10-20): train_r7_needle = g14's train_r6_kd byte-identical + 2,500 needle-in-filler views of base items inside the 512-position window (53,589 items, engineer override added on top of the cap); 512 positions head-only as g14; plain M1, shared head_seed 0; judged against g10-m1, attribution read against g14 (same mix, same render)",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g16-needle-s3",
+  "seed": 3,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "recipe": "needle",
+  "arm": {
+   "recipe": "needle",
+   "seed": 3
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen D' (data-side needle, engineer decisions 2026-10-20): train_r7_needle = g14's train_r6_kd byte-identical + 2,500 needle-in-filler views of base items inside the 512-position window (53,589 items, engineer override added on top of the cap); 512 positions head-only as g14; plain M1, shared head_seed 0; judged against g10-m1, attribution read against g14 (same mix, same render)",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ }
+]

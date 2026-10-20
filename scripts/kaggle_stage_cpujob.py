@@ -9,6 +9,8 @@ Jobs:
                outputs.
   yesno_score  only the readings, on the committed yes/no dev set shipped in the code package (code/yesno; Fable C1:
                g14's seeds).
+  needle       the needle-in-filler block on train_r6_kd (scripts/build_needle_block.py, 2,500 views, engineer
+               decisions 2026-10-20), then the B11 overlap scan of the new mix (the yes/no set included).
   replay       the server replay of synthetic shapes at the releases' own render config (scripts/replay_server.py;
                Fable C2/C11), alone on the kernel so latency is not shared.
 Rebuilds the private code dataset (mayaz-v2-code, as kaggle_stage_v2gen.py does) and the input dataset
@@ -101,7 +103,18 @@ def replay_job(models: list[str]) -> tuple[dict, set[str]]:
             "v2_files": ["calib_dev.jsonl", "train_h3.jsonl", TRAIN], "steps": steps}, kernels
 
 
-JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job}
+def needle_job(models: list[str]) -> tuple[dict, set[str]]:
+    job, _ = yesno_job(models)
+    steps = [{"name": "build_needle_block",
+              "cmd": f"{{PY}} scripts/build_needle_block.py --train data/mayaz_v2_17m/{TRAIN} --n 2500 "
+                     "--out {WORK}/mix"},
+             {"name": "scan_train_overlap",
+              "cmd": "{PY} scripts/scan_train_overlap.py --train {WORK}/mix/train_r7_needle.jsonl --jevbench {JB} "
+                     "--extra yesno_dev={CODE}/yesno --out {WORK}/scan_train_r7_needle.json"}]
+    return {**job, "v2_files": ["calib_dev.jsonl", "train_h3.jsonl", TRAIN], "models": {}, "steps": steps}, set()
+
+
+JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job, "needle": needle_job}
 
 
 def main() -> None:

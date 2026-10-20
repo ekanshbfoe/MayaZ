@@ -184,6 +184,16 @@
     - So `multi_hop_long` is unseen in training, and the B10 rule (`v2_judge_generation.FAMILY_TRAIN_BLOCK`) keeps it in the selection score. If a MuSiQue block ever enters a mix, that family leaves the generation's selection score.
     - The yes/no dev set (about 1,500 items, `scripts/build_yesno_dev.py`, built on a Kaggle CPU kernel) replaces the 350-item proxy reading for any yes/no contrast.
     - Before Gen C, the pre-Gen-C audit items B3, B5, B6, B7, B10, B11, B12 and P25 are done in code or here.
+  - **Result, g15 (2026-10-20):** both arms FAIL against g10-m1; nothing promoted.
+    - Needle error .634 → .617 (sel_off) / .610 (sel_on), inside the seed floor. The selector makes no measurable difference.
+    - sel_off regresses PAWS (+4.8 pt). sel_on regresses injection (+12.6 pt; one seed's recall fell to 24–46 %) and calib-dev (.761, threshold .762).
+    - Peak VmHWM on the JevBench self-run: 637–693 MB (sel_off), 385–554 MB (sel_on), against 400 MB (g14: 336 MB).
+    - Yes/no dev contrast, reported only: +5.4 / +4.8 pt over .584, item CI excludes 0; all of it from adequacy (+12.7 pt), fact flat.
+  - *Engineer decision, 2026-10-20:*
+    - The 1,024-position select-then-read architecture is dropped: too heavy for 17M and over the 400 MB budget. Later Gens render at 512 positions, as g14.
+    - The g14 51.1k mix (`train_r6_kd`) stays the carried-forward data recipe; the engineer reads the yes/no gain as validation of it.
+    - The needle problem is attacked through data, not through memory expansion. g10-m1 stays the yardstick.
+    - The Fable post-Gen-C audit comes before the next Gen is designed.
 - **Gen D: lr 2e-4 at matched optimiser steps**, using √batch scaling (R18). Skipped if Gen A still shows yes/no failures.
 - **Gens E and later: exhaust the 17M architecture.**
   1. Segment embeddings + injection head.

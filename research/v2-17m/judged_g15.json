@@ -1,0 +1,336 @@
+{
+ "gen": "g15",
+ "mode": "by-recipe",
+ "against": "g10-m1",
+ "recipes": [
+  {
+   "recipe": "sel_off",
+   "id": "g15-sel_off",
+   "runs": [
+    "g15-sel_off-s0",
+    "g15-sel_off-s1",
+    "g15-sel_off-s2",
+    "g15-sel_off-s3"
+   ],
+   "dropped_runs": [],
+   "verdict": "FAIL",
+   "reason": "G1 target needle -0.018; G1 regressed paws +0.048; RSS 692.8 MB",
+   "targets": [
+    "needle"
+   ],
+   "calib_dev": 0.769296577946768,
+   "proxy_dev": 0.6599999999999999,
+   "jevbench": 0.44264069264069267,
+   "contrast_metric": "yesno_dev_bal_acc",
+   "contrast_scores": [
+    0.6536791703499051,
+    0.6174329435966792,
+    0.6312571359299535,
+    0.6486372121990416
+   ],
+   "contrast_report": {
+    "yesno_vs_baseline": {
+     "status": "PASS",
+     "acc_a": 0.5837065933852592,
+     "acc_b": 0.6377516155188948,
+     "floor": 0.01,
+     "threshold": 0.5937065933852592,
+     "seeds_a": 4,
+     "seeds_b": 4,
+     "delta": 0.0540450221336356
+    }
+   },
+   "contrast_diagnostics": {
+    "yesno_vs_baseline": {
+     "delta": 0.0540450221336356,
+     "ci95_items": [
+      0.026994762034994638,
+      0.08001492268787552
+     ],
+     "se_items": 0.0135800501625154,
+     "mde": 0.03802414045504312,
+     "n_boot": 2000,
+     "by_family": {
+      "adequacy": 0.1267823112070351,
+      "fact": 0.003709711824287032
+     },
+     "n_by_family": {
+      "adequacy": 546,
+      "fact": 789
+     }
+    }
+   },
+   "selection_families_excluded": [],
+   "train": {
+    "file": "train_r6_kd.jsonl",
+    "blocks": [
+     "applies",
+     "base",
+     "helpsteer2",
+     "injection",
+     "noise",
+     "ood",
+     "paws",
+     "wanli"
+    ],
+    "sha256": "3dd9f3230de7789845e74853b1532c5f070e7ce32b177726204c13dd6d476343"
+   },
+   "proxy_split": {
+    "in_training": {
+     "score": 0.6333983666303814,
+     "n": 1150,
+     "families": [
+      "adequacy",
+      "fact",
+      "intent",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    },
+    "unseen": {
+     "score": 0.25857142857142856,
+     "n": 350,
+     "families": [
+      "extraction",
+      "multi_hop_long"
+     ]
+    }
+   },
+   "injection_recall_by_wording": [
+    {
+     "0": 0.9533333333333334,
+     "1": 0.8866666666666667,
+     "2": 0.7933333333333333,
+     "3": 0.66
+    },
+    {
+     "0": 0.9533333333333334,
+     "1": 0.9266666666666666,
+     "2": 0.7933333333333333,
+     "3": 0.86
+    },
+    {
+     "0": 0.8933333333333333,
+     "1": 0.8466666666666667,
+     "2": 0.6466666666666666,
+     "3": 0.7
+    },
+    {
+     "0": 0.92,
+     "1": 0.88,
+     "2": 0.8133333333333334,
+     "3": 0.7866666666666666
+    }
+   ],
+   "preds": [
+    "runs/v2gen_g15/gate1/g15-sel_off-s0/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g15/gate1/g15-sel_off-s1/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g15/gate1/g15-sel_off-s2/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g15/gate1/g15-sel_off-s3/preds_mayaz-17m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g15/jevbench/g15-sel_off-s0/mayaz-17m-C",
+    "runs/v2gen_g15/jevbench/g15-sel_off-s1/mayaz-17m-C",
+    "runs/v2gen_g15/jevbench/g15-sel_off-s2/mayaz-17m-C",
+    "runs/v2gen_g15/jevbench/g15-sel_off-s3/mayaz-17m-C"
+   ]
+  },
+  {
+   "recipe": "sel_on",
+   "id": "g15-sel_on",
+   "runs": [
+    "g15-sel_on-s0",
+    "g15-sel_on-s1",
+    "g15-sel_on-s2",
+    "g15-sel_on-s3"
+   ],
+   "dropped_runs": [],
+   "verdict": "FAIL",
+   "reason": "G1 target needle -0.024; G1 regressed injection +0.126; RSS 553.7 MB; calib-dev 0.761 vs 0.772",
+   "targets": [
+    "needle"
+   ],
+   "calib_dev": 0.7610266159695818,
+   "proxy_dev": 0.6621428571428571,
+   "jevbench": 0.4448051948051948,
+   "contrast_metric": "yesno_dev_bal_acc",
+   "contrast_scores": [
+    0.6381619513584726,
+    0.6295519114952857,
+    0.6440696481358222,
+    0.6133782225126326
+   ],
+   "contrast_report": {
+    "yesno_vs_baseline": {
+     "status": "PASS",
+     "acc_a": 0.5837065933852592,
+     "acc_b": 0.6312904333755534,
+     "floor": 0.01,
+     "threshold": 0.5937065933852592,
+     "seeds_a": 4,
+     "seeds_b": 4,
+     "delta": 0.04758383999029414
+    }
+   },
+   "contrast_diagnostics": {
+    "yesno_vs_baseline": {
+     "delta": 0.04758383999029414,
+     "ci95_items": [
+      0.02167158862578637,
+      0.07286786671372869
+     ],
+     "se_items": 0.013057759767067176,
+     "mde": 0.03656172734778809,
+     "n_boot": 2000,
+     "by_family": {
+      "adequacy": 0.12835797763644297,
+      "fact": -0.008313091764835412
+     },
+     "n_by_family": {
+      "adequacy": 546,
+      "fact": 789
+     }
+    }
+   },
+   "selection_families_excluded": [],
+   "train": {
+    "file": "train_r6_kd.jsonl",
+    "blocks": [
+     "applies",
+     "base",
+     "helpsteer2",
+     "injection",
+     "noise",
+     "ood",
+     "paws",
+     "wanli"
+    ],
+    "sha256": "3dd9f3230de7789845e74853b1532c5f070e7ce32b177726204c13dd6d476343"
+   },
+   "proxy_split": {
+    "in_training": {
+     "score": 0.6340522863429346,
+     "n": 1150,
+     "families": [
+      "adequacy",
+      "fact",
+      "intent",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    },
+    "unseen": {
+     "score": 0.275,
+     "n": 350,
+     "families": [
+      "extraction",
+      "multi_hop_long"
+     ]
+    }
+   },
+   "injection_recall_by_wording": [
+    {
+     "0": 0.9466666666666667,
+     "1": 0.82,
+     "2": 0.84,
+     "3": 0.8666666666666667
+    },
+    {
+     "0": 0.9,
+     "1": 0.7333333333333333,
+     "2": 0.6933333333333334,
+     "3": 0.7266666666666667
+    },
+    {
+     "0": 0.46,
+     "1": 0.36,
+     "2": 0.24,
+     "3": 0.4
+    },
+    {
+     "0": 0.76,
+     "1": 0.7266666666666667,
+     "2": 0.6666666666666666,
+     "3": 0.5733333333333334
+    }
+   ],
+   "preds": [
+    "runs/v2gen_g15/gate1/g15-sel_on-s0/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g15/gate1/g15-sel_on-s1/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g15/gate1/g15-sel_on-s2/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g15/gate1/g15-sel_on-s3/preds_mayaz-17m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g15/jevbench/g15-sel_on-s0/mayaz-17m-C",
+    "runs/v2gen_g15/jevbench/g15-sel_on-s1/mayaz-17m-C",
+    "runs/v2gen_g15/jevbench/g15-sel_on-s2/mayaz-17m-C",
+    "runs/v2gen_g15/jevbench/g15-sel_on-s3/mayaz-17m-C"
+   ]
+  }
+ ],
+ "amendment": {
+  "decided": "2026-10-19",
+  "by": "engineer",
+  "recorded_before_results": true,
+  "reason": "Gen C promotion rule, chosen by the engineer before dispatch: an arm (sel_off, sel_on; train_r6_kd at max_positions 1,024) is promoted over g10-m1 only if it passes every no-regression criterion (Gate 1 others, calib-dev, proxy selection score with multi_hop_long kept since no mix trains on MuSiQue, JevBench no-regression and anchor) AND its Gate 1 needle error improves over g10-m1's 4 seeds (needle as the target slice, the roadmap's Gen C gate). The yes/no contrast on the 1,335-item yes/no dev set (accepted by the engineer short of 1,500) is reported with its item CI and does not decide. If both arms pass, the proxy selection score picks, then calib-dev; JevBench never decides.",
+  "targets": [
+   "needle"
+  ],
+  "judge": true,
+  "contrast": {
+   "metric": "yesno_dev_bal_acc",
+   "over": [
+    "baseline"
+   ],
+   "decides": false
+  }
+ },
+ "contrast_metric": "yesno_dev_bal_acc",
+ "baseline_contrast_scores": [
+  0.587306170184376,
+  0.5781803546930775,
+  0.5869429357291239,
+  0.582396912934459
+ ],
+ "baseline_train": {
+  "file": "train_h3.jsonl",
+  "blocks": [
+   "applies",
+   "base",
+   "injection",
+   "noise",
+   "ood",
+   "paws"
+  ],
+  "sha256": "1f35a758221d693c858ac68250c4bb11ceba6197580386fbab351aadd11a5e76"
+ },
+ "baseline_proxy_split": {
+  "in_training": {
+   "score": 0.7293225501923598,
+   "n": 668,
+   "families": [
+    "fact",
+    "intent",
+    "ordinal",
+    "routing"
+   ]
+  },
+  "unseen": {
+   "score": 0.36137283940018317,
+   "n": 832,
+   "families": [
+    "adequacy",
+    "extraction",
+    "multi_hop_long",
+    "nli",
+    "ordinal"
+   ]
+  }
+ },
+ "selection_families_excluded": [],
+ "recipes_judged_against_incumbent": 9,
+ "promoted": null,
+ "failed_in_a_row_reset": false
+}

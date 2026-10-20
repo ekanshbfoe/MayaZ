@@ -1,0 +1,218 @@
+{
+ "label": "server replay, synthetic shapes from the training pool (Fable C2/C11)",
+ "setting": "C",
+ "budget_mb": 400.0,
+ "shapes": 32,
+ "passes": 2,
+ "variants": {
+  "deployed": {},
+  "mmap64k": {
+   "MALLOC_MMAP_THRESHOLD_": "65536",
+   "MALLOC_TRIM_THRESHOLD_": "0"
+  }
+ },
+ "summary": {
+  "g14-kd-s0|deployed": {
+   "after_load_mb": [
+    184.3,
+    186.4,
+    185.1,
+    185.1
+   ],
+   "peak_hwm_mb_by_order": {
+    "ascending": 397.4,
+    "descending": 513.5,
+    "shuffle0": 398.2,
+    "shuffle1": 403.3
+   },
+   "peak_hwm_mb": 513.5,
+   "peak_spread_mb": 116.1,
+   "orders_over_budget": 2,
+   "max_tokens": 1536,
+   "max_hwm_gain_by_shape": {
+    "8000|64|200": 198.1,
+    "500|64|200": 94.9,
+    "2000|20|200": 90.5,
+    "8000|5|0": 86.5,
+    "4000|64|200": 81.9,
+    "2000|5|200": 61.5,
+    "4000|20|200": 32.5,
+    "2000|5|0": 28.0
+   },
+   "latency_ms_by_bucket": {
+    "2": {
+     "n": 64,
+     "p50": 197.0,
+     "p95": 250.8
+    },
+    "21+": {
+     "n": 64,
+     "p50": 1396.0,
+     "p95": 2318.0
+    },
+    "3-5": {
+     "n": 64,
+     "p50": 222.9,
+     "p95": 333.5
+    },
+    "6-20": {
+     "n": 64,
+     "p50": 371.8,
+     "p95": 1160.4
+    }
+   }
+  },
+  "g14-kd-s0|mmap64k": {
+   "after_load_mb": [
+    177.4,
+    179.4,
+    177.4,
+    177.1
+   ],
+   "peak_hwm_mb_by_order": {
+    "ascending": 354.8,
+    "descending": 355.7,
+    "shuffle0": 354.5,
+    "shuffle1": 354.3
+   },
+   "peak_hwm_mb": 355.7,
+   "peak_spread_mb": 1.4,
+   "orders_over_budget": 0,
+   "max_tokens": 1536,
+   "max_hwm_gain_by_shape": {
+    "8000|64|200": 147.2,
+    "500|64|200": 141.0,
+    "4000|64|200": 75.5,
+    "4000|20|200": 63.2,
+    "2000|20|200": 37.7,
+    "500|20|200": 16.7,
+    "2000|5|200": 6.5,
+    "2000|64|200": 5.7
+   },
+   "latency_ms_by_bucket": {
+    "2": {
+     "n": 64,
+     "p50": 423.4,
+     "p95": 482.4
+    },
+    "21+": {
+     "n": 64,
+     "p50": 1727.8,
+     "p95": 2741.4
+    },
+    "3-5": {
+     "n": 64,
+     "p50": 442.8,
+     "p95": 667.4
+    },
+    "6-20": {
+     "n": 64,
+     "p50": 680.5,
+     "p95": 1651.8
+    }
+   }
+  },
+  "g10-m1-s0|deployed": {
+   "after_load_mb": [
+    183.8,
+    188.0,
+    185.3,
+    185.3
+   ],
+   "peak_hwm_mb_by_order": {
+    "ascending": 396.6,
+    "descending": 530.7,
+    "shuffle0": 398.3,
+    "shuffle1": 412.1
+   },
+   "peak_hwm_mb": 530.7,
+   "peak_spread_mb": 134.1,
+   "orders_over_budget": 2,
+   "max_tokens": 1536,
+   "max_hwm_gain_by_shape": {
+    "8000|64|200": 201.3,
+    "2000|5|200": 150.2,
+    "2000|20|200": 107.0,
+    "500|64|200": 92.7,
+    "8000|5|0": 65.3,
+    "4000|64|200": 40.8,
+    "2000|5|0": 33.9,
+    "8000|20|0": 23.5
+   },
+   "latency_ms_by_bucket": {
+    "2": {
+     "n": 64,
+     "p50": 194.9,
+     "p95": 246.9
+    },
+    "21+": {
+     "n": 64,
+     "p50": 1396.6,
+     "p95": 2316.4
+    },
+    "3-5": {
+     "n": 64,
+     "p50": 214.8,
+     "p95": 324.8
+    },
+    "6-20": {
+     "n": 64,
+     "p50": 392.3,
+     "p95": 1169.1
+    }
+   }
+  },
+  "g10-m1-s0|mmap64k": {
+   "after_load_mb": [
+    177.1,
+    177.4,
+    177.2,
+    177.1
+   ],
+   "peak_hwm_mb_by_order": {
+    "ascending": 354.2,
+    "descending": 354.6,
+    "shuffle0": 354.6,
+    "shuffle1": 354.4
+   },
+   "peak_hwm_mb": 354.6,
+   "peak_spread_mb": 0.4,
+   "orders_over_budget": 0,
+   "max_tokens": 1536,
+   "max_hwm_gain_by_shape": {
+    "8000|64|200": 146.5,
+    "500|64|200": 141.0,
+    "4000|64|200": 75.4,
+    "4000|20|200": 63.3,
+    "2000|20|200": 37.7,
+    "500|20|200": 16.3,
+    "2000|5|200": 6.8,
+    "2000|64|200": 5.7
+   },
+   "latency_ms_by_bucket": {
+    "2": {
+     "n": 64,
+     "p50": 431.8,
+     "p95": 493.3
+    },
+    "21+": {
+     "n": 64,
+     "p50": 1737.8,
+     "p95": 2744.4
+    },
+    "3-5": {
+     "n": 64,
+     "p50": 447.5,
+     "p95": 669.5
+    },
+    "6-20": {
+     "n": 64,
+     "p50": 677.8,
+     "p95": 1652.7
+    }
+   }
+  }
+ },
+ "kernel": "oceanhave/mayaz-v2-cpu-replay v1 (Kaggle CPU, 750 s); releases g14-kd-s0 and g10-m1-s0 at their render.json (512 positions)",
+ "reading": "At 512 positions the worst requests (K 64 at 1,536 tokens, 200-char descriptions) take the deployed server (MALLOC_ARENA_MAX=2) to 397-531 MB depending on request order: 2 of 4 orders over 400 MB for both models. With MALLOC_MMAP_THRESHOLD_=65536 and MALLOC_TRIM_THRESHOLD_=0 the peak is 354-356 MB in every order (spread 0.4-1.4 MB), at about 2x latency on small requests (K 2 p50 197 -> 423 ms, one uncapped core). The peak is allocator- and history-driven, not a property of the model: g14 and g10-m1 behave alike. Latency here is setting C (uncapped), not Render's 0.1 vCPU."
+}

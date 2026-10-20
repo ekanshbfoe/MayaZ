@@ -107,5 +107,38 @@
  ],
  "recipes_judged_against_incumbent": 7,
  "promoted": null,
- "failed_in_a_row_reset": false
+ "failed_in_a_row_reset": false,
+ "yesno_post_hoc": {
+  "note": "Fable C1, 2026-10-20: g14's four seeds scored on the yes/no dev set after judging (Kaggle CPU oceanhave/mayaz-v2-cpu-yesno-score); a diagnostic, never a criterion, the verdict is unchanged",
+  "source": "doc/runs/yesno_g14_post_hoc.json",
+  "scores": [
+   0.6580589595388437,
+   0.6191037550232253,
+   0.6198422237251988,
+   0.6341565207209279
+  ],
+  "vs_g10_m1": {
+   "mean_a": 0.5837065933852592,
+   "mean_b": 0.632790364752049,
+   "seed_floor_rule": {
+    "status": "PASS",
+    "floor": 0.01,
+    "threshold": 0.5937065933852592
+   },
+   "delta": 0.049083771366789763,
+   "ci95_items": [
+    0.023371773239385264,
+    0.07518955820368192
+   ],
+   "mde": 0.03712586920193709,
+   "by_family": {
+    "adequacy": 0.10599729065735997,
+    "fact": 0.009698750412859058
+   },
+   "n_by_family": {
+    "adequacy": 546,
+    "fact": 789
+   }
+  }
+ }
 }

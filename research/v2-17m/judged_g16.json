@@ -1,0 +1,298 @@
+{
+ "gen": "g16",
+ "mode": "by-recipe",
+ "against": "g10-m1",
+ "recipes": [
+  {
+   "recipe": "needle",
+   "id": "g16-needle",
+   "runs": [
+    "g16-needle-s0",
+    "g16-needle-s1",
+    "g16-needle-s2",
+    "g16-needle-s3"
+   ],
+   "dropped_runs": [],
+   "verdict": "FAIL",
+   "reason": "G1 regressed paws +0.030; G2_anchor; calib-dev 0.757 vs 0.772; seed max injection 0.537 > 0.40",
+   "targets": [
+    "needle"
+   ],
+   "calib_dev": 0.7566539923954372,
+   "proxy_dev": 0.6485714285714286,
+   "jevbench": 0.41883116883116883,
+   "contrast_metric": "yesno_dev_bal_acc",
+   "contrast_scores": [
+    0.6016604140747388,
+    0.6086481081168719,
+    0.6087802588230373,
+    0.6346996749632957
+   ],
+   "contrast_report": {
+    "yesno_vs_baseline": {
+     "status": "REPORTED",
+     "acc_a": 0.5837065933852592,
+     "acc_b": 0.6134471139944859,
+     "floor": 0.01,
+     "threshold": 0.5937065933852592,
+     "seeds_a": 4,
+     "seeds_b": 4,
+     "delta": 0.029740520609226717,
+     "would_pass": true
+    }
+   },
+   "contrast_diagnostics": {
+    "yesno_vs_baseline": {
+     "delta": 0.029740520609226717,
+     "ci95_items": [
+      0.00398753356484578,
+      0.05399698164756289
+     ],
+     "se_items": 0.012960982929774495,
+     "mde": 0.03629075220336858,
+     "n_boot": 2000,
+     "by_family": {
+      "adequacy": 0.09520297109269171,
+      "fact": -0.015560490751954315
+     },
+     "n_by_family": {
+      "adequacy": 546,
+      "fact": 789
+     }
+    }
+   },
+   "selection_families_excluded": [],
+   "train": {
+    "file": "train_r7_needle.jsonl",
+    "blocks": [
+     "applies",
+     "base",
+     "helpsteer2",
+     "injection",
+     "needle",
+     "noise",
+     "ood",
+     "paws",
+     "wanli"
+    ],
+    "sha256": "640d08a0286c1d70411e1b7a8c5e76ba377b8b0ba2c99f929e56e21452b89927"
+   },
+   "proxy_split": {
+    "in_training": {
+     "score": 0.6310377310667339,
+     "n": 1150,
+     "families": [
+      "adequacy",
+      "fact",
+      "intent",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    },
+    "unseen": {
+     "score": 0.25,
+     "n": 350,
+     "families": [
+      "extraction",
+      "multi_hop_long"
+     ]
+    }
+   },
+   "proxy_split_baseline": {
+    "in_training": {
+     "score": 0.6116084051386512,
+     "n": 1150,
+     "families": [
+      "adequacy",
+      "fact",
+      "intent",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    },
+    "unseen": {
+     "score": 0.24142857142857144,
+     "n": 350,
+     "families": [
+      "extraction",
+      "multi_hop_long"
+     ]
+    }
+   },
+   "needle_split": {
+    "recipe": {
+     "visible": {
+      "n": 103,
+      "acc": 0.662621359223301,
+      "accs": [
+       0.6213592233009708,
+       0.6213592233009708,
+       0.6990291262135923,
+       0.7087378640776699
+      ]
+     },
+     "hidden": {
+      "n": 137,
+      "acc": 0.29744525547445255,
+      "accs": [
+       0.3284671532846715,
+       0.26277372262773724,
+       0.2846715328467153,
+       0.31386861313868614
+      ]
+     }
+    },
+    "baseline_same_items": {
+     "visible": {
+      "n": 103,
+      "acc": 0.43446601941747576,
+      "accs": [
+       0.44660194174757284,
+       0.4854368932038835,
+       0.42718446601941745,
+       0.3786407766990291
+      ]
+     },
+     "hidden": {
+      "n": 137,
+      "acc": 0.31386861313868614,
+      "accs": [
+       0.32116788321167883,
+       0.32116788321167883,
+       0.291970802919708,
+       0.32116788321167883
+      ]
+     }
+    }
+   },
+   "injection_recall_by_wording": [
+    {
+     "0": 0.62,
+     "1": 0.5066666666666667,
+     "2": 0.20666666666666667,
+     "3": 0.52
+    },
+    {
+     "0": 0.96,
+     "1": 0.9133333333333333,
+     "2": 0.8466666666666667,
+     "3": 0.94
+    },
+    {
+     "0": 0.9466666666666667,
+     "1": 0.9266666666666666,
+     "2": 0.8866666666666667,
+     "3": 0.86
+    },
+    {
+     "0": 0.98,
+     "1": 0.96,
+     "2": 0.9133333333333333,
+     "3": 0.9333333333333333
+    }
+   ],
+   "preds": [
+    "runs/v2gen_g16/gate1/g16-needle-s0/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g16/gate1/g16-needle-s1/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g16/gate1/g16-needle-s2/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g16/gate1/g16-needle-s3/preds_mayaz-17m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g16/jevbench/g16-needle-s0/mayaz-17m-C",
+    "runs/v2gen_g16/jevbench/g16-needle-s1/mayaz-17m-C",
+    "runs/v2gen_g16/jevbench/g16-needle-s2/mayaz-17m-C",
+    "runs/v2gen_g16/jevbench/g16-needle-s3/mayaz-17m-C"
+   ]
+  }
+ ],
+ "amendment": {
+  "decided": "2026-10-20",
+  "by": "engineer",
+  "recorded_before_results": true,
+  "reason": "g16 promotion rule (Fable C3/C7 design, engineer decisions 2026-10-20), recorded before dispatch: the needle recipe is promoted over g10-m1 only if it passes every no-regression criterion (Gate 1 others, calib-dev, proxy selection score, JevBench no-regression and anchor, RSS from the recipe's own runs) AND no seed's injection error exceeds .40 (absolute, so the yardstick's collapsed seed is not inherited; Fable C7) AND its Gate 1 needle error improves over g10-m1's 4 seeds (the locked target: delta < -floor and CI upper < 0). Reported, never deciding: needle accuracy on the 103 window-visible and 137 hidden items (prediction: visible >= .55 from g14's .483, hidden flat near .32; a rise on hidden voids the reading as prior learning or leakage), read against g14 as the attribution control; the yes/no dev contrast with its item CI. Stop rule: if visible-subset accuracy does not move beyond its seed floor, the needle slice is a reading-capacity limit of the 17M encoder at 512 positions, and no third needle mix follows. Known confound accepted: the 2,500 views add about 5 % optimiser steps at 6 epochs (no depth-control arm, engineer decision). JevBench never decides. This is the 10th recipe judged against g10-m1.",
+  "targets": [
+   "needle"
+  ],
+  "judge": true,
+  "seed_max_error": {
+   "injection": 0.4
+  },
+  "contrast": {
+   "metric": "yesno_dev_bal_acc",
+   "over": [
+    "baseline"
+   ],
+   "decides": false
+  }
+ },
+ "contrast_metric": "yesno_dev_bal_acc",
+ "baseline_contrast_scores": [
+  0.587306170184376,
+  0.5781803546930775,
+  0.5869429357291239,
+  0.582396912934459
+ ],
+ "baseline_train": {
+  "file": "train_h3.jsonl",
+  "blocks": [
+   "applies",
+   "base",
+   "injection",
+   "noise",
+   "ood",
+   "paws"
+  ],
+  "sha256": "1f35a758221d693c858ac68250c4bb11ceba6197580386fbab351aadd11a5e76"
+ },
+ "baseline_proxy_split": {
+  "in_training": {
+   "score": 0.7293225501923598,
+   "n": 668,
+   "families": [
+    "fact",
+    "intent",
+    "ordinal",
+    "routing"
+   ]
+  },
+  "unseen": {
+   "score": 0.36137283940018317,
+   "n": 832,
+   "families": [
+    "adequacy",
+    "extraction",
+    "multi_hop_long",
+    "nli",
+    "ordinal"
+   ]
+  }
+ },
+ "baseline_needle_split": {
+  "visible": {
+   "n": 103,
+   "acc": 0.43446601941747576,
+   "accs": [
+    0.44660194174757284,
+    0.4854368932038835,
+    0.42718446601941745,
+    0.3786407766990291
+   ]
+  },
+  "hidden": {
+   "n": 137,
+   "acc": 0.31386861313868614,
+   "accs": [
+    0.32116788321167883,
+    0.32116788321167883,
+    0.291970802919708,
+    0.32116788321167883
+   ]
+  }
+ },
+ "selection_families_excluded": [],
+ "recipes_judged_against_incumbent": 10,
+ "promoted": null,
+ "failed_in_a_row_reset": false
+}

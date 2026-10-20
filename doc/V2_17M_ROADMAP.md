@@ -191,7 +191,7 @@
     - Yes/no dev contrast, reported only: +5.4 / +4.8 pt over .584, item CI excludes 0; all of it from adequacy (+12.7 pt), fact flat.
   - *Engineer decision, 2026-10-20:*
     - The 1,024-position select-then-read architecture is dropped: too heavy for 17M and over the 400 MB budget. Later Gens render at 512 positions, as g14.
-    - The g14 51.1k mix (`train_r6_kd`) stays the carried-forward data recipe; the engineer reads the yes/no gain as validation of it.
+    - The g14 51.1k mix (`train_r6_kd`) stays the carried-forward data recipe. The yes/no gain is **consistent with, not validated as**, a gain of the mix (Fable C1, adopted by the engineer 2026-10-20): it was measured on the g15 arms (1,024 positions), all of it on in-distribution HelpSteer2-format adequacy items, and g14 itself has not been scored on the yes/no set. The mix is called validated only once g14's own four seeds clear g10-m1 on the yes/no set (Kaggle CPU `yesno_score` job).
     - The needle problem is attacked through data, not through memory expansion. g10-m1 stays the yardstick.
     - The Fable post-Gen-C audit comes before the next Gen is designed.
 - **Gen D: lr 2e-4 at matched optimiser steps**, using √batch scaling (R18). Skipped if Gen A still shows yes/no failures.

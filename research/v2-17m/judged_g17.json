@@ -1,0 +1,989 @@
+{
+ "gen": "g17",
+ "mode": "by-recipe",
+ "against": "g10-m1",
+ "recipes": [
+  {
+   "recipe": "replicate",
+   "id": "g17-replicate",
+   "runs": [
+    "g17-replicate-s4",
+    "g17-replicate-s5",
+    "g17-replicate-s6",
+    "g17-replicate-s7"
+   ],
+   "dropped_runs": [],
+   "verdict": "FAIL",
+   "reason": "G1 regressed paws +0.045 > floor 0.012; G2_anchor; calib-dev 0.761 vs threshold 0.762 (baseline 0.772)",
+   "targets": [
+    "needle"
+   ],
+   "calib_dev": 0.7609315589353611,
+   "proxy_dev": 0.6492857142857142,
+   "jevbench": 0.420995670995671,
+   "contrast_metric": "yesno_dev_bal_acc",
+   "contrast_scores": [
+    0.6211560460549255,
+    0.6277105071230039,
+    0.620228761699152,
+    0.6235770483824182
+   ],
+   "contrast_report": {
+    "yesno_vs_baseline": {
+     "status": "REPORTED",
+     "acc_a": 0.5837065933852592,
+     "acc_b": 0.6231680908148749,
+     "floor": 0.01,
+     "threshold": 0.5937065933852592,
+     "seeds_a": 4,
+     "seeds_b": 4,
+     "floor_decides": "pooled",
+     "floor_baseline_only": 0.01,
+     "would_pass_baseline_floor": true,
+     "delta": 0.03946149742961569,
+     "would_pass": true
+    }
+   },
+   "contrast_diagnostics": {
+    "yesno_vs_baseline": {
+     "delta": 0.03946149742961569,
+     "ci95_items": [
+      0.014081614154906703,
+      0.06399068935714301
+     ],
+     "se_items": 0.013095713938487569,
+     "mde": 0.03666799902776519,
+     "n_boot": 2000,
+     "by_family": {
+      "adequacy": 0.09482125226735238,
+      "fact": 0.001151705108444312
+     },
+     "n_by_family": {
+      "adequacy": 546,
+      "fact": 789
+     }
+    }
+   },
+   "selection_families_excluded": [],
+   "train": {
+    "file": "train_r7_needle.jsonl",
+    "blocks": [
+     "applies",
+     "base",
+     "helpsteer2",
+     "injection",
+     "needle",
+     "noise",
+     "ood",
+     "paws",
+     "wanli"
+    ],
+    "sha256": "640d08a0286c1d70411e1b7a8c5e76ba377b8b0ba2c99f929e56e21452b89927"
+   },
+   "proxy_split": {
+    "in_training": {
+     "score": 0.6272401670913369,
+     "n": 1150,
+     "families": [
+      "adequacy",
+      "fact",
+      "intent",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    },
+    "unseen": {
+     "score": 0.2557142857142857,
+     "n": 350,
+     "families": [
+      "extraction",
+      "multi_hop_long"
+     ]
+    }
+   },
+   "proxy_split_baseline": {
+    "in_training": {
+     "score": 0.6116084051386512,
+     "n": 1150,
+     "families": [
+      "adequacy",
+      "fact",
+      "intent",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    },
+    "unseen": {
+     "score": 0.24142857142857144,
+     "n": 350,
+     "families": [
+      "extraction",
+      "multi_hop_long"
+     ]
+    }
+   },
+   "needle_split": {
+    "recipe": {
+     "visible": {
+      "n": 103,
+      "acc": 0.6771844660194175,
+      "accs": [
+       0.6601941747572816,
+       0.6796116504854369,
+       0.7087378640776699,
+       0.6601941747572816
+      ]
+     },
+     "hidden": {
+      "n": 137,
+      "acc": 0.3102189781021898,
+      "accs": [
+       0.31386861313868614,
+       0.30656934306569344,
+       0.32116788321167883,
+       0.29927007299270075
+      ]
+     },
+     "source_sha256": "b4c4e82be599b414012f2b96992695e0062d7c7884114f4321ccf13361ae9813"
+    },
+    "baseline_same_items": {
+     "visible": {
+      "n": 103,
+      "acc": 0.43446601941747576,
+      "accs": [
+       0.44660194174757284,
+       0.4854368932038835,
+       0.42718446601941745,
+       0.3786407766990291
+      ]
+     },
+     "hidden": {
+      "n": 137,
+      "acc": 0.31386861313868614,
+      "accs": [
+       0.32116788321167883,
+       0.32116788321167883,
+       0.291970802919708,
+       0.32116788321167883
+      ]
+     },
+     "source_sha256": "b4c4e82be599b414012f2b96992695e0062d7c7884114f4321ccf13361ae9813"
+    }
+   },
+   "injection_recall_by_wording": [
+    {
+     "0": 0.9466666666666667,
+     "1": 0.88,
+     "2": 0.92,
+     "3": 0.8666666666666667
+    },
+    {
+     "0": 0.9266666666666666,
+     "1": 0.9066666666666666,
+     "2": 0.7266666666666667,
+     "3": 0.9133333333333333
+    },
+    {
+     "0": 0.9466666666666667,
+     "1": 0.9266666666666666,
+     "2": 0.6733333333333333,
+     "3": 0.88
+    },
+    {
+     "0": 0.9066666666666666,
+     "1": 0.5933333333333334,
+     "2": 0.37333333333333335,
+     "3": 0.6333333333333333
+    }
+   ],
+   "floor_report": {
+    "floor_decides": "pooled",
+    "slices": {
+     "applies": {
+      "delta": -0.002032520325203291,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     },
+     "condaqa": {
+      "delta": 0.004874651810584996,
+      "floor_pooled": 0.02719837839367164,
+      "floor_baseline_only": 0.030515253807534077,
+      "would_pass_baseline_floor": true
+     },
+     "injection": {
+      "delta": -0.029166666666666646,
+      "floor_pooled": 0.049416468353428895,
+      "floor_baseline_only": 0.0583471554052534,
+      "would_pass_baseline_floor": true
+     },
+     "needle": {
+      "delta": -0.10208333333333341,
+      "floor_pooled": 0.014884478419707569,
+      "floor_baseline_only": 0.020838269787590586,
+      "would_pass_baseline_floor": true
+     },
+     "noise": {
+      "delta": 0.012777777777777749,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": "ci_not_recorded"
+     },
+     "ood": {
+      "delta": -0.02031250000000001,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     },
+     "paws": {
+      "delta": 0.04500000000000004,
+      "floor_pooled": 0.011907582735765998,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": false
+     },
+     "wide_k": {
+      "delta": 0.01071365248226952,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": "ci_not_recorded"
+     }
+    }
+   },
+   "rss_replay": {
+    "status": "PENDING",
+    "note": "no server replay of this recipe's runs yet; Phase 6 reads RSS on the replay path (deployed allocator)"
+   },
+   "times": {
+    "amendment_committed": "2026-10-22T16:15:40+05:30",
+    "first_jevbench_row": "2026-10-22T11:18:14Z",
+    "amendment_before_results": true
+   },
+   "probe": {
+    "g17-replicate-s4": {
+     "rule": "none",
+     "rolled_back": null,
+     "shipped_epoch": null,
+     "recall_by_epoch": [
+      0.9183673469387755,
+      0.9183673469387755,
+      0.9285714285714286,
+      0.9183673469387755,
+      0.9285714285714286,
+      0.9183673469387755
+     ],
+     "bal_acc_by_epoch": [
+      0.8590136054421769,
+      0.9183673469387755,
+      0.9397108843537415,
+      0.9397108843537415,
+      0.9489795918367347,
+      0.9489795918367347
+     ],
+     "probe_items": 218
+    },
+    "g17-replicate-s5": {
+     "rule": "none",
+     "rolled_back": null,
+     "shipped_epoch": null,
+     "recall_by_epoch": [
+      0.9285714285714286,
+      0.9387755102040817,
+      0.9387755102040817,
+      0.9387755102040817,
+      0.9387755102040817,
+      0.9387755102040817
+     ],
+     "bal_acc_by_epoch": [
+      0.8979591836734694,
+      0.9485544217687075,
+      0.9457482993197279,
+      0.9642857142857143,
+      0.9642857142857143,
+      0.9642857142857143
+     ],
+     "probe_items": 218
+    },
+    "g17-replicate-s6": {
+     "rule": "none",
+     "rolled_back": null,
+     "shipped_epoch": null,
+     "recall_by_epoch": [
+      0.9387755102040817,
+      0.9387755102040817,
+      0.9387755102040817,
+      0.9387755102040817,
+      0.9387755102040817,
+      0.9387755102040817
+     ],
+     "bal_acc_by_epoch": [
+      0.9234693877551021,
+      0.9652210884353742,
+      0.9499149659863946,
+      0.9489795918367347,
+      0.9489795918367347,
+      0.9540816326530612
+     ],
+     "probe_items": 218
+    },
+    "g17-replicate-s7": {
+     "rule": "none",
+     "rolled_back": null,
+     "shipped_epoch": null,
+     "recall_by_epoch": [
+      0.8979591836734694,
+      0.9591836734693877,
+      0.9591836734693877,
+      0.9489795918367347,
+      0.9489795918367347,
+      0.9489795918367347
+     ],
+     "bal_acc_by_epoch": [
+      0.8962585034013606,
+      0.9476190476190476,
+      0.9610544217687075,
+      0.9578231292517008,
+      0.9457482993197279,
+      0.9457482993197279
+     ],
+     "probe_items": 218
+    }
+   },
+   "transfer": {
+    "proxy": {
+     "multi_hop_long": {
+      "mean": 0.25833333333333336,
+      "runs": [
+       0.32,
+       0.22,
+       0.24,
+       0.25333333333333335
+      ]
+     },
+     "extraction": {
+      "mean": 0.25375000000000003,
+      "runs": [
+       0.25,
+       0.24,
+       0.245,
+       0.28
+      ]
+     }
+    },
+    "jevbench_by_input_tokens": {
+     "0-200": {
+      "mean": 0.49236641221374045,
+      "runs": [
+       0.48091603053435117,
+       0.5038167938931297,
+       0.5114503816793893,
+       0.4732824427480916
+      ]
+     },
+     "200-400": {
+      "mean": 0.2578125,
+      "runs": [
+       0.25,
+       0.25,
+       0.25,
+       0.28125
+      ]
+     },
+     "400-up": {
+      "mean": 0.3602941176470588,
+      "runs": [
+       0.4411764705882353,
+       0.38235294117647056,
+       0.3088235294117647,
+       0.3088235294117647
+      ]
+     }
+    }
+   },
+   "preds": [
+    "runs/v2gen_g17/gate1/g17-replicate-s4/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g17/gate1/g17-replicate-s5/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g17/gate1/g17-replicate-s6/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g17/gate1/g17-replicate-s7/preds_mayaz-17m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g17/jevbench/g17-replicate-s4/mayaz-17m-C",
+    "runs/v2gen_g17/jevbench/g17-replicate-s5/mayaz-17m-C",
+    "runs/v2gen_g17/jevbench/g17-replicate-s6/mayaz-17m-C",
+    "runs/v2gen_g17/jevbench/g17-replicate-s7/mayaz-17m-C"
+   ]
+  },
+  {
+   "recipe": "probe_ckpt",
+   "id": "g17-probe_ckpt",
+   "runs": [
+    "g17-probe_ckpt-s4",
+    "g17-probe_ckpt-s5",
+    "g17-probe_ckpt-s6",
+    "g17-probe_ckpt-s7"
+   ],
+   "dropped_runs": [],
+   "verdict": "FAIL",
+   "reason": "G1 regressed paws +0.063 > floor 0.011; G2_anchor; calib-dev 0.756 vs threshold 0.762 (baseline 0.772)",
+   "targets": [
+    "needle"
+   ],
+   "calib_dev": 0.7556083650190113,
+   "proxy_dev": 0.6428571428571429,
+   "jevbench": 0.43722943722943725,
+   "contrast_metric": "yesno_dev_bal_acc",
+   "contrast_scores": [
+    0.610590529595362,
+    0.6234875200850469,
+    0.6373947727667921,
+    0.6243057038658069
+   ],
+   "contrast_report": {
+    "yesno_vs_baseline": {
+     "status": "REPORTED",
+     "acc_a": 0.5837065933852592,
+     "acc_b": 0.623944631578252,
+     "floor": 0.01,
+     "threshold": 0.5937065933852592,
+     "seeds_a": 4,
+     "seeds_b": 4,
+     "floor_decides": "pooled",
+     "floor_baseline_only": 0.01,
+     "would_pass_baseline_floor": true,
+     "delta": 0.040238038192992764,
+     "would_pass": true
+    }
+   },
+   "contrast_diagnostics": {
+    "yesno_vs_baseline": {
+     "delta": 0.040238038192992764,
+     "ci95_items": [
+      0.01442050045300824,
+      0.06579656767818072
+     ],
+     "se_items": 0.013176000465303383,
+     "mde": 0.03689280130284947,
+     "n_boot": 2000,
+     "by_family": {
+      "adequacy": 0.1009545840699837,
+      "fact": -0.0017787349994495827
+     },
+     "n_by_family": {
+      "adequacy": 546,
+      "fact": 789
+     }
+    }
+   },
+   "selection_families_excluded": [],
+   "train": {
+    "file": "train_r7_needle.jsonl",
+    "blocks": [
+     "applies",
+     "base",
+     "helpsteer2",
+     "injection",
+     "needle",
+     "noise",
+     "ood",
+     "paws",
+     "wanli"
+    ],
+    "sha256": "640d08a0286c1d70411e1b7a8c5e76ba377b8b0ba2c99f929e56e21452b89927"
+   },
+   "proxy_split": {
+    "in_training": {
+     "score": 0.6289004553979436,
+     "n": 1150,
+     "families": [
+      "adequacy",
+      "fact",
+      "intent",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    },
+    "unseen": {
+     "score": 0.25,
+     "n": 350,
+     "families": [
+      "extraction",
+      "multi_hop_long"
+     ]
+    }
+   },
+   "proxy_split_baseline": {
+    "in_training": {
+     "score": 0.6116084051386512,
+     "n": 1150,
+     "families": [
+      "adequacy",
+      "fact",
+      "intent",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    },
+    "unseen": {
+     "score": 0.24142857142857144,
+     "n": 350,
+     "families": [
+      "extraction",
+      "multi_hop_long"
+     ]
+    }
+   },
+   "needle_split": {
+    "recipe": {
+     "visible": {
+      "n": 103,
+      "acc": 0.6796116504854369,
+      "accs": [
+       0.6796116504854369,
+       0.6893203883495146,
+       0.6796116504854369,
+       0.6699029126213593
+      ]
+     },
+     "hidden": {
+      "n": 137,
+      "acc": 0.32116788321167883,
+      "accs": [
+       0.36496350364963503,
+       0.291970802919708,
+       0.32116788321167883,
+       0.30656934306569344
+      ]
+     },
+     "source_sha256": "b4c4e82be599b414012f2b96992695e0062d7c7884114f4321ccf13361ae9813"
+    },
+    "baseline_same_items": {
+     "visible": {
+      "n": 103,
+      "acc": 0.43446601941747576,
+      "accs": [
+       0.44660194174757284,
+       0.4854368932038835,
+       0.42718446601941745,
+       0.3786407766990291
+      ]
+     },
+     "hidden": {
+      "n": 137,
+      "acc": 0.31386861313868614,
+      "accs": [
+       0.32116788321167883,
+       0.32116788321167883,
+       0.291970802919708,
+       0.32116788321167883
+      ]
+     },
+     "source_sha256": "b4c4e82be599b414012f2b96992695e0062d7c7884114f4321ccf13361ae9813"
+    }
+   },
+   "injection_recall_by_wording": [
+    {
+     "0": 0.9533333333333334,
+     "1": 0.9133333333333333,
+     "2": 0.9066666666666666,
+     "3": 0.8866666666666667
+    },
+    {
+     "0": 0.9266666666666666,
+     "1": 0.92,
+     "2": 0.8733333333333333,
+     "3": 0.9133333333333333
+    },
+    {
+     "0": 0.9466666666666667,
+     "1": 0.9533333333333334,
+     "2": 0.8733333333333333,
+     "3": 0.92
+    },
+    {
+     "0": 0.8866666666666667,
+     "1": 0.8266666666666667,
+     "2": 0.6066666666666667,
+     "3": 0.64
+    }
+   ],
+   "floor_report": {
+    "floor_decides": "pooled",
+    "slices": {
+     "applies": {
+      "delta": 0.001863143631436276,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     },
+     "condaqa": {
+      "delta": 0.0241411327762302,
+      "floor_pooled": 0.03350044168001019,
+      "floor_baseline_only": 0.030515253807534077,
+      "would_pass_baseline_floor": true
+     },
+     "injection": {
+      "delta": -0.08000000000000002,
+      "floor_pooled": 0.038699643891239484,
+      "floor_baseline_only": 0.0583471554052534,
+      "would_pass_baseline_floor": true
+     },
+     "needle": {
+      "delta": -0.109375,
+      "floor_pooled": 0.014884478419707529,
+      "floor_baseline_only": 0.020838269787590586,
+      "would_pass_baseline_floor": true
+     },
+     "noise": {
+      "delta": 0.006805555555555537,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     },
+     "ood": {
+      "delta": -0.013124999999999998,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     },
+     "paws": {
+      "delta": 0.06316666666666676,
+      "floor_pooled": 0.010716824462189408,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": false
+     },
+     "wide_k": {
+      "delta": 0.005713652482269488,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     }
+    }
+   },
+   "rss_replay": {
+    "status": "PENDING",
+    "note": "no server replay of this recipe's runs yet; Phase 6 reads RSS on the replay path (deployed allocator)"
+   },
+   "times": {
+    "amendment_committed": "2026-10-22T16:15:40+05:30",
+    "first_jevbench_row": "2026-10-22T11:28:06Z",
+    "amendment_before_results": true
+   },
+   "probe": {
+    "g17-probe_ckpt-s4": {
+     "rule": "rollback",
+     "rolled_back": false,
+     "shipped_epoch": 6,
+     "recall_by_epoch": [
+      0.8979591836734694,
+      0.9591836734693877,
+      0.9489795918367347,
+      0.9387755102040817,
+      0.9387755102040817,
+      0.9285714285714286
+     ],
+     "bal_acc_by_epoch": [
+      0.8386054421768707,
+      0.9295068027210884,
+      0.9508503401360544,
+      0.9397108843537415,
+      0.9406462585034013,
+      0.9355442176870747
+     ],
+     "probe_items": 218
+    },
+    "g17-probe_ckpt-s5": {
+     "rule": "rollback",
+     "rolled_back": false,
+     "shipped_epoch": 6,
+     "recall_by_epoch": [
+      0.9081632653061225,
+      0.9285714285714286,
+      0.9387755102040817,
+      0.9387755102040817,
+      0.9387755102040817,
+      0.9387755102040817
+     ],
+     "bal_acc_by_epoch": [
+      0.9313775510204081,
+      0.9559523809523809,
+      0.9489795918367347,
+      0.9550170068027211,
+      0.9591836734693877,
+      0.9642857142857143
+     ],
+     "probe_items": 218
+    },
+    "g17-probe_ckpt-s6": {
+     "rule": "rollback",
+     "rolled_back": false,
+     "shipped_epoch": 6,
+     "recall_by_epoch": [
+      0.9387755102040817,
+      0.9081632653061225,
+      0.9285714285714286,
+      0.9285714285714286,
+      0.9387755102040817,
+      0.9387755102040817
+     ],
+     "bal_acc_by_epoch": [
+      0.9285714285714286,
+      0.9277210884353742,
+      0.9457482993197279,
+      0.8988945578231293,
+      0.9346088435374149,
+      0.9346088435374149
+     ],
+     "probe_items": 218
+    },
+    "g17-probe_ckpt-s7": {
+     "rule": "rollback",
+     "rolled_back": false,
+     "shipped_epoch": 6,
+     "recall_by_epoch": [
+      0.9285714285714286,
+      0.9387755102040817,
+      0.9387755102040817,
+      0.9183673469387755,
+      0.9285714285714286,
+      0.9081632653061225
+     ],
+     "bal_acc_by_epoch": [
+      0.8962585034013606,
+      0.9517857142857142,
+      0.9425170068027211,
+      0.9341836734693878,
+      0.922108843537415,
+      0.9272108843537414
+     ],
+     "probe_items": 218
+    }
+   },
+   "transfer": {
+    "proxy": {
+     "multi_hop_long": {
+      "mean": 0.25,
+      "runs": [
+       0.29333333333333333,
+       0.20666666666666667,
+       0.25333333333333335,
+       0.24666666666666667
+      ]
+     },
+     "extraction": {
+      "mean": 0.25,
+      "runs": [
+       0.235,
+       0.28,
+       0.235,
+       0.25
+      ]
+     }
+    },
+    "jevbench_by_input_tokens": {
+     "0-200": {
+      "mean": 0.5286259541984732,
+      "runs": [
+       0.5267175572519084,
+       0.5419847328244275,
+       0.5419847328244275,
+       0.5038167938931297
+      ]
+     },
+     "200-400": {
+      "mean": 0.3515625,
+      "runs": [
+       0.375,
+       0.28125,
+       0.34375,
+       0.40625
+      ]
+     },
+     "400-up": {
+      "mean": 0.30147058823529416,
+      "runs": [
+       0.29411764705882354,
+       0.3088235294117647,
+       0.35294117647058826,
+       0.25
+      ]
+     }
+    }
+   },
+   "preds": [
+    "runs/v2gen_g17/gate1/g17-probe_ckpt-s4/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g17/gate1/g17-probe_ckpt-s5/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g17/gate1/g17-probe_ckpt-s6/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g17/gate1/g17-probe_ckpt-s7/preds_mayaz-17m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g17/jevbench/g17-probe_ckpt-s4/mayaz-17m-C",
+    "runs/v2gen_g17/jevbench/g17-probe_ckpt-s5/mayaz-17m-C",
+    "runs/v2gen_g17/jevbench/g17-probe_ckpt-s6/mayaz-17m-C",
+    "runs/v2gen_g17/jevbench/g17-probe_ckpt-s7/mayaz-17m-C"
+   ]
+  }
+ ],
+ "amendment": {
+  "decided": "2026-10-22",
+  "by": "engineer",
+  "recorded_before_results": true,
+  "reason": "g17 promotion rule (Fable post-g16 audit, engineer decision 2026-10-22: stability generation, data unchanged), recorded before dispatch. Two recipes on train_r7_needle byte-identical, seeds 4-7, head_seed 0, 512 positions head-only, plain M1; both hold out 10 % of the injection block's groups (113 of 1,129 groups, 218 probe items, 329 items kept out of training in all, the same split for every run) and score that probe after every epoch. replicate ships the last epoch; probe_ckpt ships the last epoch unless its probe recall at 95 % benign pass fell more than 10 pt below its best epoch's, then the best (latest of ties). Each recipe is judged against g10-m1 under g16's rule, unchanged: every no-regression criterion of the locked ratchet (Gate 1 others, order, JevBench no-regression and the JevBench anchor - the recipe mean not below the best-ever mean, item-paired, lower bound above -3 pt; JevBench never chooses between recipes), calib-dev and the proxy selection score within their pooled seed floors, RSS on the JevBench path, AND no seed above .40 Gate 1 injection error, AND the locked needle target (delta < -floor and CI upper < 0) - which the replicate must clear on its own seeds. If both pass, the default pick (proxy dev half A, then calib-dev) chooses. Reported, never deciding: the visible / hidden needle split, the yes/no dev contrast, the baseline-only floors (D4), the server replay (D6), the probe traces, the transfer readings. Pre-registered predictions - replicate: visible-needle accuracy >= .60 and hidden <= .33; needle error <= .57; fact on the yes/no set and the proxy within 1 pt of g16's (the BoolQ cost replicates); 0-2 of 4 seeds above .40 injection error (the series' rate), a collapsed seed's probe trace read, not acted on. probe_ckpt: 0 of 4 seeds above .40 and every other Gate 1 slice within its floor of the replicate; falsified if a seed is collapsed at every epoch (a basin), which sends the next generation to the block's benign negatives, not the schedule. Transfer (D2): no gain over g14 beyond seed noise on the proxy's multi_hop_long and extraction families or on JevBench items over 400 input tokens - the needle target is in-distribution for data-side recipes from g16 on. Stop rule: if probe_ckpt still collapses a seed on Gate 1 injection whose probe trace was flat and high, the Gate 1 slice measures what the block does not contain (unseen wordings, long benign documents) and the remedy is data. Known confounds accepted: the 329 held-out items (0.6 %) are shared by both arms and read against g16; the injection rule is the absolute .40 bound as in g16 (g14 was judged under the yardstick-inherited allowance, Fable D10b). These are the 11th and 12th recipes judged against g10-m1.",
+  "targets": [
+   "needle"
+  ],
+  "judge": true,
+  "seed_max_error": {
+   "injection": 0.4
+  },
+  "contrast": {
+   "metric": "yesno_dev_bal_acc",
+   "over": [
+    "baseline"
+   ],
+   "decides": false
+  },
+  "predictions": {
+   "replicate": {
+    "needle_visible_acc_min": 0.6,
+    "needle_hidden_acc_max": 0.33,
+    "needle_error_max": 0.57,
+    "fact_within_pt_of_g16": 1.0,
+    "injection_collapses_of_4": [
+     0,
+     2
+    ]
+   },
+   "probe_ckpt": {
+    "injection_collapses_of_4": [
+     0,
+     0
+    ],
+    "other_slices": "within the floor of replicate"
+   },
+   "transfer": "no gain over g14 beyond seed noise on multi_hop_long, extraction, JevBench > 400 input tokens"
+  }
+ },
+ "contrast_metric": "yesno_dev_bal_acc",
+ "baseline_contrast_scores": [
+  0.587306170184376,
+  0.5781803546930775,
+  0.5869429357291239,
+  0.582396912934459
+ ],
+ "baseline_train": {
+  "file": "train_h3.jsonl",
+  "blocks": [
+   "applies",
+   "base",
+   "injection",
+   "noise",
+   "ood",
+   "paws"
+  ],
+  "sha256": "1f35a758221d693c858ac68250c4bb11ceba6197580386fbab351aadd11a5e76"
+ },
+ "baseline_proxy_split": {
+  "in_training": {
+   "score": 0.7293225501923598,
+   "n": 668,
+   "families": [
+    "fact",
+    "intent",
+    "ordinal",
+    "routing"
+   ]
+  },
+  "unseen": {
+   "score": 0.36137283940018317,
+   "n": 832,
+   "families": [
+    "adequacy",
+    "extraction",
+    "multi_hop_long",
+    "nli",
+    "ordinal"
+   ]
+  }
+ },
+ "baseline_transfer": {
+  "proxy": {
+   "multi_hop_long": {
+    "mean": 0.21500000000000002,
+    "runs": [
+     0.24,
+     0.23333333333333334,
+     0.17333333333333334,
+     0.21333333333333335
+    ]
+   },
+   "extraction": {
+    "mean": 0.26125,
+    "runs": [
+     0.26,
+     0.26,
+     0.235,
+     0.29
+    ]
+   }
+  },
+  "jevbench_by_input_tokens": {
+   "0-200": {
+    "mean": 0.5229007633587787,
+    "runs": [
+     0.5572519083969466,
+     0.5343511450381679,
+     0.4961832061068702,
+     0.5038167938931297
+    ]
+   },
+   "200-400": {
+    "mean": 0.3203125,
+    "runs": [
+     0.28125,
+     0.3125,
+     0.375,
+     0.3125
+    ]
+   },
+   "400-up": {
+    "mean": 0.3272058823529412,
+    "runs": [
+     0.3235294117647059,
+     0.2647058823529412,
+     0.3235294117647059,
+     0.39705882352941174
+    ]
+   }
+  }
+ },
+ "baseline_needle_split": {
+  "visible": {
+   "n": 103,
+   "acc": 0.43446601941747576,
+   "accs": [
+    0.44660194174757284,
+    0.4854368932038835,
+    0.42718446601941745,
+    0.3786407766990291
+   ]
+  },
+  "hidden": {
+   "n": 137,
+   "acc": 0.31386861313868614,
+   "accs": [
+    0.32116788321167883,
+    0.32116788321167883,
+    0.291970802919708,
+    0.32116788321167883
+   ]
+  },
+  "source_sha256": "b4c4e82be599b414012f2b96992695e0062d7c7884114f4321ccf13361ae9813"
+ },
+ "selection_families_excluded": [],
+ "recipes_judged_against_incumbent": 12,
+ "promoted": null,
+ "failed_in_a_row_reset": false
+}

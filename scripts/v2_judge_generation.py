@@ -116,6 +116,10 @@ def failed_reason(res: dict) -> str:
                 f"{s} {v['delta']:+.3f}" + (f" > floor {fl[s]:.3f}" if s in fl else "") for s, v in c["worse"].items()))
         elif k == "G2_jevbench":
             parts.append(f"JevBench {c.get('delta', 0):+.3f} CI {c.get('ci95')}")
+        elif k == "G2_anchor":  # Fable G17-8a: the anchor's numbers and its rule, as for the other clauses
+            ci = c.get("ci95") or [float("nan")] * 2
+            parts.append(f"JevBench anchor {c.get('delta', 0) * 100:+.1f} pt CI [{ci[0] * 100:+.1f}, "
+                         f"{ci[1] * 100:+.1f}] ({c.get('rule', '')})")
         elif k == "calib_dev":
             parts.append(f"calib-dev {c['acc_b']:.3f} vs threshold {c['threshold']:.3f} (baseline {c['acc_a']:.3f})")
         elif k == "proxy_dev":
@@ -475,6 +479,7 @@ def contrast_diagnostics(items: list[dict], ref: list[dict], cand: list[dict], n
     return {"delta": diff(full), "ci95_items": [float(np.quantile(boots, .025)), float(np.quantile(boots, .975))],
             "se_items": se, "mde": 2.8 * se, "n_boot": n_boot,
             "by_family": {str(f): diff(np.flatnonzero(fam == f)) for f in np.unique(fam)},
+            "by_family_metric": "balanced accuracy delta (cand - ref), per family",  # Fable G17-8f
             "n_by_family": {str(f): int((fam == f).sum()) for f in np.unique(fam)}}
 
 
@@ -504,7 +509,8 @@ def gate1_floor_report(res: dict, base_errors: dict[str, list[float]]) -> dict:
     """Fable D4 (reported, never decides): per Gate 1 slice, the pooled floor the locked ratchet used next to the
     floor from the baseline's seeds alone (an unstable candidate cannot widen it), and where the outcome would
     differ. A slice's CI is known only for targets and regressions the ratchet listed; elsewhere a delta within
-    both floors passes under both, and a delta between them is marked "ci_not_recorded"."""
+    both floors passes under both. A delta between them on a slice the ratchet passed means its CI included 0 under
+    the pooled floor: "passed_by_ci_pooled" (Fable G17-8c); "ci_not_recorded" only when nothing is known."""
     from mayaz.eval.gate1 import robust_scale
 
     pooled = res.get("noise_floor") if isinstance(res.get("noise_floor"), dict) else {}
@@ -528,6 +534,8 @@ def gate1_floor_report(res: dict, base_errors: dict[str, list[float]]) -> dict:
             row["would_pass_baseline_floor"] = True
         elif ci is not None:
             row["would_pass_baseline_floor"] = not ci[0] > 0
+        elif crit.get("G1_others", {}).get("status") in ("PASS", "FAIL") and s not in known:
+            row["would_pass_baseline_floor"] = "passed_by_ci_pooled"
         else:
             row["would_pass_baseline_floor"] = "ci_not_recorded"
         out[s] = row
@@ -582,6 +590,26 @@ def probe_report(runs: list[dict]) -> dict | None:
         "probe_items": (p.get("split") or {}).get("probe_items")} for cid, p in ps}
 
 
+def trace_report(runs: list[dict]) -> dict | None:
+    """The per-epoch training trace (mayaz.train.probe, g18 on; recorded only, the last epoch is always shipped): per
+    run, each traced block's training-item accuracy by epoch, injection recall at 95 % benign pass, calib-dev."""
+    ts = [(g["cid"], g.get("trace")) for g in runs]
+    if not any(t for _, t in ts):
+        return None
+    out = {}
+    for cid, t in ts:
+        if not t:
+            out[cid] = None
+            continue
+        rows = t.get("trace", [])
+        out[cid] = {b: [r[b]["accuracy"] for r in rows] for b in t.get("blocks", [])}
+        if "injection" in t.get("blocks", []):
+            out[cid]["injection_recall_at_95"] = [r["injection"].get("recall_at_95_benign") for r in rows]
+        if t.get("calib_dev"):
+            out[cid]["calib_dev"] = [r["calib_dev"]["accuracy"] for r in rows]
+    return out
+
+
 def record_times(amend: str | None, jevs: list[Path]) -> dict:
     """Fable D10 / B9: when the amendment was committed and when the recipe's first JevBench row was written, so
     "recorded before results" can be checked from the record (UTC, ISO 8601)."""
@@ -589,14 +617,17 @@ def record_times(amend: str | None, jevs: list[Path]) -> dict:
     if amend:
         r = subprocess.run(["git", "-C", str(ROOT), "log", "--diff-filter=A", "-1", "--format=%cI", "--", amend],
                            capture_output=True, text=True)
-        out["amendment_committed"] = r.stdout.strip() or None
+        if r.stdout.strip():  # Fable G17-8b: one time zone in the record (UTC, like the JevBench row)
+            from datetime import UTC, datetime
+            out["amendment_committed"] = datetime.fromisoformat(r.stdout.strip()).astimezone(UTC).strftime(
+                "%Y-%m-%dT%H:%M:%SZ")
     ts = [json.loads(x)["ts"] for j in jevs if (Path(j) / "results.jsonl").exists()
           for x in open(Path(j) / "results.jsonl") if x.strip()]
     if ts:
         out["first_jevbench_row"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(min(ts)))
     if out["amendment_committed"] and out["first_jevbench_row"]:
         from datetime import datetime
-        out["amendment_before_results"] = (datetime.fromisoformat(out["amendment_committed"])
+        out["amendment_before_results"] = (datetime.fromisoformat(out["amendment_committed"].replace("Z", "+00:00"))
                                            < datetime.fromisoformat(out["first_jevbench_row"].replace("Z", "+00:00")))
     return out
 
@@ -729,7 +760,7 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                "injection_recall_by_wording": [s.get("injection", {}).get("recall_by_wording")
                                                for s in res.get("gate1_summary_bs") or []],
                "floor_report": res.get("floor_report"), "rss_replay": res.get("rss_replay"),
-               "times": res.get("times"), "probe": probe_report(runs),
+               "times": res.get("times"), "probe": probe_report(runs), "trace": trace_report(runs),
                "transfer": transfer_readings([gr / f"proxy/{c}.json" for c in cids], jevs),
                "preds": [str(p) for p in preds], "jev_runs": [str(j) for j in jevs]}
         judged.append(rec)

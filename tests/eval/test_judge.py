@@ -453,3 +453,33 @@ def test_two_recipes_that_differ_only_in_the_probe_rule_stay_apart():
                                                        "probe": {"frac": 0.1, "rule": rule}}}
     g = J.group_recipes([run("a", "none"), run("b", "rollback"), run("c", "none")])
     assert {k: [x["cid"] for x in v] for k, v in g.items()} == {"r_none": ["a", "c"], "r_rollback": ["b"]}
+
+
+def test_failed_reason_prints_the_anchor_numbers_and_rule():
+    crit = {"G2_anchor": {"status": "FAIL", "delta": -0.0162, "ci95": [-0.0519, 0.0206],
+                          "rule": "vs best-ever run (recipe mean): delta > -3.0 pt and CI lower bound > -6.5 pt"}}
+    r = J.failed_reason({"criteria": crit})
+    assert "JevBench anchor -1.6 pt CI [-5.2, +2.1]" in r and "delta > -3.0 pt" in r
+
+
+def test_record_times_writes_the_amendment_commit_in_utc():
+    t = J.record_times("research/v2-17m/generations/g16.amend.json", [])
+    assert t["amendment_committed"] is None or t["amendment_committed"].endswith("Z")
+
+
+def test_floor_report_marks_a_slice_the_ratchet_passed_by_ci():
+    res = {"targets": [], "noise_floor": {"noise": 0.01},
+           "gate1_summary_bs": [{"noise": {"error": e}} for e in (.10, .10, .11, .12)],
+           "criteria": {"G1_others": {"status": "FAIL", "worse": {}}}}
+    r = J.gate1_floor_report(res, {"noise": [.09, .09, .09, .09]})["slices"]
+    assert r["noise"]["would_pass_baseline_floor"] == "passed_by_ci_pooled"
+
+
+def test_trace_report_reads_each_block_and_calib_dev_by_epoch():
+    rows = [{"epoch": e, "paws": {"accuracy": a}, "injection": {"accuracy": .9, "recall_at_95_benign": .8},
+             "calib_dev": {"accuracy": c}} for e, a, c in ((1, .7, .75), (2, .8, .76))]
+    runs = [{"cid": "a", "trace": {"blocks": ["injection", "paws"], "calib_dev": True, "trace": rows}}, {"cid": "b"}]
+    t = J.trace_report(runs)
+    assert t["a"]["paws"] == [.7, .8] and t["a"]["calib_dev"] == [.75, .76]
+    assert t["a"]["injection_recall_at_95"] == [.8, .8] and t["b"] is None
+    assert J.trace_report([{"cid": "c"}]) is None

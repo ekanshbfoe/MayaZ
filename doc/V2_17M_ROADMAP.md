@@ -209,6 +209,17 @@
   - Two recipes × seeds 4–7 on `train_r7_needle` byte-identical, g16's settings. Both hold out 10 % of the injection block's groups (218 probe items; 329 items out of training in all) and score that training-pool probe every epoch (recall at 95 % benign pass, balanced accuracy).
   - `replicate` ships the last epoch. `probe_ckpt` ships the last epoch unless probe recall fell more than 10 pt below its best epoch, then the best one. Seed replacement is rejected (selection on Gate 1); EMA alone is not the first remedy.
   - Judged against g10-m1 under g16's rule, unchanged; the replicate must clear the needle target on its own seeds. Predictions, the stop rule and the accepted confounds are in `generations/g17.amend.json`. 11th and 12th recipes against g10-m1.
+  - **Result: FAIL, both recipes, nothing promoted.** Needle target clears in both (error .634 → .532 / .525; visible .677 / .680, hidden .310 / .321). No seed above .40 injection error (s7 .398 / .298). Fails: PAWS +4.5 / +6.3 pt; calib-dev .761 / .756 vs threshold .762; JevBench anchor (−1.6 pt, and 0.0 pt for `probe_ckpt`). Probe recall .90–.96 at every epoch of all 8 runs; the rollback never fired. Transfer flat. Yes/no +3.9 / +4.0 pt (reported).
+  - *Fable post-g17 audit (`doc/audits/FABLE_AUDIT_G17.md`), adopted by the engineer 2026-10-22:*
+    - The held-out probe measured nothing (at ceiling, the rollback could not fire, uncorrelated with Gate 1 injection; G17-1). **Arm 2 is abandoned**; the holdout did no measurable harm but no good either, and is dropped. A zero-holdout per-epoch training trace replaces it, recorded only.
+    - The two arms were one recipe trained twice (G17-2): every arm difference is run noise.
+    - calib-dev and PAWS misses are recipe-level on `train_r7_needle` (12 runs: calib-dev .758, PAWS .254), not seed wobble (G17-3); another r7 seed set would be a wasted attempt.
+    - The JevBench anchor failed exact parity (CI half-width 3.2 pt at n = 231 > 3.0; G17-4). **Repaired:** the recipe mean may not sit more than 3.0 pt below the best-ever mean (point bound) and the item CI lower bound stays above −6.5 pt. g16 / g17 verdicts unchanged under it.
+    - "Training fatigue" is not supported by the record (same schedule in all 14 recipes while PAWS moved with the data file) but was never tested: no run had a per-epoch PAWS reading (G17-5).
+    - D3 (BoolQ cost of the block) did not replicate (G17-6): the block stands.
+- **Gen E (g18, engineer decision 2026-10-22): the fatigue test.**
+  - One recipe `epochs4` × seeds 4–7: g16's recipe on `train_r7_needle` byte-identical (no holdout) with epochs 6 → 4, everything else unchanged, plus the per-epoch training trace (training PAWS / injection / applies and calib-dev, recorded only).
+  - Judged against g10-m1 under g16's rule with the repaired anchor. Predictions against the 12 r7 runs: fatigue → PAWS ≤ .234 and calib-dev ≥ .758; otherwise PAWS within floor, visible needle 3–5 pt lower, calib-dev 0.3–1 pt lower. Next step fixed now: PAWS unmoved → g19 paired PAWS block; calib-dev the only miss → no-drop mix. 13th recipe against g10-m1 (`generations/g18.amend.json`).
 - **Gen D: lr 2e-4 at matched optimiser steps**, using √batch scaling (R18). Skipped if Gen A still shows yes/no failures.
 - **Gens E and later: exhaust the 17M architecture.**
   1. Segment embeddings + injection head.

@@ -1,0 +1,142 @@
+[
+ {
+  "cid": "g18-epochs4-s4",
+  "seed": 4,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 4,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "epochs4",
+  "arm": {
+   "recipe": "epochs4",
+   "seed": 4
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen E (fatigue test, Fable post-g17 G17-5 and section 6; engineer decision 2026-10-22): g16's recipe with epochs 6 -> 4 and nothing else changed - train_r7_needle byte-identical (no holdout; Arm 2 abandoned), lr and cosine schedule unchanged, 512 positions head-only, plain M1, head_seed 0, seeds 4-7 as g17 (s7 kept, G17-7) - plus the per-epoch training trace (training-file PAWS / injection / applies and calib-dev by epoch, recorded only, the last epoch shipped)",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g18-epochs4-s5",
+  "seed": 5,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 4,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "epochs4",
+  "arm": {
+   "recipe": "epochs4",
+   "seed": 5
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen E (fatigue test, Fable post-g17 G17-5 and section 6; engineer decision 2026-10-22): g16's recipe with epochs 6 -> 4 and nothing else changed - train_r7_needle byte-identical (no holdout; Arm 2 abandoned), lr and cosine schedule unchanged, 512 positions head-only, plain M1, head_seed 0, seeds 4-7 as g17 (s7 kept, G17-7) - plus the per-epoch training trace (training-file PAWS / injection / applies and calib-dev by epoch, recorded only, the last epoch shipped)",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g18-epochs4-s6",
+  "seed": 6,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 4,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "epochs4",
+  "arm": {
+   "recipe": "epochs4",
+   "seed": 6
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen E (fatigue test, Fable post-g17 G17-5 and section 6; engineer decision 2026-10-22): g16's recipe with epochs 6 -> 4 and nothing else changed - train_r7_needle byte-identical (no holdout; Arm 2 abandoned), lr and cosine schedule unchanged, 512 positions head-only, plain M1, head_seed 0, seeds 4-7 as g17 (s7 kept, G17-7) - plus the per-epoch training trace (training-file PAWS / injection / applies and calib-dev by epoch, recorded only, the last epoch shipped)",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g18-epochs4-s7",
+  "seed": 7,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 4,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "epochs4",
+  "arm": {
+   "recipe": "epochs4",
+   "seed": 7
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen E (fatigue test, Fable post-g17 G17-5 and section 6; engineer decision 2026-10-22): g16's recipe with epochs 6 -> 4 and nothing else changed - train_r7_needle byte-identical (no holdout; Arm 2 abandoned), lr and cosine schedule unchanged, 512 positions head-only, plain M1, head_seed 0, seeds 4-7 as g17 (s7 kept, G17-7) - plus the per-epoch training trace (training-file PAWS / injection / applies and calib-dev by epoch, recorded only, the last epoch shipped)",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ }
+]

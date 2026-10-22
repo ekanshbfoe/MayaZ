@@ -1,0 +1,53 @@
+{
+ "decided": "2026-10-22",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "reason": "g18 promotion rule (Fable post-g17 audit; engineer decisions 2026-10-22: Arm 2 abandoned, the JevBench anchor repaired, epochs 6 -> 4), recorded before dispatch. One recipe, epochs4, on train_r7_needle byte-identical (no holdout: g16's file and step plan at 4 of 6 epochs), seeds 4-7, head_seed 0, 512 positions head-only, plain M1, lr and cosine schedule unchanged. A per-epoch training trace (the training file's PAWS, injection and applies items and calib-dev, at the raw weights) is recorded and never acted on: the last epoch is shipped. Judged against g10-m1 under g16's rule with one change, the anchor: every no-regression criterion of the locked ratchet (Gate 1 others, order, JevBench no-regression, and the repaired JevBench anchor - the recipe mean not more than 3.0 pt below the best-ever mean as a point bound AND the item-paired CI lower bound above -6.5 pt, Fable G17-4; under it the g16 and g17 verdicts are unchanged; JevBench never chooses), calib-dev and the proxy selection score within their pooled seed floors, RSS on the JevBench path, AND no seed above .40 Gate 1 injection error, AND the locked needle target (delta < -floor and CI upper < 0). Reported, never deciding: the visible / hidden needle split, the yes/no contrast, the baseline-only floors, the server replay, the training trace, the transfer readings. The question is whether the PAWS and calib-dev debt of train_r7_needle (12 runs: PAWS error .254, calib-dev .758) is training fatigue. Pre-registered predictions, read against those 12 runs - if fatigue: PAWS error <= .234 (2 pt or more better) and calib-dev >= .758 (flat or up); if not fatigue (competition, or the block never fit): PAWS error within its floor of .254, visible-needle accuracy 3-5 pt below r7's (.63-.65), calib-dev 0.3-1.0 pt below .758 (undertrained). The trace: a training-PAWS accuracy that is high and flat across epochs while Gate 1 PAWS stays .25-.27 says the block is fit and does not generalise to the suite. Seed 7 (weak on injection in both g17 arms): its injection error is above the median of the four seeds. Needle target: expected to clear (in-distribution); transfer flat. Next step fixed now: if PAWS does not move, g19 is the paired PAWS block (meta.cgroup pairs so the margin and consistency terms act on the whole block); if calib-dev is the remaining miss, the no-drop mix. Known confounds: 4 epochs also cut every other block's exposure by a third (the needle reading is expected to fall, see above); the anchor rule differs from g16/g17's and is recorded here. This is the 13th recipe judged against g10-m1.",
+ "targets": [
+  "needle"
+ ],
+ "judge": true,
+ "seed_max_error": {
+  "injection": 0.4
+ },
+ "contrast": {
+  "metric": "yesno_dev_bal_acc",
+  "over": [
+   "baseline"
+  ],
+  "decides": false
+ },
+ "anchor_rule": {
+  "version": "fable-g17-4",
+  "max_drift_pt": -3.0,
+  "ci_lower_pt": -6.5
+ },
+ "predictions": {
+  "epochs4": {
+   "reference": "train_r7_needle, 12 runs (g16, g17 x 2): PAWS .254, calib-dev .758",
+   "if_fatigue": {
+    "paws_error_max": 0.234,
+    "calib_dev_min": 0.758
+   },
+   "if_not_fatigue": {
+    "paws_error": "within its floor of .254",
+    "needle_visible_acc": [
+     0.63,
+     0.65
+    ],
+    "calib_dev_drop_pt": [
+     0.3,
+     1.0
+    ]
+   },
+   "trace": "training PAWS high and flat while Gate 1 PAWS .25-.27 = fit but not generalising",
+   "seed7_injection": "above the median of seeds 4-7",
+   "needle_target": "clears",
+   "transfer": "flat"
+  },
+  "next": {
+   "paws_unmoved": "g19 paired PAWS block",
+   "calib_dev_only_miss": "no-drop mix"
+  }
+ }
+}

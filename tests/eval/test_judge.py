@@ -382,3 +382,66 @@ def test_failed_reason_names_the_deciding_needle_clause():
     assert "CI upper +0.028 not < 0" in J.failed_reason({"criteria": crit})
     crit["G1_target"]["slices"]["needle"] = {"delta": -0.005, "ci95": [-0.02, -0.001]}
     assert "inside the seed floor" in J.failed_reason({"criteria": crit})
+
+
+def test_seed_floor_reports_the_baseline_only_floor_without_deciding_on_it():
+    a, b = [0.760, 0.762, 0.761, 0.763], [0.70, 0.76, 0.80, 0.74]  # an unstable candidate widens the pooled floor
+    c = J.seed_floor_criterion(a, b)
+    assert c["floor_decides"] == "pooled" and c["floor_baseline_only"] < c["floor"]
+    assert c["status"] == ("PASS" if c["acc_b"] >= c["threshold"] else "FAIL")
+    assert c["would_pass_baseline_floor"] == (c["acc_b"] >= c["acc_a"] - c["floor_baseline_only"])
+    assert "threshold" in J.failed_reason({"criteria": {"calib_dev": {**c, "status": "FAIL"}}})
+
+
+def test_gate1_floor_report_names_where_the_baseline_floor_would_change_the_outcome():
+    res = {"targets": ["needle"], "noise_floor": {"paws": 0.031, "needle": 0.02, "ood": 0.01},
+           "gate1_summary_bs": [{"paws": {"error": e}, "needle": {"error": .55}, "ood": {"error": .3}}
+                                for e in (.21, .21, .21, .33)],
+           "criteria": {"G1_target": {"slices": {"needle": {"delta": -.08, "ci95": [-.13, -.04]}}},
+                        "G1_others": {"worse": {}}}}
+    base = {"paws": [.196, .235, .206, .197], "needle": [.63, .64, .63, .635], "ood": [.3, .3, .3, .3],
+            "order": [0, 0, 0, 0]}
+    r = J.gate1_floor_report(res, base)["slices"]
+    assert set(r) == {"paws", "needle", "ood"} and r["needle"]["would_pass_baseline_floor"] is True
+    assert r["ood"]["would_pass_baseline_floor"] is True
+    assert r["paws"]["would_pass_baseline_floor"] in (True, "ci_not_recorded")
+
+
+def test_rss_is_labelled_as_the_jevbench_path_and_the_replay_is_reported(tmp_path, monkeypatch):
+    res = {"criteria": {"rss": {"status": "PASS", "vmhwm_b_mb": 303.7}}}
+    J.label_rss(res, ["no-such-run"])
+    assert "rss" not in res["criteria"] and res["criteria"]["rss_jevbench"]["status"] == "PASS"
+    assert res["rss_replay"]["status"] == "PENDING"
+    res = {"criteria": {}}
+    J.label_rss(res, ["g14-kd-s0"])  # doc/runs/replay_512_g14.json (Fable C2)
+    if res["rss_replay"]["status"] == "REPORTED":
+        assert "deployed" in res["rss_replay"]["peak_hwm_mb_by_variant"]
+
+
+def test_transfer_readings_bucket_jevbench_by_input_length(tmp_path):
+    run = tmp_path / "jev"
+    run.mkdir()
+    rows = [{"correct": True, "usage": {"input_tokens": 50}}, {"correct": False, "usage": {"input_tokens": 300}},
+            {"correct": True, "usage": {"input_tokens": 900}}, {"correct": False, "usage": {"input_tokens": 950}}]
+    (run / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    px = tmp_path / "p.json"
+    px.write_text(json.dumps({"score_by_family": {"multi_hop_long": .25, "extraction": .3}}))
+    t = J.transfer_readings([px], [run])
+    assert t["proxy"]["multi_hop_long"]["mean"] == .25
+    assert t["jevbench_by_input_tokens"] == {"0-200": {"mean": 1.0, "runs": [1.0]},
+                                             "200-400": {"mean": 0.0, "runs": [0.0]},
+                                             "400-up": {"mean": 0.5, "runs": [0.5]}}
+
+
+def test_probe_report_and_record_times(tmp_path):
+    runs = [{"cid": "a", "probe": {"rule": "rollback", "rolled_back": True, "shipped_epoch": 4, "split": {
+        "probe_items": 218}, "trace": [{"recall_at_95_benign": .9, "balanced_accuracy": .8}]}}, {"cid": "b"}]
+    p = J.probe_report(runs)
+    assert p["a"]["recall_by_epoch"] == [.9] and p["a"]["shipped_epoch"] == 4 and p["b"] is None
+    assert J.probe_report([{"cid": "c"}]) is None
+    run = tmp_path / "jev"
+    run.mkdir()
+    (run / "results.jsonl").write_text(json.dumps({"ts": 1792483621.45}) + "\n" + json.dumps({"ts": 1.79e9}) + "\n")
+    t = J.record_times("research/v2-17m/generations/g16.amend.json", [run])
+    assert t["first_jevbench_row"] == "2026-09-21T14:13:20Z"
+    assert t["amendment_committed"] is None or t["amendment_committed"].startswith("2026-10-")

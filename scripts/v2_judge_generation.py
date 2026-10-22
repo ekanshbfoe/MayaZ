@@ -109,18 +109,20 @@ def failed_reason(res: dict) -> str:
                 f"{s} {v['delta']:+.3f} (" + (f"CI upper {v['ci95'][1]:+.3f} not < 0" if v["ci95"][1] >= 0
                                                else "inside the seed floor") + ")"
                 for s, v in c.get("slices", {}).items()) + (f" missing {c['missing']}" if c.get("missing") else ""))
-        elif k == "G1_others":
-            parts.append("G1 regressed " + ", ".join(f"{s} {v['delta']:+.3f}" for s, v in c["worse"].items()))
+        elif k == "G1_others":  # Fable D10: the floor the delta was held against
+            fl = res.get("noise_floor") if isinstance(res.get("noise_floor"), dict) else {}
+            parts.append("G1 regressed " + ", ".join(
+                f"{s} {v['delta']:+.3f}" + (f" > floor {fl[s]:.3f}" if s in fl else "") for s, v in c["worse"].items()))
         elif k == "G2_jevbench":
             parts.append(f"JevBench {c.get('delta', 0):+.3f} CI {c.get('ci95')}")
         elif k == "calib_dev":
-            parts.append(f"calib-dev {c['acc_b']:.3f} vs {c['acc_a']:.3f}")
+            parts.append(f"calib-dev {c['acc_b']:.3f} vs threshold {c['threshold']:.3f} (baseline {c['acc_a']:.3f})")
         elif k == "proxy_dev":
-            parts.append(f"proxy A {c['acc_b']:.3f} vs {c['acc_a']:.3f}")
+            parts.append(f"proxy A {c['acc_b']:.3f} vs threshold {c['threshold']:.3f} (baseline {c['acc_a']:.3f})")
         elif k.startswith("noul_vs_"):
             parts.append(f"{k} {c['acc_b']:.3f} vs {c['acc_a']:.3f} (needs > {c['threshold']:.3f})")
-        elif k == "rss":
-            parts.append(f"RSS {c.get('vmhwm_b_mb')} MB")
+        elif k in ("rss", "rss_jevbench"):
+            parts.append(f"RSS (JevBench path) {c.get('vmhwm_b_mb')} MB")
         elif k == "G1_seed_max":
             parts.append("seed max " + ", ".join(f"{s} {e:.3f} > {c['max_error'][s]:.2f}"
                                                  for s, es in c["over"].items() for e in es))
@@ -206,6 +208,25 @@ def resolve_rss(res: dict, jevs: list[Path] | None = None) -> None:
         return
     crit["rss"] = {"status": "PASS" if hwm < RSS_MB else "FAIL", "vmhwm_b_mb": hwm, "limit_mb": RSS_MB,
                    "vmhwm_max_mb_any": anyrun, "source": "peak VmHWM of the recipe's own JevBench runs"}
+
+
+def label_rss(res: dict, cids: list[str]) -> None:
+    """Fable D6: the RSS criterion measures the JevBench path (requests of at most ~640 tokens), not the deployment
+    path; rename it rss_jevbench (same status, still deciding) and report the server replay's peak next to it
+    (doc/runs/replay_*.json, scripts/replay_server.py; reported only, PENDING until a replay of the recipe exists)."""
+    crit = res.get("criteria", {})
+    if "rss" in crit:
+        crit["rss_jevbench"] = crit.pop("rss")
+    found = {}
+    for p in sorted((ROOT / "doc/runs").glob("replay_*.json")):
+        for key, v in json.loads(p.read_text()).get("summary", {}).items():
+            name, var = key.split("|")
+            if name in cids:
+                found.setdefault(var, {})[name] = v["peak_hwm_mb"]
+    res["rss_replay"] = ({"status": "REPORTED", "limit_mb": RSS_MB, "peak_hwm_mb_by_variant": found,
+                          "over_budget": {v: [n for n, m in d.items() if m > RSS_MB] for v, d in found.items()}}
+                         if found else {"status": "PENDING", "note": "no server replay of this recipe's runs yet; "
+                                        "Phase 6 reads RSS on the replay path (deployed allocator)"})
 
 
 def calib_dev_recipe(accs_a: list[float], accs_b: list[float]) -> dict:
@@ -358,7 +379,20 @@ def needle_split(preds: list[Path], visible: frozenset[str]) -> dict | None:
             rows = [r for r in map(json.loads, open(p)) if r["id"] in ids]
             accs.append(float(np.mean([r["choice"] == gold[r["id"]] for r in rows])) if rows else None)
         out[name] = {"n": len(ids), "acc": None if None in accs else float(np.mean(accs)), "accs": accs}
+    out["source_sha256"] = file_sha256(NEEDLE_SOURCE)  # Fable D8: the split rests on this unlocked file
     return out
+
+
+def file_sha256(p: Path) -> str | None:
+    import hashlib
+
+    if not Path(p).exists():
+        return None
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
 
 
 def seed_max_criterion(summaries: list[dict], max_error: dict[str, float]) -> dict:
@@ -457,9 +491,113 @@ def seed_floor_criterion(accs_a: list[float], accs_b: list[float]) -> dict:
     from mayaz.eval.gate1 import robust_scale
 
     a, b = float(np.mean(accs_a)), float(np.mean(accs_b))
-    floor = max(0.01, robust_scale([accs_a, accs_b]) * float(np.sqrt(1 / len(accs_a) + 1 / len(accs_b))))
+    f = float(np.sqrt(1 / len(accs_a) + 1 / len(accs_b)))
+    floor = max(0.01, robust_scale([accs_a, accs_b]) * f)
+    base = max(0.01, robust_scale([accs_a]) * f)  # Fable D4: reported, the pooled floor decides
     return {"status": "PASS" if b >= a - floor else "FAIL", "acc_a": a, "acc_b": b, "floor": floor,
-            "threshold": a - floor, "seeds_a": len(accs_a), "seeds_b": len(accs_b)}
+            "threshold": a - floor, "seeds_a": len(accs_a), "seeds_b": len(accs_b), "floor_decides": "pooled",
+            "floor_baseline_only": base, "would_pass_baseline_floor": b >= a - base}
+
+
+def gate1_floor_report(res: dict, base_errors: dict[str, list[float]]) -> dict:
+    """Fable D4 (reported, never decides): per Gate 1 slice, the pooled floor the locked ratchet used next to the
+    floor from the baseline's seeds alone (an unstable candidate cannot widen it), and where the outcome would
+    differ. A slice's CI is known only for targets and regressions the ratchet listed; elsewhere a delta within
+    both floors passes under both, and a delta between them is marked "ci_not_recorded"."""
+    from mayaz.eval.gate1 import robust_scale
+
+    pooled = res.get("noise_floor") if isinstance(res.get("noise_floor"), dict) else {}
+    runs = res.get("gate1_summary_bs") or []
+    crit = res.get("criteria", {})
+    known = {**crit.get("G1_target", {}).get("slices", {}), **crit.get("G1_others", {}).get("worse", {})}
+    targets = set(res.get("targets") or [])
+    out = {}
+    for s, ea in sorted(base_errors.items()):
+        if s == "order" or not runs or s not in runs[0]:
+            continue
+        eb = [r[s]["error"] for r in runs]
+        f = float(np.sqrt(1 / len(ea) + 1 / len(eb)))
+        base = max(0.01, robust_scale([ea]) * f)
+        delta = float(np.mean(eb) - np.mean(ea))
+        row = {"delta": delta, "floor_pooled": pooled.get(s), "floor_baseline_only": base}
+        ci = known.get(s, {}).get("ci95")
+        if s in targets:
+            row["would_pass_baseline_floor"] = bool(ci is not None and delta < -base and ci[1] < 0)
+        elif delta <= base:
+            row["would_pass_baseline_floor"] = True
+        elif ci is not None:
+            row["would_pass_baseline_floor"] = not ci[0] > 0
+        else:
+            row["would_pass_baseline_floor"] = "ci_not_recorded"
+        out[s] = row
+    return {"floor_decides": "pooled", "slices": out}
+
+
+def baseline_gate1_errors(seeds: list[dict]) -> dict[str, list[float]]:
+    from mayaz.eval import gate1 as G
+
+    if not all((ROOT / x["gate1_preds"]).exists() for x in seeds):
+        return {}
+    items = [json.loads(x) for p in sorted((ROOT / "data/gate1/suites").glob("*.jsonl")) for x in open(p) if x.strip()]
+    sums = [G.summarize(items, {r["id"]: r for r in map(json.loads, open(ROOT / x["gate1_preds"]))}) for x in seeds]
+    return {s: [m[s]["error"] for m in sums] for s in sums[0]}
+
+
+JEV_LEN_BUCKETS = ((0, 200), (200, 400), (400, 10**9))
+TRANSFER_FAMILIES = ("multi_hop_long", "extraction")
+
+
+def transfer_readings(proxy_paths: list[Path], jev_runs: list[Path]) -> dict:
+    """Fable D2 (reported, never decides; JevBench is never used for selection): long-input readings beyond the
+    needle template - the proxy's multi_hop_long and extraction families and JevBench accuracy by input length -
+    as seed means with the per-seed values."""
+    fam = {f: [] for f in TRANSFER_FAMILIES}
+    for p in proxy_paths:
+        d = json.loads(Path(p).read_text()) if Path(p).exists() else {}
+        for f in TRANSFER_FAMILIES:
+            fam[f].append(d.get("score_by_family", {}).get(f))
+    jev = {f"{lo}-{hi if hi < 10**9 else 'up'}": [] for lo, hi in JEV_LEN_BUCKETS}
+    for r in jev_runs:
+        rows = [json.loads(x) for x in open(Path(r) / "results.jsonl")] if (Path(r) / "results.jsonl").exists() else []
+        for (lo, hi), k in zip(JEV_LEN_BUCKETS, jev, strict=True):
+            c = [bool(x.get("correct")) for x in rows if lo <= (x.get("usage") or {}).get("input_tokens", -1) < hi]
+            jev[k].append(float(np.mean(c)) if c else None)
+
+    def mean(v):
+        return None if not v or None in v else float(np.mean(v))
+    return {"proxy": {f: {"mean": mean(v), "runs": v} for f, v in fam.items()},
+            "jevbench_by_input_tokens": {k: {"mean": mean(v), "runs": v} for k, v in jev.items()}}
+
+
+def probe_report(runs: list[dict]) -> dict | None:
+    """The per-epoch injection probe (mayaz.train.probe) of each run: the rule, the epoch shipped, the trace."""
+    ps = [(g["cid"], g.get("probe")) for g in runs]
+    if not any(p for _, p in ps):
+        return None
+    return {cid: None if not p else {
+        "rule": p.get("rule"), "rolled_back": p.get("rolled_back"), "shipped_epoch": p.get("shipped_epoch"),
+        "recall_by_epoch": [t["recall_at_95_benign"] for t in p.get("trace", [])],
+        "bal_acc_by_epoch": [t["balanced_accuracy"] for t in p.get("trace", [])],
+        "probe_items": (p.get("split") or {}).get("probe_items")} for cid, p in ps}
+
+
+def record_times(amend: str | None, jevs: list[Path]) -> dict:
+    """Fable D10 / B9: when the amendment was committed and when the recipe's first JevBench row was written, so
+    "recorded before results" can be checked from the record (UTC, ISO 8601)."""
+    out = {"amendment_committed": None, "first_jevbench_row": None}
+    if amend:
+        r = subprocess.run(["git", "-C", str(ROOT), "log", "--diff-filter=A", "-1", "--format=%cI", "--", amend],
+                           capture_output=True, text=True)
+        out["amendment_committed"] = r.stdout.strip() or None
+    ts = [json.loads(x)["ts"] for j in jevs if (Path(j) / "results.jsonl").exists()
+          for x in open(Path(j) / "results.jsonl") if x.strip()]
+    if ts:
+        out["first_jevbench_row"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(min(ts)))
+    if out["amendment_committed"] and out["first_jevbench_row"]:
+        from datetime import datetime
+        out["amendment_before_results"] = (datetime.fromisoformat(out["amendment_committed"])
+                                           < datetime.fromisoformat(out["first_jevbench_row"].replace("Z", "+00:00")))
+    return out
 
 
 def apply_amendment(gen: list[dict], amend: dict) -> list[dict]:
@@ -497,6 +635,8 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
     if any(x is None for x in base_proxy):
         raise SystemExit("--by-recipe needs a proxy dev score (best.json seeds[].proxy) for every baseline seed")
     base_correct = [json.loads((ROOT / x["proxy"]).read_text()).get("correct") for x in seeds]
+    base_g1 = baseline_gate1_errors(seeds)
+    base_transfer = transfer_readings([ROOT / x["proxy"] for x in seeds], [ROOT / x["jev_run"] for x in seeds])
     rows, judged, passed = [], [], []
     noul: dict[str, list[float | None]] = {}
     correct: dict[str, list[dict | None]] = {}
@@ -564,6 +704,9 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                 res["criteria"]["G1_seed_max"] = seed_max_criterion(res.get("gate1_summary_bs") or [],
                                                                     runs[0]["cand"]["seed_max_error"])
             resolve_rss(res, jevs)
+            label_rss(res, cids)
+            res["floor_report"] = gate1_floor_report(res, base_g1)
+            res["times"] = record_times(getattr(a, "amend", None), jevs)
             verdict = effective(res)
             res["verdict"] = verdict  # Fable B8: the ratchet's own verdict predates the recipe criteria
             res["reason"] = failed_reason(res) if verdict == "FAIL" else ""
@@ -584,6 +727,9 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                                 "baseline_same_items": needle_split([ROOT / x["gate1_preds"] for x in seeds], vis)},
                "injection_recall_by_wording": [s.get("injection", {}).get("recall_by_wording")
                                                for s in res.get("gate1_summary_bs") or []],
+               "floor_report": res.get("floor_report"), "rss_replay": res.get("rss_replay"),
+               "times": res.get("times"), "probe": probe_report(runs),
+               "transfer": transfer_readings([gr / f"proxy/{c}.json" for c in cids], jevs),
                "preds": [str(p) for p in preds], "jev_runs": [str(j) for j in jevs]}
         judged.append(rec)
         if verdict in ("PASS", "PENDING"):
@@ -620,6 +766,7 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
            "amendment": getattr(a, "amendment", None), "contrast_metric": spec and spec["metric"],
            "baseline_contrast_scores": noul.get("baseline"), "baseline_train": base_train,
            "baseline_proxy_split": proxy_split(pitems, base_correct, base_train["blocks"]),
+           "baseline_transfer": base_transfer,
            "baseline_needle_split": needle_split([ROOT / x["gate1_preds"] for x in seeds],
                                                  needle_visible((baseline_cand(seeds) or {}).get("render"))),
            "selection_families_excluded": exclude,

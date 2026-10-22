@@ -206,3 +206,13 @@ def test_unknown_config_values_are_refused():
     with pytest.raises(ValueError, match="schedule"):
         TrainConfig(schedule="cosin")
     TrainConfig(band_gate="gold", schedule="constant")
+
+
+def test_on_epoch_is_called_after_every_epoch(examples):
+    torch.manual_seed(0)
+    exs = sorted(examples, key=lambda e: len(e.rendered.input_ids))[:8]
+    cfg = TrainConfig(epochs=3, step_samples=4, token_budget=1024, eval_every_samples=10**9, fp16=False)
+    calls = []
+    train(MayaZ(tiny_config()), exs, [], cfg, out_dir=None, device="cpu", log=lambda m: None,
+          on_epoch=lambda e, m: calls.append((e, m.training)))
+    assert calls == [(1, True), (2, True), (3, True)]

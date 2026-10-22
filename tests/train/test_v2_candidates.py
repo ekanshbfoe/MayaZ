@@ -55,3 +55,43 @@ def test_item_cap_is_50k_unless_a_dated_engineer_override_raises_it():
                 {"max_items": 40_000, "decided": "x", "by": "engineer"}):
         with pytest.raises(ValueError, match="cap_override"):
             RC.item_cap({"cid": "c", "cap_override": bad})
+
+
+def test_injection_probe_records_every_epoch_and_rollback_restores_the_best_epoch():
+    import json
+
+    from mayaz.model.render import TextEncoder
+    from mayaz.train.data import make_examples
+    items = [json.loads(x) for x in open(ROOT / "tests/fixtures/items.jsonl")]
+    items = [it for it in items if it["type"] == "noul"][:12]
+    torch.manual_seed(0)
+    model = RC.build_model({"seed": 0}, "tiny")
+    ex = make_examples(items, TextEncoder())
+    seen = {}
+
+    def fake_metrics(its, probs):  # epoch 2 is the best; epoch 3 falls 30 pt
+        e = len(seen) + 1
+        seen[e] = {k: v.clone() for k, v in model.state_dict().items()}
+        return {"recall_at_95_benign": {1: .5, 2: .9, 3: .6}[e], "balanced_accuracy": .5, "auroc": .5, "n": len(its)}
+
+    RC.probe_metrics, orig = fake_metrics, RC.probe_metrics
+    try:
+        p = RC.InjectionProbe({"rule": "rollback", "drop": 0.10}, items, ex, "cpu", False, log=lambda m: None)
+        for e in (1, 2, 3):
+            with torch.no_grad():
+                next(model.parameters()).add_(1.0)
+            p(e, model)
+        out = p.finish(model)
+    finally:
+        RC.probe_metrics = orig
+    assert [t["epoch"] for t in out["trace"]] == [1, 2, 3]
+    assert out["rolled_back"] and out["shipped_epoch"] == 2
+    assert _same(model.state_dict(), seen[2])
+
+
+def test_probe_rule_none_never_changes_the_weights():
+    model = RC.build_model({"seed": 0}, "tiny")
+    before = {k: v.clone() for k, v in model.state_dict().items()}
+    p = RC.InjectionProbe({"rule": "none"}, [], [], "cpu", False)
+    p(1, model)
+    assert p.finish(model) == {"rule": "none", "trace": []} and _same(before, model.state_dict())

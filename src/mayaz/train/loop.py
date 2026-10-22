@@ -155,8 +155,9 @@ def save_checkpoint(model, path: Path, **extra) -> None:
 
 
 def train(model, train_ex: list[Example], val_ex: list[Example], cfg: TrainConfig, out_dir: Path | None,
-          device: str = "cpu", max_steps: int | None = None, log=print, on_step=None) -> list[dict]:
-    """on_step(step_loss) is called after every optimizer step; a truthy return ends training early."""
+          device: str = "cpu", max_steps: int | None = None, log=print, on_step=None, on_epoch=None) -> list[dict]:
+    """on_step(step_loss) is called after every optimizer step; a truthy return ends training early.
+    on_epoch(epoch, model) is called after every epoch (the last one cut short by max_steps) with the raw weights."""
     out_dir = Path(out_dir) if out_dir is not None else None
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -233,6 +234,8 @@ def train(model, train_ex: list[Example], val_ex: list[Example], cfg: TrainConfi
                 checkpoint(epoch)
                 while next_eval <= samples:
                     next_eval += cfg.eval_every_samples
+        if on_epoch is not None:
+            on_epoch(epoch, model)
         if max_steps is not None and step >= max_steps:
             break
     if ema is not None:  # the run's result is the averaged weights; the final checkpoint evaluates them

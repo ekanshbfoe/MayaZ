@@ -2,6 +2,7 @@
 import importlib.util
 from pathlib import Path
 
+import pytest
 import torch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -57,41 +58,28 @@ def test_item_cap_is_50k_unless_a_dated_engineer_override_raises_it():
             RC.item_cap({"cid": "c", "cap_override": bad})
 
 
-def test_injection_probe_records_every_epoch_and_rollback_restores_the_best_epoch():
+def test_epoch_trace_records_blocks_and_calib_dev_every_epoch_and_never_changes_the_weights():
     import json
 
     from mayaz.model.render import TextEncoder
     from mayaz.train.data import make_examples
     items = [json.loads(x) for x in open(ROOT / "tests/fixtures/items.jsonl")]
-    items = [it for it in items if it["type"] == "noul"][:12]
+    paws = [{**it, "meta": {"block": "paws"}} for it in items if it["type"] == "noul"]
     torch.manual_seed(0)
     model = RC.build_model({"seed": 0}, "tiny")
-    ex = make_examples(items, TextEncoder())
-    seen = {}
-
-    def fake_metrics(its, probs):  # epoch 2 is the best; epoch 3 falls 30 pt
-        e = len(seen) + 1
-        seen[e] = {k: v.clone() for k, v in model.state_dict().items()}
-        return {"recall_at_95_benign": {1: .5, 2: .9, 3: .6}[e], "balanced_accuracy": .5, "auroc": .5, "n": len(its)}
-
-    RC.probe_metrics, orig = fake_metrics, RC.probe_metrics
-    try:
-        p = RC.InjectionProbe({"rule": "rollback", "drop": 0.10}, items, ex, "cpu", False, log=lambda m: None)
-        for e in (1, 2, 3):
-            with torch.no_grad():
-                next(model.parameters()).add_(1.0)
-            p(e, model)
-        out = p.finish(model)
-    finally:
-        RC.probe_metrics = orig
-    assert [t["epoch"] for t in out["trace"]] == [1, 2, 3]
-    assert out["rolled_back"] and out["shipped_epoch"] == 2
-    assert _same(model.state_dict(), seen[2])
-
-
-def test_probe_rule_none_never_changes_the_weights():
-    model = RC.build_model({"seed": 0}, "tiny")
     before = {k: v.clone() for k, v in model.state_dict().items()}
-    p = RC.InjectionProbe({"rule": "none"}, [], [], "cpu", False)
-    p(1, model)
-    assert p.finish(model) == {"rule": "none", "trace": []} and _same(before, model.state_dict())
+    tok = TextEncoder()
+    t = RC.EpochTrace({"paws": (paws, make_examples(paws, tok))}, make_examples(items[:6], tok), "cpu", False,
+                      log=lambda m: None)
+    for e in (1, 2):
+        t(e, model)
+    out = t.finish()
+    assert [r["epoch"] for r in out["trace"]] == [1, 2] and out["blocks"] == ["paws"]
+    assert out["trace"][0]["paws"]["n"] == len(paws) and 0 <= out["trace"][0]["paws"]["accuracy"] <= 1
+    assert set(out["trace"][0]["calib_dev"]) == {"accuracy", "by_type"}
+    assert model.training and _same(before, model.state_dict())
+
+
+def test_runner_refuses_the_abandoned_probe_key(tmp_path):
+    with pytest.raises(ValueError, match="abandoned"):
+        RC.run_one({"cid": "c", "probe": {"frac": 0.1, "rule": "rollback"}}, [], [], "tiny", tmp_path, "cpu", True)

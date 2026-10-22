@@ -39,7 +39,7 @@ from mayaz.train.aux import template_priors
 from mayaz.train.data import load_items, make_examples
 from mayaz.train.evaluate import evaluate, predict
 from mayaz.train.loop import TrainConfig, save_checkpoint, train
-from mayaz.train.probe import RULES, probe_metrics, rollback_choice, split_probe
+from mayaz.train.probe import probe_metrics, trace_blocks
 
 TIER = "mayaz-17m"
 PARITY_N = 200
@@ -72,38 +72,32 @@ def item_cap(c: dict) -> int:
     return int(o["max_items"])
 
 
-class InjectionProbe:
-    """Per-epoch injection probe on held-out training-pool items and the optional rollback rule (mayaz.train.probe;
-    candidate key "probe": {"frac": 0.1, "rule": "none" | "rollback", "drop": 0.10}). With "rollback" the best-probe
-    epoch's weights are kept on the CPU and restored after training if the rule says so."""
+class EpochTrace:
+    """Per-epoch training trace, recorded only (mayaz.train.probe; Fable post-g17 section 4; candidate key "trace":
+    {"blocks": ["paws", "injection", "applies"], "calib_dev": true}). Nothing is held out and the weights are never
+    changed: the shipped epoch is always the last."""
 
-    def __init__(self, spec: dict, probe_items: list[dict], examples, device: str, fp16: bool, log=print):
-        self.rule, self.drop = spec.get("rule", "none"), float(spec.get("drop", 0.10))
-        if self.rule not in RULES:
-            raise ValueError(f"probe rule {self.rule!r}; expected one of {RULES}")
-        self.items, self.ex, self.device, self.fp16, self.log = probe_items, examples, device, fp16, log
+    def __init__(self, blocks: dict[str, tuple[list[dict], list]], dev, device: str, fp16: bool, log=print):
+        self.blocks, self.dev, self.device, self.fp16, self.log = blocks, dev, device, fp16, log
         self.trace: list[dict] = []
-        self.best: tuple[float, dict] | None = None
 
     def __call__(self, epoch: int, model) -> None:
-        if not self.ex:
-            return
-        m = probe_metrics(self.items, predict(model, self.ex, self.device, fp16=self.fp16))
-        self.trace.append({"epoch": epoch, **m})
-        self.log(f"[probe] epoch={epoch} " + " ".join(f"{k}={v:.4f}" for k, v in m.items() if k != "n"))
-        r = m["recall_at_95_benign"]
-        if self.rule == "rollback" and r == r and (self.best is None or r >= self.best[0]):
-            self.best = (r, {k: v.detach().cpu().clone() for k, v in model.state_dict().items()})
+        row: dict = {"epoch": epoch}
+        for b, (its, ex) in self.blocks.items():
+            probs = predict(model, ex, self.device, fp16=self.fp16)
+            row[b] = {"accuracy": evaluate(ex, probs)["overall"]["accuracy"], "n": len(ex)}
+            if b == "injection":
+                row[b].update({k: v for k, v in probe_metrics(its, probs).items() if k != "n"})
+        if self.dev:
+            v = evaluate(self.dev, predict(model, self.dev, self.device, fp16=self.fp16))
+            row["calib_dev"] = {"accuracy": v["overall"]["accuracy"],
+                                "by_type": {t: r["accuracy"] for t, r in v["by_type"].items()}}
+        self.trace.append(row)
+        self.log(f"[trace] epoch={epoch} " + " ".join(f"{k}={r['accuracy']:.4f}" for k, r in row.items()
+                                                       if isinstance(r, dict)))
 
-    def finish(self, model) -> dict:
-        out = {"rule": self.rule, "trace": self.trace}
-        if self.rule == "rollback":
-            choice = rollback_choice(self.trace, self.drop)
-            if choice["rolled_back"] and self.best is not None:
-                model.load_state_dict(self.best[1])
-            out.update(choice)
-        self.best = None
-        return out
+    def finish(self) -> dict:
+        return {"blocks": sorted(self.blocks), "calib_dev": self.dev is not None, "trace": self.trace}
 
 
 def run_one(c: dict, train_items: list[dict], dev_items: list[dict], backbone: str, out: Path, device: str,
@@ -122,21 +116,21 @@ def run_one(c: dict, train_items: list[dict], dev_items: list[dict], backbone: s
     check_trainable(train_items)  # P10: the licence gate holds for every training path, not only the builder
     fp16 = tcfg.fp16 and device.startswith("cuda")
     log = lambda m: print(f"[{cid}] {m}", flush=True)  # noqa: E731
-    probe, probe_info = None, None
-    if c.get("probe"):  # Fable post-g16 D1: hold the probe groups out, score them every epoch
-        if tcfg.ema_frac:
-            raise ValueError(f"{cid}: the probe rule reads raw weights; it cannot be combined with EMA")
-        train_items, probe_items, probe_info = split_probe(train_items, float(c["probe"].get("frac", 0.10)))
-        if smoke:
-            probe_items = probe_items[:64]
-        probe = InjectionProbe(c["probe"], probe_items, make_examples(probe_items, tok, rcfg), device, fp16, log)
+    if c.get("probe"):  # Fable post-g17 G17-1: the held-out probe and the rollback rule are abandoned
+        raise ValueError(f"{cid}: the \"probe\" key (held-out probe, rollback) was abandoned after g17; use \"trace\"")
     items = train_items[:2000] if smoke else train_items
     priors = template_priors(items) if tcfg.la_tau else None
     tr, dev = make_examples(items, tok, rcfg, priors), make_examples(dev_items, tok, rcfg)
+    trace = None
+    if c.get("trace"):  # per-epoch fit trace on the training file's own blocks and calib-dev, recorded only
+        if tcfg.ema_frac:
+            raise ValueError(f"{cid}: the trace reads raw weights; it cannot be combined with EMA")
+        t = c["trace"]
+        blocks = trace_blocks(train_items, t.get("blocks", ["paws", "injection", "applies"]), 64 if smoke else None)
+        trace = EpochTrace({b: (v, make_examples(v, tok, rcfg)) for b, v in blocks.items()},
+                           (dev[:64] if smoke else dev) if t.get("calib_dev", True) else None, device, fp16, log)
     model = build_model(c, backbone)  # Step 0: pretrained Ettin (or tiny for local checks), fresh head
-    hist = train(model, tr, [], tcfg, None, device, max_steps=30 if smoke else None, log=log, on_epoch=probe)
-    if probe is not None:
-        probe_info = {"split": probe_info, **probe.finish(model)}
+    hist = train(model, tr, [], tcfg, None, device, max_steps=30 if smoke else None, log=log, on_epoch=trace)
     probs = predict(model, dev, device, fp16=fp16)
     val = evaluate(dev, probs)
     save_checkpoint(model, d / "ckpt.pt", render=rcfg.to_dict(), cand=c)
@@ -171,7 +165,8 @@ def run_one(c: dict, train_items: list[dict], dev_items: list[dict], backbone: s
     summary = {"cid": cid, "cand": c, "train_config": asdict(tcfg), "render": rcfg.to_dict(), "smoke": smoke,
                "train_items": len(tr), "templates_with_prior": len(priors or {}), "steps": hist[-1]["step"],
                "samples": hist[-1]["samples"], "calib_dev": val["overall"],
-               "calib_dev_by_type": val.get("by_type"), "parity": parity, "probe": probe_info,
+               "calib_dev_by_type": val.get("by_type"), "parity": parity,
+               "trace": trace.finish() if trace is not None else None,
                "status": "ok" if ok else "export_failed", "train_s": round(t_train), "total_s": round(time.time() - t0)}
     (d / "train_summary.json").write_text(json.dumps(summary, indent=1, default=float))
     del model, sess

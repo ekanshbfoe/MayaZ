@@ -445,3 +445,11 @@ def test_probe_report_and_record_times(tmp_path):
     t = J.record_times("research/v2-17m/generations/g16.amend.json", [run])
     assert t["first_jevbench_row"] == "2026-09-21T14:13:20Z"
     assert t["amendment_committed"] is None or t["amendment_committed"].startswith("2026-10-")
+
+
+def test_two_recipes_that_differ_only_in_the_probe_rule_stay_apart():
+    def run(cid, rule):
+        return {"cid": cid, "status": "ok", "cand": {"recipe": f"r_{rule}", "train_file": "t.jsonl",
+                                                       "probe": {"frac": 0.1, "rule": rule}}}
+    g = J.group_recipes([run("a", "none"), run("b", "rollback"), run("c", "none")])
+    assert {k: [x["cid"] for x in v] for k, v in g.items()} == {"r_none": ["a", "c"], "r_rollback": ["b"]}

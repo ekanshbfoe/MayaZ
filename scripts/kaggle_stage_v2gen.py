@@ -91,8 +91,8 @@ def main() -> None:
     by_recipe = all(c.get("recipe") for c in cands)
     seen: dict[str, str] = {}
     for c in cands:  # P2: the kernel groups by recipe name, the judge by (name, config); they must agree
-        key = json.dumps({k: c.get(k, {} if k != "train_file" else None) for k in ("train_file", "train", "render")},
-                         sort_keys=True)
+        key = json.dumps({k: c.get(k, {} if k not in ("train_file", "probe") else None)
+                          for k in ("train_file", "train", "render", "probe")}, sort_keys=True)
         if c.get("recipe") and seen.setdefault(c["recipe"], key) != key:
             raise SystemExit(f"recipe {c['recipe']!r} names more than one config")
     if by_recipe and len(best.get("seeds") or []) < 2:

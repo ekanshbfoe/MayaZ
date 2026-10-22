@@ -79,9 +79,10 @@ def valid_weight(p: Path) -> bool:
 
 
 def recipe_key(cand: dict) -> str:
-    """A candidate's recipe without its seed: data file, training config and render config."""
+    """A candidate's recipe without its seed: data file, training, render and probe config (the probe's rule
+    changes the shipped weights, g17)."""
     return json.dumps({"train_file": cand.get("train_file"), "train": cand.get("train", {}),
-                       "render": cand.get("render", {})}, sort_keys=True)
+                       "render": cand.get("render", {}), "probe": cand.get("probe")}, sort_keys=True)
 
 
 def jev_rule() -> str:

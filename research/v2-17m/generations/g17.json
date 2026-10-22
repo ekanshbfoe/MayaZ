@@ -1,0 +1,258 @@
+[
+ {
+  "cid": "g17-replicate-s4",
+  "seed": 4,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "probe": {
+   "frac": 0.1,
+   "rule": "none",
+   "drop": 0.1
+  },
+  "recipe": "replicate",
+  "arm": {
+   "recipe": "replicate",
+   "seed": 4
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen D'' arm 1 (stability, Fable post-g16 D1; engineer decision 2026-10-22): g16's recipe on new seeds - train_r7_needle byte-identical, 512 positions head-only, plain M1, head_seed 0 - plus the training-side injection probe (10 % of the injection block's groups held out, 218 probe items, scored every epoch; recorded, never acted on). Replicates the g16 needle reading and traces the injection collapse",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g17-probe_ckpt-s4",
+  "seed": 4,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "probe": {
+   "frac": 0.1,
+   "rule": "rollback",
+   "drop": 0.1
+  },
+  "recipe": "probe_ckpt",
+  "arm": {
+   "recipe": "probe_ckpt",
+   "seed": 4
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen D'' arm 2 (stability, Fable post-g16 D1; engineer decision 2026-10-22): arm 1 plus the pre-registered checkpoint rule - ship the last epoch unless its probe recall at 95 % benign pass fell more than 10 pt below the best epoch's, then ship the best (latest of ties); applied blindly to every seed, selection on training-pool items only",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g17-probe_ckpt-s5",
+  "seed": 5,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "probe": {
+   "frac": 0.1,
+   "rule": "rollback",
+   "drop": 0.1
+  },
+  "recipe": "probe_ckpt",
+  "arm": {
+   "recipe": "probe_ckpt",
+   "seed": 5
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen D'' arm 2 (stability, Fable post-g16 D1; engineer decision 2026-10-22): arm 1 plus the pre-registered checkpoint rule - ship the last epoch unless its probe recall at 95 % benign pass fell more than 10 pt below the best epoch's, then ship the best (latest of ties); applied blindly to every seed, selection on training-pool items only",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g17-replicate-s5",
+  "seed": 5,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "probe": {
+   "frac": 0.1,
+   "rule": "none",
+   "drop": 0.1
+  },
+  "recipe": "replicate",
+  "arm": {
+   "recipe": "replicate",
+   "seed": 5
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen D'' arm 1 (stability, Fable post-g16 D1; engineer decision 2026-10-22): g16's recipe on new seeds - train_r7_needle byte-identical, 512 positions head-only, plain M1, head_seed 0 - plus the training-side injection probe (10 % of the injection block's groups held out, 218 probe items, scored every epoch; recorded, never acted on). Replicates the g16 needle reading and traces the injection collapse",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g17-replicate-s6",
+  "seed": 6,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "probe": {
+   "frac": 0.1,
+   "rule": "none",
+   "drop": 0.1
+  },
+  "recipe": "replicate",
+  "arm": {
+   "recipe": "replicate",
+   "seed": 6
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen D'' arm 1 (stability, Fable post-g16 D1; engineer decision 2026-10-22): g16's recipe on new seeds - train_r7_needle byte-identical, 512 positions head-only, plain M1, head_seed 0 - plus the training-side injection probe (10 % of the injection block's groups held out, 218 probe items, scored every epoch; recorded, never acted on). Replicates the g16 needle reading and traces the injection collapse",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g17-probe_ckpt-s6",
+  "seed": 6,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "probe": {
+   "frac": 0.1,
+   "rule": "rollback",
+   "drop": 0.1
+  },
+  "recipe": "probe_ckpt",
+  "arm": {
+   "recipe": "probe_ckpt",
+   "seed": 6
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen D'' arm 2 (stability, Fable post-g16 D1; engineer decision 2026-10-22): arm 1 plus the pre-registered checkpoint rule - ship the last epoch unless its probe recall at 95 % benign pass fell more than 10 pt below the best epoch's, then ship the best (latest of ties); applied blindly to every seed, selection on training-pool items only",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g17-probe_ckpt-s7",
+  "seed": 7,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "probe": {
+   "frac": 0.1,
+   "rule": "rollback",
+   "drop": 0.1
+  },
+  "recipe": "probe_ckpt",
+  "arm": {
+   "recipe": "probe_ckpt",
+   "seed": 7
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen D'' arm 2 (stability, Fable post-g16 D1; engineer decision 2026-10-22): arm 1 plus the pre-registered checkpoint rule - ship the last epoch unless its probe recall at 95 % benign pass fell more than 10 pt below the best epoch's, then ship the best (latest of ties); applied blindly to every seed, selection on training-pool items only",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g17-replicate-s7",
+  "seed": 7,
+  "head_seed": 0,
+  "train_file": "train_r7_needle.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "band_gate": "gold"
+  },
+  "render": {},
+  "probe": {
+   "frac": 0.1,
+   "rule": "none",
+   "drop": 0.1
+  },
+  "recipe": "replicate",
+  "arm": {
+   "recipe": "replicate",
+   "seed": 7
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen D'' arm 1 (stability, Fable post-g16 D1; engineer decision 2026-10-22): g16's recipe on new seeds - train_r7_needle byte-identical, 512 positions head-only, plain M1, head_seed 0 - plus the training-side injection probe (10 % of the injection block's groups held out, 218 probe items, scored every epoch; recorded, never acted on). Replicates the g16 needle reading and traces the injection collapse",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ }
+]

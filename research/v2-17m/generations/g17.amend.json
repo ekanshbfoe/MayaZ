@@ -1,0 +1,40 @@
+{
+ "decided": "2026-10-22",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "reason": "g17 promotion rule (Fable post-g16 audit, engineer decision 2026-10-22: stability generation, data unchanged), recorded before dispatch. Two recipes on train_r7_needle byte-identical, seeds 4-7, head_seed 0, 512 positions head-only, plain M1; both hold out 10 % of the injection block's groups (113 of 1,129 groups, 218 probe items, 329 items kept out of training in all, the same split for every run) and score that probe after every epoch. replicate ships the last epoch; probe_ckpt ships the last epoch unless its probe recall at 95 % benign pass fell more than 10 pt below its best epoch's, then the best (latest of ties). Each recipe is judged against g10-m1 under g16's rule, unchanged: every no-regression criterion of the locked ratchet (Gate 1 others, order, JevBench no-regression and the JevBench anchor - the recipe mean not below the best-ever mean, item-paired, lower bound above -3 pt; JevBench never chooses between recipes), calib-dev and the proxy selection score within their pooled seed floors, RSS on the JevBench path, AND no seed above .40 Gate 1 injection error, AND the locked needle target (delta < -floor and CI upper < 0) - which the replicate must clear on its own seeds. If both pass, the default pick (proxy dev half A, then calib-dev) chooses. Reported, never deciding: the visible / hidden needle split, the yes/no dev contrast, the baseline-only floors (D4), the server replay (D6), the probe traces, the transfer readings. Pre-registered predictions - replicate: visible-needle accuracy >= .60 and hidden <= .33; needle error <= .57; fact on the yes/no set and the proxy within 1 pt of g16's (the BoolQ cost replicates); 0-2 of 4 seeds above .40 injection error (the series' rate), a collapsed seed's probe trace read, not acted on. probe_ckpt: 0 of 4 seeds above .40 and every other Gate 1 slice within its floor of the replicate; falsified if a seed is collapsed at every epoch (a basin), which sends the next generation to the block's benign negatives, not the schedule. Transfer (D2): no gain over g14 beyond seed noise on the proxy's multi_hop_long and extraction families or on JevBench items over 400 input tokens - the needle target is in-distribution for data-side recipes from g16 on. Stop rule: if probe_ckpt still collapses a seed on Gate 1 injection whose probe trace was flat and high, the Gate 1 slice measures what the block does not contain (unseen wordings, long benign documents) and the remedy is data. Known confounds accepted: the 329 held-out items (0.6 %) are shared by both arms and read against g16; the injection rule is the absolute .40 bound as in g16 (g14 was judged under the yardstick-inherited allowance, Fable D10b). These are the 11th and 12th recipes judged against g10-m1.",
+ "targets": [
+  "needle"
+ ],
+ "judge": true,
+ "seed_max_error": {
+  "injection": 0.4
+ },
+ "contrast": {
+  "metric": "yesno_dev_bal_acc",
+  "over": [
+   "baseline"
+  ],
+  "decides": false
+ },
+ "predictions": {
+  "replicate": {
+   "needle_visible_acc_min": 0.6,
+   "needle_hidden_acc_max": 0.33,
+   "needle_error_max": 0.57,
+   "fact_within_pt_of_g16": 1.0,
+   "injection_collapses_of_4": [
+    0,
+    2
+   ]
+  },
+  "probe_ckpt": {
+   "injection_collapses_of_4": [
+    0,
+    0
+   ],
+   "other_slices": "within the floor of replicate"
+  },
+  "transfer": "no gain over g14 beyond seed noise on multi_hop_long, extraction, JevBench > 400 input tokens"
+ }
+}

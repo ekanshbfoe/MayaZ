@@ -8,6 +8,10 @@
 - Group terms over items that share `cgroup` in one micro-batch and have the same option keys: equal gold ->
   symmetric KL between their distributions (paraphrase / noise / reordering consistency); different gold ->
   hinge margin on each item's log p(own gold) - log p(other's gold) (minimal pairs, negation edits, swaps).
+- Pair contrast (g19): for two items of one cgroup with different gold, a ranking hinge across the pair - item i's
+  log-odds of its gold over the partner's gold must exceed item j's by `margin`. A shift both items share cancels,
+  so the gradient follows only what differs between the two inputs (for PAWS: the word order). The hinge above is a
+  per-item margin for two-option items (Fable post-g18 G18-3); this term is the cross-item one.
 """
 from __future__ import annotations
 
@@ -87,3 +91,27 @@ def group_terms(logits: torch.Tensor, opt_mask: torch.Tensor, gold: torch.Tensor
                     gi, gj = int(gold[i]), int(gold[j])
                     hinge = hinge + torch.relu(margin - (li[gi] - li[gj])) + torch.relu(margin - (lj[gj] - lj[gi]))
     return kl, hinge, n
+
+
+def pair_contrast(logits: torch.Tensor, opt_mask: torch.Tensor, gold: torch.Tensor, keys: list[tuple],
+                  cgroups: list[str | None], margin: float = 2.0, prefix: str = "") -> tuple[torch.Tensor, int]:
+    """(sum over disagreeing pairs of one cgroup starting with `prefix` of relu(margin - [d_i - d_j]), pairs), with
+    d_x = log p_x(gold_i) - log p_x(gold_j): item i must prefer its own gold over j's more than item j does."""
+    logp = torch.log_softmax(logits.float().masked_fill(~opt_mask, -1e4), -1)
+    by = defaultdict(list)
+    for i, g in enumerate(cgroups):
+        if g is not None and g.startswith(prefix):
+            by[g].append(i)
+    loss = logits.new_zeros((), dtype=torch.float32)
+    n = 0
+    for idx in by.values():
+        for a in range(len(idx)):
+            for b in range(a + 1, len(idx)):
+                i, j = idx[a], idx[b]
+                if keys[i] != keys[j] or gold[i] == gold[j]:
+                    continue
+                gi, gj = int(gold[i]), int(gold[j])
+                d = (logp[i, gi] - logp[i, gj]) - (logp[j, gi] - logp[j, gj])
+                loss = loss + torch.relu(margin - d)
+                n += 1
+    return loss, n

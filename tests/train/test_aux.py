@@ -88,3 +88,31 @@ def test_band_penalty_gold_gate_ignores_hedged_soft_targets():
     assert band_penalty(logits, hedged_target, yes).item() == 0.0  # target gate: switched off (R9)
     assert band_penalty(logits, hedged_target, yes, gate="gold").item() > 0.0  # gold gate: still penalised
     assert band_penalty(logits, hedged_target, torch.tensor([-1]), gate="gold").item() == 0.0  # not yes/no
+
+
+def test_pair_contrast_ranks_the_two_partners_and_ignores_a_shared_shift():
+    from mayaz.train.aux import pair_contrast
+    mask = torch.ones(2, 2, dtype=torch.bool)
+    keys = [("true", "false")] * 2
+    gold = torch.tensor([0, 1])  # item 0 is the paraphrase, item 1 its scrambled partner
+    apart = torch.tensor([[2.0, -2.0], [-2.0, 2.0]])  # log-odds +4 vs -4: gap 8 >= margin
+    loss, n = pair_contrast(apart, mask, gold, keys, ["paws|a", "paws|a"], margin=2.0)
+    assert n == 1 and loss.item() == 0.0
+    both_yes = torch.tensor([[3.0, 0.0], [2.5, 0.0]])  # both say yes; the paraphrase only a little more
+    loss, _ = pair_contrast(both_yes, mask, gold, keys, ["paws|a", "paws|a"], margin=2.0)
+    assert abs(loss.item() - 1.5) < 1e-5  # gap .5 short of 2
+    shifted = both_yes + torch.tensor([[0.0, -5.0], [0.0, -5.0]])  # the same shift on both items
+    assert abs(pair_contrast(shifted, mask, gold, keys, ["paws|a", "paws|a"], margin=2.0)[0].item() - 1.5) < 1e-5
+    x = both_yes.clone().requires_grad_(True)
+    pair_contrast(x, mask, gold, keys, ["paws|a", "paws|a"], margin=2.0)[0].backward()
+    assert torch.allclose(x.grad[0], -x.grad[1])  # the gradient is the difference direction only
+
+
+def test_pair_contrast_only_on_the_prefix_and_on_disagreeing_pairs():
+    from mayaz.train.aux import pair_contrast
+    mask = torch.ones(2, 2, dtype=torch.bool)
+    keys = [("true", "false")] * 2
+    z = torch.tensor([[1.0, 0.0], [1.0, 0.0]])
+    assert pair_contrast(z, mask, torch.tensor([0, 1]), keys, ["inj|a", "inj|a"], 2.0, prefix="paws|")[1] == 0
+    assert pair_contrast(z, mask, torch.tensor([0, 0]), keys, ["paws|a", "paws|a"], 2.0)[1] == 0
+    assert pair_contrast(z, mask, torch.tensor([0, 1]), keys, ["paws|a", "paws|b"], 2.0)[1] == 0

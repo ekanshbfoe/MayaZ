@@ -12,7 +12,7 @@ from pathlib import Path
 
 import torch
 
-from mayaz.train.aux import band_penalty, group_terms
+from mayaz.train.aux import band_penalty, group_terms, pair_contrast
 from mayaz.train.data import Example, consistency_units, plan_epoch, to_batch
 from mayaz.train.evaluate import MODEL_KEYS, evaluate, predict
 from mayaz.train.loss import soft_cross_entropy
@@ -40,6 +40,9 @@ class TrainConfig:
     consist_weight: float = 0.0  # symmetric KL between agreeing items of one cgroup
     margin_weight: float = 0.0  # hinge margin between disagreeing items of one cgroup
     margin: float = 1.0
+    contrast_weight: float = 0.0  # g19: ranking hinge across a disagreeing pair of one cgroup (aux.pair_contrast)
+    contrast_margin: float = 2.0
+    contrast_prefix: str = "paws|"  # only cgroups with this prefix (g19: the PAWS minimal pairs)
     # V2 Phase 0 stability knobs (off = the previous training exactly)
     ema_frac: float = 0.0  # EMA of weights, horizon = this fraction of the run's optimiser steps; 0 = off
     llrd: float = 1.0  # layer-wise lr decay: encoder layer i gets lr_encoder * llrd**(n - 1 - i), embeddings llrd**n
@@ -146,6 +149,10 @@ def aux_loss(logits: torch.Tensor, b: dict, exs: list[Example], epoch: int, cfg:
         kl, hinge, _ = group_terms(logits, mask, b["gold"], [tuple(e.keys) for e in exs], [e.cgroup for e in exs],
                                    cfg.margin)
         loss = loss + cfg.consist_weight * kl + cfg.margin_weight * hinge
+    if cfg.contrast_weight:
+        c, _ = pair_contrast(logits, mask, b["gold"], [tuple(e.keys) for e in exs], [e.cgroup for e in exs],
+                             cfg.contrast_margin, cfg.contrast_prefix)
+        loss = loss + cfg.contrast_weight * c
     return loss
 
 
@@ -164,7 +171,7 @@ def train(model, train_ex: list[Example], val_ex: list[Example], cfg: TrainConfi
     fp16 = cfg.fp16 and device.startswith("cuda")
     model.to(device).train()
     lengths = [len(e.rendered.input_ids) for e in train_ex]
-    grouped = cfg.consist_weight > 0 or cfg.margin_weight > 0
+    grouped = cfg.consist_weight > 0 or cfg.margin_weight > 0 or cfg.contrast_weight > 0
     units = consistency_units(train_ex) if grouped else None
     balance = yes_no_labels(train_ex) if cfg.balance_yes else None
     plans = [plan_epoch(lengths, cfg.step_samples, cfg.token_budget, cfg.seed, ep, units, balance)

@@ -515,3 +515,28 @@ def test_paws_split_reads_the_error_on_each_same_bag_half(tmp_path, monkeypatch)
     r = J.paws_split([pred])
     assert r["same_bag"] == {"n": 4, "error": 0.5, "errors": [0.5]} and r["different_bag"]["error"] == 0.5
     assert J.paws_split([tmp_path / "missing.jsonl"]) is None
+
+
+def _inj(n=40):
+    from mayaz.eval.gate1 import YES
+
+    items = [{"id": f"i{k}", "benchmark": "injection", "group": f"g{k}", "gold": YES if k % 2 else "no",
+              "meta": {"wording": k % 3}} for k in range(n)]
+
+    def preds(sep):  # sep: how far attacks sit above benign items in P(yes)
+        return {it["id"]: {"choice": it["gold"], "probs": {YES: (0.5 + sep if it["gold"] == YES else 0.5)
+                                                          - 0.01 * (k % 7)}} for k, it in enumerate(items)}
+    return items, preds
+
+
+def test_mean_regression_fails_a_recipe_whose_mean_regresses_past_the_baseline_only_floor():
+    items, preds = _inj()
+    base = [preds(0.4)] * 3 + [preds(0.0)]  # g10-m1 has one collapsed seed of four
+    c = J.mean_regression_criterion(items, base, [preds(0.0)] + [preds(0.4)] * 3, ["injection"], n_boot=50)
+    assert c["status"] == "PASS"  # one collapse against the baseline's one: no recipe-level regression
+    c = J.mean_regression_criterion(items, base, [preds(0.4)] * 2 + [preds(-0.1)] * 2, ["injection"], n_boot=50)
+    v = c["slices"]["injection"]
+    assert c["status"] == "FAIL" and v["floor_baseline_only"] == 0.01 and v["ci95"][0] > 0
+    assert "recipe-mean regression injection" in J.failed_reason({"criteria": {"G1_mean_regression": c}})
+    out = J.apply_amendment([{"cid": "x", "cand": {}}], {"mean_regression": {"slices": ["injection"]}})
+    assert out[0]["cand"]["mean_regression"] == {"slices": ["injection"]}

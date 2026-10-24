@@ -139,6 +139,10 @@ def failed_reason(res: dict) -> str:
             parts.append(f"{k} {c['acc_b']:.3f} vs {c['acc_a']:.3f} (needs > {c['threshold']:.3f})")
         elif k in ("rss", "rss_jevbench"):
             parts.append(f"RSS (JevBench path) {c.get('vmhwm_b_mb')} MB")
+        elif k == "G1_mean_regression":
+            parts.append("recipe-mean regression " + ", ".join(
+                f"{sl} {v['delta']:+.3f} > baseline-only floor {v['floor_baseline_only']:.3f} (CI lower "
+                f"{v['ci95'][0]:+.3f})" for sl, v in c["slices"].items() if v["worse"]))
         elif k == "G1_seed_max":
             parts.append("seed max " + ", ".join(f"{s} {e:.3f} > {c['max_error'][s]:.2f}"
                                                  for s, es in c["over"].items() for e in es))
@@ -431,6 +435,26 @@ def file_sha256(p: Path) -> str | None:
     return h.hexdigest()
 
 
+def mean_regression_criterion(items: list[dict], preds_as: list[dict], preds_bs: list[dict], slices: list[str],
+                              n_boot: int = 500) -> dict:
+    """Engineer decision 2026-10-25 (Fable post-g19 G19-2 / G19-4), pre-registered by amendment "mean_regression":
+    per slice, FAIL when the recipe's seed-mean error exceeds the baseline's by more than the floor from the
+    baseline's seeds alone (so the candidate's own collapses cannot widen it, as the pooled floor did in g19) AND
+    the group-bootstrap CI of the delta (the locked recipe_bootstrap on that slice's items) lies above 0. With
+    G1_stability (one collapse of four allowed) it replaces the absolute per-seed bound (G1_seed_max) where an
+    amendment says so."""
+    from mayaz.eval import gate1 as G
+
+    out = {}
+    for s in slices:
+        its = [it for it in items if it["benchmark"] == s]
+        b = G.recipe_bootstrap(its, preds_as, preds_bs, n=n_boot)[s]
+        floor = max(0.01, G.robust_scale([b["errors_a"]]) * float(np.sqrt(1 / b["seeds_a"] + 1 / b["seeds_b"])))
+        out[s] = {**b, "floor_baseline_only": floor, "worse": bool(b["delta"] > floor and b["ci95"][0] > 0)}
+    return {"status": "FAIL" if any(v["worse"] for v in out.values()) else "PASS", "slices": out,
+            "rule": "recipe mean delta > baseline-only seed floor and group-bootstrap CI lower bound > 0"}
+
+
 def seed_max_criterion(summaries: list[dict], max_error: dict[str, float]) -> dict:
     """Fable C7 (pre-registered by amendment "seed_max_error"): no candidate seed above the absolute error bound on
     the named Gate 1 slices, so a collapsed seed in the yardstick is not inherited as an allowance."""
@@ -670,7 +694,8 @@ def record_times(amend: str | None, jevs: list[Path]) -> dict:
 def apply_amendment(gen: list[dict], amend: dict) -> list[dict]:
     """A dated judging amendment recorded before the generation's results exist (e.g. g10: no-regression only, as the
     roadmap gate says): "targets" / "judge" replace every candidate's; the kernel's generation.json is not changed."""
-    keys = {k: amend[k] for k in ("targets", "judge", "contrast", "seed_max_error") if k in amend}
+    keys = {k: amend[k] for k in ("targets", "judge", "contrast", "seed_max_error", "mean_regression")
+                                if k in amend}
     return [{**g, "cand": {**g.get("cand", {}), **keys}} for g in gen]
 
 
@@ -769,6 +794,13 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
             if runs[0]["cand"].get("seed_max_error"):
                 res["criteria"]["G1_seed_max"] = seed_max_criterion(res.get("gate1_summary_bs") or [],
                                                                     runs[0]["cand"]["seed_max_error"])
+            if runs[0]["cand"].get("mean_regression"):
+                g1 = [json.loads(x) for q in sorted((ROOT / "data/gate1/suites").glob("*.jsonl")) for x in open(q)
+                      if x.strip()]
+                load = lambda q: {r["id"]: r for r in map(json.loads, open(q))}  # noqa: E731
+                res["criteria"]["G1_mean_regression"] = mean_regression_criterion(
+                    g1, [load(ROOT / x["gate1_preds"]) for x in seeds], [load(q) for q in preds],
+                    runs[0]["cand"]["mean_regression"]["slices"])
             resolve_rss(res, jevs)
             label_rss(res, cids)
             res["floor_report"] = gate1_floor_report(res, base_g1)

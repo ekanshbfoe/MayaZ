@@ -1,0 +1,135 @@
+"""g19 / engineer decision 2026-10-24 (after the g18 trace): the paired PAWS block - every PAWS item meets its
+minimal-pair partner in training. Runs on a Kaggle CPU kernel only (engineer rule 2026-10-19; kaggle/cpujob, job
+"pawspair").
+
+Usage: python scripts/build_paws_pairs.py --train data/mayaz_v2_17m/train_r7_needle.jsonl --out DIR
+The PAWS block of train_r7_needle samples items one by one (balanced on gold x same-bag-of-words), so meta.cgroup
+(sentence 1) is a singleton for most items and the margin / consistency terms touch about 2 % of the block. This
+rebuild keeps the block's size, yes-rate (.5), item format, targets (smoothed gold, no teacher) and cgroup key, and
+changes only which PAWS-Wiki labeled_final *train* rows are taken: whole minimal pairs - one paraphrase and one
+non-paraphrase of the same sentence 1 - so every PAWS item has an opposite-gold partner in its cgroup and the hinge
+margin acts on the whole block (plan_epoch keeps a cgroup in one micro-batch). Groups holding an r7 PAWS item come
+first and keep that item, so as many r7 items as possible stay; the partner and the remaining pairs are drawn by a
+salted hash. Every other item of the file is byte-identical. Writes DIR/train_r8_pawspair.jsonl,
+DIR/report_train_r8_pawspair.json and DIR/pawspair_manifest.json (aggregates only).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from collections import Counter, defaultdict
+from pathlib import Path
+
+from mayaz.data.v2mix import make_item, smoothed
+from mayaz.diag import benchmarks as B
+
+SALT = "mayaz-v2-pawspair-2026-10"
+PAWS = ("google-research-datasets/paws", "161ece9501cf0a11f3e48bd356eaa82de46d6a09")
+
+
+def cgroup_of(r: dict) -> str:
+    return "paws|" + hashlib.blake2b(r["sentence1"].encode(), digest_size=6).hexdigest()
+
+
+def _rank(key: str, salt: str) -> str:
+    return hashlib.blake2b(f"{salt}|{key}".encode(), digest_size=8).hexdigest()
+
+
+def paws_item(r: dict) -> dict:
+    """The r7 PAWS item format (v2mix.paws_block) with meta.block."""
+    it = B.paws(r)
+    out = make_item(f"v2/{it['id']}", "paws", it["group"], "noul", it["state"], it["question"],
+                    [(o["key"], o["description"]) for o in it["options"]], smoothed(["true", "false"], it["gold"]),
+                    it["gold"], template="paws", cgroup=cgroup_of(r))
+    out["meta"]["block"] = "paws"
+    return out
+
+
+def pick_pairs(rows: list[dict], keep: set[str], n_pairs: int, salt: str = SALT) -> tuple[list[dict], dict]:
+    """n_pairs minimal pairs (one gold-yes, one gold-no row of the same sentence 1), as rows. keep: item ids to keep
+    where their group is eligible (at most one per gold and group; a missing half is drawn)."""
+    groups: dict[str, dict[int, list[dict]]] = defaultdict(lambda: {0: [], 1: []})
+    for r in rows:
+        groups[cgroup_of(r)][int(r["label"])].append(r)
+    eligible = {g: v for g, v in groups.items() if v[0] and v[1]}
+
+    def kept(v):
+        return [r for lab in (1, 0) for r in v[lab] if f"v2/paws/{r['id']}" in keep]
+
+    order = sorted(eligible, key=lambda g: (not kept(eligible[g]), _rank(g, salt)))
+    if len(order) < n_pairs:
+        raise ValueError(f"{len(order)} eligible PAWS groups < {n_pairs} pairs")
+    out, kept_n = [], 0
+    for g in order[:n_pairs]:
+        v, k = eligible[g], kept(eligible[g])
+        pair = {}
+        for lab in (1, 0):  # an r7 item of this gold where there is one, else drawn
+            mine = [r for r in k if int(r["label"]) == lab]
+            pair[lab] = mine[0] if mine else min(v[lab], key=lambda r: _rank(str(r["id"]), salt))
+            kept_n += bool(mine)
+        out += [pair[1], pair[0]]
+    info = {"pairs": n_pairs, "items": len(out), "eligible_groups": len(eligible), "groups": len(groups),
+            "kept_items": kept_n,
+            "same_bag_of_words": dict(Counter(f"{'true' if int(r['label']) else 'false'}|"
+                                              f"{B.paws(r)['meta']['same_bag_of_words']}" for r in out))}
+    return out, info
+
+
+def rebuild(train: list[dict], rows: list[dict], salt: str = SALT) -> tuple[list[dict], dict]:
+    """train with its PAWS block replaced by a paired block of the same size (rounded down to whole pairs)."""
+    old = [it for it in train if it.get("meta", {}).get("block") == "paws"]
+    picked, info = pick_pairs(rows, {it["id"] for it in old}, len(old) // 2, salt)
+    new = [paws_item(r) for r in picked]
+    out = [it for it in train if it.get("meta", {}).get("block") != "paws"] + new
+    cg = Counter(it["meta"]["cgroup"] for it in new)
+    golds = defaultdict(set)
+    for it in new:
+        golds[it["meta"]["cgroup"]].add(it["gold"])
+    info.update({"old_items": len(old), "new_items": len(new),
+                 "yes_rate": sum(it["gold"] == "true" for it in new) / max(1, len(new)),
+                 "cgroup_sizes": dict(Counter(cg.values())),
+                 "cgroups_with_both_golds": sum(len(v) == 2 for v in golds.values()),
+                 "total_items": len(out)})
+    return out, info
+
+
+def _sha(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def main() -> None:
+    import pyarrow.parquet as pq
+    from huggingface_hub import hf_hub_download
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--train", required=True)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    src, out = Path(a.train), Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    train = [json.loads(x) for x in open(src) if x.strip()]
+    pf = hf_hub_download(PAWS[0], "labeled_final/train-00000-of-00001.parquet", repo_type="dataset",
+                         revision=PAWS[1])
+    rows = pq.read_table(pf, columns=["id", "sentence1", "sentence2", "label"]).to_pylist()
+    items, info = rebuild(train, rows)
+    dst = out / "train_r8_pawspair.jsonl"
+    with open(dst, "w") as f:
+        for it in items:
+            f.write(json.dumps(it, ensure_ascii=False) + "\n")
+    report = {"file": dst.name, "sha256": _sha(dst), "built_from": src.name, "built_from_sha256": _sha(src),
+              "by_block": dict(Counter(it["meta"].get("block") for it in items)),
+              "note": "train_r7_needle with its PAWS block rebuilt as minimal pairs of the same size (g19); every "
+                      "other item byte-identical", "paws_pairs": info,
+              "paws_source": {"repo": PAWS[0], "revision": PAWS[1], "split": "labeled_final/train"}}
+    (out / "report_train_r8_pawspair.json").write_text(json.dumps(report, indent=1))
+    (out / "pawspair_manifest.json").write_text(json.dumps({"salt": SALT, **info}, indent=1))
+    print(json.dumps({k: report[k] for k in ("sha256", "by_block")} | {"paws_pairs": info}, indent=1))
+
+
+if __name__ == "__main__":
+    main()

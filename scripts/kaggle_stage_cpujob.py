@@ -127,8 +127,20 @@ def pawspair_job(models: list[str]) -> tuple[dict, set[str]]:
     return {**job, "v2_files": ["calib_dev.jsonl", "train_h3.jsonl", src], "models": {}, "steps": steps}, set()
 
 
+def nodrop_job(models: list[str]) -> tuple[dict, set[str]]:
+    job, _ = yesno_job(models)
+    src = "train_r8_pawspair.jsonl"
+    steps = [{"name": "build_nodrop",
+              "cmd": f"{{PY}} scripts/build_nodrop.py --train data/mayaz_v2_17m/{src} "
+                     "--h3 data/mayaz_v2_17m/train_h3.jsonl --out {WORK}/mix"},
+             {"name": "scan_train_overlap",
+              "cmd": "{PY} scripts/scan_train_overlap.py --train {WORK}/mix/train_r9_nodrop.jsonl --jevbench {JB} "
+                     "--extra yesno_dev={CODE}/yesno --out {WORK}/scan_train_r9_nodrop.json"}]
+    return {**job, "v2_files": ["calib_dev.jsonl", "train_h3.jsonl", src], "models": {}, "steps": steps}, set()
+
+
 JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job, "needle": needle_job,
-        "pawspair": pawspair_job}
+        "pawspair": pawspair_job, "nodrop": nodrop_job}
 
 
 def main() -> None:

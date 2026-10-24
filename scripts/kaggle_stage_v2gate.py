@@ -25,7 +25,7 @@ JEVBENCH_SHA = "7625ecb1b075cfe4d09d34141d353325825eea1d"
 SCRIPTS = ("v2diag_evaluate.py", "jevbench_run.py", "jevbench_report.py", "train.py", "export_onnx.py",
            "fit_temperatures.py", "run_v2_candidates.py", "ratchet.py", "proxy_eval.py", "build_proxy_dev.py",
            "build_yesno_dev.py", "scan_train_overlap.py", "replay_server.py", "build_needle_block.py",
-           "build_paws_pairs.py")
+           "build_paws_pairs.py", "build_nodrop.py")
 
 
 def build_code(out: Path) -> None:

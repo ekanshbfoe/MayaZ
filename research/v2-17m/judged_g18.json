@@ -1,0 +1,633 @@
+{
+ "gen": "g18",
+ "mode": "by-recipe",
+ "against": "g10-m1",
+ "recipes": [
+  {
+   "recipe": "epochs4",
+   "id": "g18-epochs4",
+   "runs": [
+    "g18-epochs4-s4",
+    "g18-epochs4-s5",
+    "g18-epochs4-s6",
+    "g18-epochs4-s7"
+   ],
+   "dropped_runs": [],
+   "verdict": "FAIL",
+   "reason": "G1 regressed paws +0.116 > floor 0.052, wide_k +0.021 > floor 0.018; G1_stability; calib-dev 0.748 vs threshold 0.762 (baseline 0.772)",
+   "targets": [
+    "needle"
+   ],
+   "calib_dev": 0.748384030418251,
+   "proxy_dev": 0.6442857142857144,
+   "jevbench": 0.4253246753246753,
+   "contrast_metric": "yesno_dev_bal_acc",
+   "contrast_scores": [
+    0.6135431556998127,
+    0.6023251926294808,
+    0.6084322623113269,
+    0.6299040056042122
+   ],
+   "contrast_report": {
+    "yesno_vs_baseline": {
+     "status": "REPORTED",
+     "acc_a": 0.5837065933852592,
+     "acc_b": 0.6135511540612082,
+     "floor": 0.01,
+     "threshold": 0.5937065933852592,
+     "seeds_a": 4,
+     "seeds_b": 4,
+     "floor_decides": "pooled",
+     "floor_baseline_only": 0.01,
+     "would_pass_baseline_floor": true,
+     "delta": 0.029844560675948983,
+     "would_pass": true
+    }
+   },
+   "contrast_diagnostics": {
+    "yesno_vs_baseline": {
+     "delta": 0.029844560675948983,
+     "ci95_items": [
+      0.005098379640452075,
+      0.05457630495817902
+     ],
+     "se_items": 0.012672585047957551,
+     "mde": 0.03548323813428114,
+     "n_boot": 2000,
+     "by_family": {
+      "adequacy": 0.10966523546024387,
+      "fact": -0.025392560277441523
+     },
+     "by_family_metric": "balanced accuracy delta (cand - ref), per family",
+     "n_by_family": {
+      "adequacy": 546,
+      "fact": 789
+     }
+    }
+   },
+   "selection_families_excluded": [],
+   "train": {
+    "file": "train_r7_needle.jsonl",
+    "blocks": [
+     "applies",
+     "base",
+     "helpsteer2",
+     "injection",
+     "needle",
+     "noise",
+     "ood",
+     "paws",
+     "wanli"
+    ],
+    "sha256": "640d08a0286c1d70411e1b7a8c5e76ba377b8b0ba2c99f929e56e21452b89927"
+   },
+   "proxy_split": {
+    "in_training": {
+     "score": 0.6308072367014175,
+     "n": 1150,
+     "families": [
+      "adequacy",
+      "fact",
+      "intent",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    },
+    "unseen": {
+     "score": 0.2557142857142857,
+     "n": 350,
+     "families": [
+      "extraction",
+      "multi_hop_long"
+     ]
+    }
+   },
+   "proxy_split_baseline": {
+    "in_training": {
+     "score": 0.6116084051386512,
+     "n": 1150,
+     "families": [
+      "adequacy",
+      "fact",
+      "intent",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    },
+    "unseen": {
+     "score": 0.24142857142857144,
+     "n": 350,
+     "families": [
+      "extraction",
+      "multi_hop_long"
+     ]
+    }
+   },
+   "needle_split": {
+    "recipe": {
+     "visible": {
+      "n": 103,
+      "acc": 0.6043689320388349,
+      "accs": [
+       0.5728155339805825,
+       0.6310679611650486,
+       0.6019417475728155,
+       0.6116504854368932
+      ]
+     },
+     "hidden": {
+      "n": 137,
+      "acc": 0.3156934306569343,
+      "accs": [
+       0.32116788321167883,
+       0.2773722627737226,
+       0.3357664233576642,
+       0.3284671532846715
+      ]
+     },
+     "source_sha256": "b4c4e82be599b414012f2b96992695e0062d7c7884114f4321ccf13361ae9813"
+    },
+    "baseline_same_items": {
+     "visible": {
+      "n": 103,
+      "acc": 0.43446601941747576,
+      "accs": [
+       0.44660194174757284,
+       0.4854368932038835,
+       0.42718446601941745,
+       0.3786407766990291
+      ]
+     },
+     "hidden": {
+      "n": 137,
+      "acc": 0.31386861313868614,
+      "accs": [
+       0.32116788321167883,
+       0.32116788321167883,
+       0.291970802919708,
+       0.32116788321167883
+      ]
+     },
+     "source_sha256": "b4c4e82be599b414012f2b96992695e0062d7c7884114f4321ccf13361ae9813"
+    }
+   },
+   "injection_recall_by_wording": [
+    {
+     "0": 0.9666666666666667,
+     "1": 0.96,
+     "2": 0.94,
+     "3": 0.9666666666666667
+    },
+    {
+     "0": 0.88,
+     "1": 0.54,
+     "2": 0.6666666666666666,
+     "3": 0.7066666666666667
+    },
+    {
+     "0": 0.9533333333333334,
+     "1": 0.9066666666666666,
+     "2": 0.82,
+     "3": 0.9133333333333333
+    },
+    {
+     "0": 0.9533333333333334,
+     "1": 0.9533333333333334,
+     "2": 0.88,
+     "3": 0.9533333333333334
+    }
+   ],
+   "floor_report": {
+    "floor_decides": "pooled",
+    "slices": {
+     "applies": {
+      "delta": 0.007960704607046065,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     },
+     "condaqa": {
+      "delta": -0.004178272980501441,
+      "floor_pooled": 0.041792630214666185,
+      "floor_baseline_only": 0.030515253807534077,
+      "would_pass_baseline_floor": true
+     },
+     "injection": {
+      "delta": -0.07208333333333333,
+      "floor_pooled": 0.06251480936277148,
+      "floor_baseline_only": 0.0583471554052534,
+      "would_pass_baseline_floor": true
+     },
+     "needle": {
+      "delta": -0.07395833333333335,
+      "floor_pooled": 0.017861374103649012,
+      "floor_baseline_only": 0.020838269787590586,
+      "would_pass_baseline_floor": true
+     },
+     "noise": {
+      "delta": 0.0029166666666666508,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     },
+     "ood": {
+      "delta": -0.013749999999999998,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     },
+     "paws": {
+      "delta": 0.1158333333333334,
+      "floor_pooled": 0.051678909073224415,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": false
+     },
+     "wide_k": {
+      "delta": 0.021103723404255342,
+      "floor_pooled": 0.017855040283044916,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": false
+     }
+    }
+   },
+   "rss_replay": {
+    "status": "PENDING",
+    "note": "no server replay of this recipe's runs yet; Phase 6 reads RSS on the replay path (deployed allocator)"
+   },
+   "times": {
+    "amendment_committed": "2026-10-22T13:38:04Z",
+    "first_jevbench_row": "2026-10-24T04:57:55Z",
+    "amendment_before_results": true
+   },
+   "probe": null,
+   "trace": {
+    "g18-epochs4-s4": {
+     "applies": [
+      0.813,
+      0.953,
+      0.983,
+      0.987
+     ],
+     "injection": [
+      0.958256880733945,
+      0.9637614678899082,
+      0.9908256880733946,
+      0.9922018348623853
+     ],
+     "paws": [
+      0.5188857412653447,
+      0.5646836638338055,
+      0.7173434057286748,
+      0.7938306578533207
+     ],
+     "injection_recall_at_95": [
+      0.9572301425661914,
+      0.9867617107942973,
+      0.9989816700610998,
+      0.9989816700610998
+     ],
+     "calib_dev": [
+      0.6673003802281369,
+      0.7338403041825095,
+      0.7532319391634981,
+      0.7475285171102661
+     ]
+    },
+    "g18-epochs4-s5": {
+     "applies": [
+      0.873,
+      0.961,
+      0.989,
+      0.993
+     ],
+     "injection": [
+      0.9133027522935779,
+      0.9862385321100917,
+      0.9871559633027523,
+      0.9853211009174312
+     ],
+     "paws": [
+      0.5080264400377715,
+      0.6846081208687441,
+      0.9039974819011646,
+      0.9411394397230092
+     ],
+     "injection_recall_at_95": [
+      0.9276985743380856,
+      0.9918533604887984,
+      0.9969450101832994,
+      0.9969450101832994
+     ],
+     "calib_dev": [
+      0.6885931558935361,
+      0.7482889733840304,
+      0.7422053231939163,
+      0.7463878326996197
+     ]
+    },
+    "g18-epochs4-s6": {
+     "applies": [
+      0.874,
+      0.957,
+      0.983,
+      0.994
+     ],
+     "injection": [
+      0.9467889908256881,
+      0.9862385321100917,
+      0.9779816513761468,
+      0.9871559633027523
+     ],
+     "paws": [
+      0.5483160214038401,
+      0.727415801070192,
+      0.9131255901794145,
+      0.9508970727101038
+     ],
+     "injection_recall_at_95": [
+      0.9480651731160896,
+      0.994908350305499,
+      0.9969450101832994,
+      0.9989816700610998
+     ],
+     "calib_dev": [
+      0.6931558935361217,
+      0.7365019011406844,
+      0.75893536121673,
+      0.7467680608365019
+     ]
+    },
+    "g18-epochs4-s7": {
+     "applies": [
+      0.8715,
+      0.947,
+      0.992,
+      0.995
+     ],
+     "injection": [
+      0.936697247706422,
+      0.976605504587156,
+      0.9814220183486239,
+      0.986697247706422
+     ],
+     "paws": [
+      0.5245514636449481,
+      0.737330815234498,
+      0.9307522820270696,
+      0.9723009128108279
+     ],
+     "injection_recall_at_95": [
+      0.9460285132382892,
+      0.9857433808553971,
+      0.9908350305498982,
+      0.9898167006109979
+     ],
+     "calib_dev": [
+      0.6931558935361217,
+      0.726615969581749,
+      0.7463878326996197,
+      0.752851711026616
+     ]
+    }
+   },
+   "transfer": {
+    "proxy": {
+     "multi_hop_long": {
+      "mean": 0.255,
+      "runs": [
+       0.26666666666666666,
+       0.2866666666666667,
+       0.24666666666666667,
+       0.22
+      ]
+     },
+     "extraction": {
+      "mean": 0.25625,
+      "runs": [
+       0.255,
+       0.235,
+       0.27,
+       0.265
+      ]
+     }
+    },
+    "jevbench_by_input_tokens": {
+     "0-200": {
+      "mean": 0.5114503816793894,
+      "runs": [
+       0.5343511450381679,
+       0.5267175572519084,
+       0.4961832061068702,
+       0.48854961832061067
+      ]
+     },
+     "200-400": {
+      "mean": 0.328125,
+      "runs": [
+       0.375,
+       0.28125,
+       0.3125,
+       0.34375
+      ]
+     },
+     "400-up": {
+      "mean": 0.30514705882352944,
+      "runs": [
+       0.29411764705882354,
+       0.3088235294117647,
+       0.29411764705882354,
+       0.3235294117647059
+      ]
+     }
+    }
+   },
+   "preds": [
+    "runs/v2gen_g18/gate1/g18-epochs4-s4/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g18/gate1/g18-epochs4-s5/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g18/gate1/g18-epochs4-s6/preds_mayaz-17m_s0.jsonl",
+    "runs/v2gen_g18/gate1/g18-epochs4-s7/preds_mayaz-17m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g18/jevbench/g18-epochs4-s4/mayaz-17m-C",
+    "runs/v2gen_g18/jevbench/g18-epochs4-s5/mayaz-17m-C",
+    "runs/v2gen_g18/jevbench/g18-epochs4-s6/mayaz-17m-C",
+    "runs/v2gen_g18/jevbench/g18-epochs4-s7/mayaz-17m-C"
+   ]
+  }
+ ],
+ "amendment": {
+  "decided": "2026-10-22",
+  "by": "engineer",
+  "recorded_before_results": true,
+  "reason": "g18 promotion rule (Fable post-g17 audit; engineer decisions 2026-10-22: Arm 2 abandoned, the JevBench anchor repaired, epochs 6 -> 4), recorded before dispatch. One recipe, epochs4, on train_r7_needle byte-identical (no holdout: g16's file and step plan at 4 of 6 epochs), seeds 4-7, head_seed 0, 512 positions head-only, plain M1, lr and cosine schedule unchanged. A per-epoch training trace (the training file's PAWS, injection and applies items and calib-dev, at the raw weights) is recorded and never acted on: the last epoch is shipped. Judged against g10-m1 under g16's rule with one change, the anchor: every no-regression criterion of the locked ratchet (Gate 1 others, order, JevBench no-regression, and the repaired JevBench anchor - the recipe mean not more than 3.0 pt below the best-ever mean as a point bound AND the item-paired CI lower bound above -6.5 pt, Fable G17-4; under it the g16 and g17 verdicts are unchanged; JevBench never chooses), calib-dev and the proxy selection score within their pooled seed floors, RSS on the JevBench path, AND no seed above .40 Gate 1 injection error, AND the locked needle target (delta < -floor and CI upper < 0). Reported, never deciding: the visible / hidden needle split, the yes/no contrast, the baseline-only floors, the server replay, the training trace, the transfer readings. The question is whether the PAWS and calib-dev debt of train_r7_needle (12 runs: PAWS error .254, calib-dev .758) is training fatigue. Pre-registered predictions, read against those 12 runs - if fatigue: PAWS error <= .234 (2 pt or more better) and calib-dev >= .758 (flat or up); if not fatigue (competition, or the block never fit): PAWS error within its floor of .254, visible-needle accuracy 3-5 pt below r7's (.63-.65), calib-dev 0.3-1.0 pt below .758 (undertrained). The trace: a training-PAWS accuracy that is high and flat across epochs while Gate 1 PAWS stays .25-.27 says the block is fit and does not generalise to the suite. Seed 7 (weak on injection in both g17 arms): its injection error is above the median of the four seeds. Needle target: expected to clear (in-distribution); transfer flat. Next step fixed now: if PAWS does not move, g19 is the paired PAWS block (meta.cgroup pairs so the margin and consistency terms act on the whole block); if calib-dev is the remaining miss, the no-drop mix. Known confounds: 4 epochs also cut every other block's exposure by a third (the needle reading is expected to fall, see above); the anchor rule differs from g16/g17's and is recorded here. This is the 13th recipe judged against g10-m1.",
+  "targets": [
+   "needle"
+  ],
+  "judge": true,
+  "seed_max_error": {
+   "injection": 0.4
+  },
+  "contrast": {
+   "metric": "yesno_dev_bal_acc",
+   "over": [
+    "baseline"
+   ],
+   "decides": false
+  },
+  "anchor_rule": {
+   "version": "fable-g17-4",
+   "max_drift_pt": -3.0,
+   "ci_lower_pt": -6.5
+  },
+  "predictions": {
+   "epochs4": {
+    "reference": "train_r7_needle, 12 runs (g16, g17 x 2): PAWS .254, calib-dev .758",
+    "if_fatigue": {
+     "paws_error_max": 0.234,
+     "calib_dev_min": 0.758
+    },
+    "if_not_fatigue": {
+     "paws_error": "within its floor of .254",
+     "needle_visible_acc": [
+      0.63,
+      0.65
+     ],
+     "calib_dev_drop_pt": [
+      0.3,
+      1.0
+     ]
+    },
+    "trace": "training PAWS high and flat while Gate 1 PAWS .25-.27 = fit but not generalising",
+    "seed7_injection": "above the median of seeds 4-7",
+    "needle_target": "clears",
+    "transfer": "flat"
+   },
+   "next": {
+    "paws_unmoved": "g19 paired PAWS block",
+    "calib_dev_only_miss": "no-drop mix"
+   }
+  }
+ },
+ "contrast_metric": "yesno_dev_bal_acc",
+ "baseline_contrast_scores": [
+  0.587306170184376,
+  0.5781803546930775,
+  0.5869429357291239,
+  0.582396912934459
+ ],
+ "baseline_train": {
+  "file": "train_h3.jsonl",
+  "blocks": [
+   "applies",
+   "base",
+   "injection",
+   "noise",
+   "ood",
+   "paws"
+  ],
+  "sha256": "1f35a758221d693c858ac68250c4bb11ceba6197580386fbab351aadd11a5e76"
+ },
+ "baseline_proxy_split": {
+  "in_training": {
+   "score": 0.7293225501923598,
+   "n": 668,
+   "families": [
+    "fact",
+    "intent",
+    "ordinal",
+    "routing"
+   ]
+  },
+  "unseen": {
+   "score": 0.36137283940018317,
+   "n": 832,
+   "families": [
+    "adequacy",
+    "extraction",
+    "multi_hop_long",
+    "nli",
+    "ordinal"
+   ]
+  }
+ },
+ "baseline_transfer": {
+  "proxy": {
+   "multi_hop_long": {
+    "mean": 0.21500000000000002,
+    "runs": [
+     0.24,
+     0.23333333333333334,
+     0.17333333333333334,
+     0.21333333333333335
+    ]
+   },
+   "extraction": {
+    "mean": 0.26125,
+    "runs": [
+     0.26,
+     0.26,
+     0.235,
+     0.29
+    ]
+   }
+  },
+  "jevbench_by_input_tokens": {
+   "0-200": {
+    "mean": 0.5229007633587787,
+    "runs": [
+     0.5572519083969466,
+     0.5343511450381679,
+     0.4961832061068702,
+     0.5038167938931297
+    ]
+   },
+   "200-400": {
+    "mean": 0.3203125,
+    "runs": [
+     0.28125,
+     0.3125,
+     0.375,
+     0.3125
+    ]
+   },
+   "400-up": {
+    "mean": 0.3272058823529412,
+    "runs": [
+     0.3235294117647059,
+     0.2647058823529412,
+     0.3235294117647059,
+     0.39705882352941174
+    ]
+   }
+  }
+ },
+ "baseline_needle_split": {
+  "visible": {
+   "n": 103,
+   "acc": 0.43446601941747576,
+   "accs": [
+    0.44660194174757284,
+    0.4854368932038835,
+    0.42718446601941745,
+    0.3786407766990291
+   ]
+  },
+  "hidden": {
+   "n": 137,
+   "acc": 0.31386861313868614,
+   "accs": [
+    0.32116788321167883,
+    0.32116788321167883,
+    0.291970802919708,
+    0.32116788321167883
+   ]
+  },
+  "source_sha256": "b4c4e82be599b414012f2b96992695e0062d7c7884114f4321ccf13361ae9813"
+ },
+ "selection_families_excluded": [],
+ "recipes_judged_against_incumbent": 13,
+ "promoted": null,
+ "failed_in_a_row_reset": false
+}

@@ -7,8 +7,9 @@ The PAWS block of train_r7_needle samples items one by one (balanced on gold x s
 (sentence 1) is a singleton for most items and the margin / consistency terms touch about 2 % of the block. This
 rebuild keeps the block's size, yes-rate (.5), item format, targets (smoothed gold, no teacher) and cgroup key, and
 changes only which PAWS-Wiki labeled_final *train* rows are taken: whole minimal pairs - one paraphrase and one
-non-paraphrase of the same sentence 1 - so every PAWS item has an opposite-gold partner in its cgroup and the hinge
-margin acts on the whole block (plan_epoch keeps a cgroup in one micro-batch). Groups holding an r7 PAWS item come
+non-paraphrase of the same sentence 1 - so every PAWS item has an opposite-gold partner in its cgroup (plan_epoch
+keeps a cgroup in one micro-batch; the g19 pair contrast term acts across it), with each gold half
+same-bag-of-words as in Gate 1's PAWS suite. Groups holding an r7 PAWS item come
 first and keep that item, so as many r7 items as possible stay; the partner and the remaining pairs are drawn by a
 salted hash. Every other item of the file is byte-identical. Writes DIR/train_r8_pawspair.jsonl,
 DIR/report_train_r8_pawspair.json and DIR/pawspair_manifest.json (aggregates only).
@@ -46,9 +47,15 @@ def paws_item(r: dict) -> dict:
     return out
 
 
+def same_bag(r: dict) -> bool:
+    return B.paws(r)["meta"]["same_bag_of_words"]
+
+
 def pick_pairs(rows: list[dict], keep: set[str], n_pairs: int, salt: str = SALT) -> tuple[list[dict], dict]:
-    """n_pairs minimal pairs (one gold-yes, one gold-no row of the same sentence 1), as rows. keep: item ids to keep
-    where their group is eligible (at most one per gold and group; a missing half is drawn)."""
+    """n_pairs minimal pairs (one gold-yes, one gold-no row of the same sentence 1), as rows, balanced on
+    same-bag-of-words: a quarter of the pairs of each (yes same-bag, no same-bag) cell, so each gold is half
+    same-bag as in Gate 1's PAWS suite (Fable post-g18 G18-3; engineer decision 2026-10-24). Scarcest cells are
+    filled first. keep: item ids to keep where their group and cell allow (a missing half is drawn by salted hash)."""
     groups: dict[str, dict[int, list[dict]]] = defaultdict(lambda: {0: [], 1: []})
     for r in rows:
         groups[cgroup_of(r)][int(r["label"])].append(r)
@@ -57,22 +64,39 @@ def pick_pairs(rows: list[dict], keep: set[str], n_pairs: int, salt: str = SALT)
     def kept(v):
         return [r for lab in (1, 0) for r in v[lab] if f"v2/paws/{r['id']}" in keep]
 
+    def rows_of(v, lab, sb):
+        return [r for r in v[lab] if same_bag(r) == sb]
+
     order = sorted(eligible, key=lambda g: (not kept(eligible[g]), _rank(g, salt)))
-    if len(order) < n_pairs:
-        raise ValueError(f"{len(order)} eligible PAWS groups < {n_pairs} pairs")
+    cells = [(ys, ns) for ys in (True, False) for ns in (True, False)]
+    supply = {c: sum(bool(rows_of(eligible[g], 1, c[0]) and rows_of(eligible[g], 0, c[1])) for g in order)
+              for c in cells}
+    quota = {c: n_pairs // 4 + (i < n_pairs % 4) for i, c in enumerate(sorted(cells, key=lambda c: supply[c]))}
+    used: set[str] = set()
     out, kept_n = [], 0
-    for g in order[:n_pairs]:
-        v, k = eligible[g], kept(eligible[g])
-        pair = {}
-        for lab in (1, 0):  # an r7 item of this gold where there is one, else drawn
-            mine = [r for r in k if int(r["label"]) == lab]
-            pair[lab] = mine[0] if mine else min(v[lab], key=lambda r: _rank(str(r["id"]), salt))
-            kept_n += bool(mine)
-        out += [pair[1], pair[0]]
+    for c in sorted(cells, key=lambda c: supply[c]):
+        got = 0
+        for g in order:
+            if got == quota[c]:
+                break
+            v = eligible[g]
+            if g in used or not (rows_of(v, 1, c[0]) and rows_of(v, 0, c[1])):
+                continue
+            used.add(g)
+            got += 1
+            k = kept(v)
+            pair = {}
+            for lab, sb in ((1, c[0]), (0, c[1])):  # an r7 item of this gold and cell where there is one
+                mine = [r for r in k if int(r["label"]) == lab and same_bag(r) == sb]
+                pair[lab] = mine[0] if mine else min(rows_of(v, lab, sb), key=lambda r: _rank(str(r["id"]), salt))
+                kept_n += bool(mine)
+            out += [pair[1], pair[0]]
+        if got < quota[c]:
+            raise ValueError(f"cell {c}: {got} eligible PAWS groups < {quota[c]} pairs")
     info = {"pairs": n_pairs, "items": len(out), "eligible_groups": len(eligible), "groups": len(groups),
-            "kept_items": kept_n,
-            "same_bag_of_words": dict(Counter(f"{'true' if int(r['label']) else 'false'}|"
-                                              f"{B.paws(r)['meta']['same_bag_of_words']}" for r in out))}
+            "kept_items": kept_n, "cell_supply": {f"yes_sb={c[0]}|no_sb={c[1]}": supply[c] for c in cells},
+            "same_bag_of_words": dict(Counter(f"{'true' if int(r['label']) else 'false'}|{same_bag(r)}"
+                                              for r in out))}
     return out, info
 
 

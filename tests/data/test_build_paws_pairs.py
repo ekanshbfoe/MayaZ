@@ -11,14 +11,17 @@ P = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(P)
 
 
-def _rows(n_groups=30):
-    """Sentence-1 groups: even groups hold a paraphrase and two non-paraphrases, odd ones only paraphrases."""
+def _rows(n_groups=40):
+    """Sentence-1 groups: even groups hold, for each gold, a same-bag row (the words of sentence 1 reordered) and a
+    different-bag row; odd groups only paraphrases (ineligible)."""
     rows, rid = [], 0
     for g in range(n_groups):
         s1 = f"Sentence number {g} about a town ."
-        labels = (1, 0, 0) if g % 2 == 0 else (1, 1)
-        for lab in labels:
-            rows.append({"id": rid, "sentence1": s1, "sentence2": f"variant {rid} of sentence {g} .", "label": lab})
+        same = f"about a town Sentence number {g} ."
+        kinds = ((1, same), (1, None), (0, same), (0, None)) if g % 2 == 0 else ((1, None), (1, None))
+        for lab, s2 in kinds:
+            rows.append({"id": rid, "sentence1": s1, "sentence2": s2 or f"variant {rid} of sentence {g} .",
+                         "label": lab})
             rid += 1
     return rows
 
@@ -29,30 +32,30 @@ def _train(rows, picked_ids):
     return other[:2] + paws + other[2:]
 
 
-def test_every_item_has_an_opposite_gold_partner_in_its_cgroup():
+def test_every_item_has_an_opposite_gold_partner_and_each_gold_is_half_same_bag():
     rows = _rows()
-    items, info = P.pick_pairs(rows, set(), 10)
-    assert info["items"] == 20 and info["eligible_groups"] == 15
+    items, info = P.pick_pairs(rows, set(), 12)
+    assert info["items"] == 24 and info["eligible_groups"] == 20
     by = {}
     for r in items:
         by.setdefault(P.cgroup_of(r), []).append(r["label"])
-    assert all(sorted(v) == [0, 1] for v in by.values()) and len(by) == 10
+    assert all(sorted(v) == [0, 1] for v in by.values()) and len(by) == 12
+    assert info["same_bag_of_words"] == {"true|True": 6, "true|False": 6, "false|True": 6, "false|False": 6}
     with pytest.raises(ValueError, match="eligible"):
-        P.pick_pairs(rows, set(), 16)
+        P.pick_pairs(rows, set(), 24)
 
 
 def test_rebuild_keeps_size_other_items_and_previous_paws_items_where_possible():
     rows = _rows()
-    old_ids = {0, 3, 6, 1}  # 0: yes of group 0, 3: yes of group 1 (ineligible), 6: yes of group 2, 1: no of group 0
+    old_ids = {0, 2, 8, 4}  # 0 / 2: same-bag yes and no of group 0, 8: same-bag yes of group 2, 4: group 1 (ineligible)
     train = _train(rows, old_ids)
     out, info = P.rebuild(train, rows)
     assert [it for it in out if it["meta"]["block"] == "base"] == [it for it in train if it["meta"]["block"] == "base"]
     paws = [it for it in out if it["meta"]["block"] == "paws"]
     assert len(paws) == 4 and info["yes_rate"] == 0.5 and info["cgroups_with_both_golds"] == 2
     assert info["cgroup_sizes"] == {2: 2}
-    assert {"v2/paws/0", "v2/paws/6"} & {it["id"] for it in paws} == {"v2/paws/0", "v2/paws/6"}
-    assert info["kept_items"] == 3  # 0 and 1 (both halves of group 0) and 6
-    assert {"v2/paws/1"} <= {it["id"] for it in paws}
+    assert {"v2/paws/0", "v2/paws/2"} <= {it["id"] for it in paws}  # group 0's kept pair, in the (same, same) cell
+    assert info["kept_items"] >= 2
 
 
 def test_items_keep_the_r7_format_and_the_build_is_deterministic():

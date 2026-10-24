@@ -34,7 +34,9 @@ JEV = "Self-run on JevBench public items, unofficial; used for V2 model selectio
 DEFAULT_FLOOR = 0.01
 RSS_MB = 400.0
 JEV_MIN_LO = -0.065
-ANCHOR_MIN_LO = -0.03  # recipe mean (>= 2 runs) vs the best-ever run(s): paired CI is about +-3 pt (Fable P6)
+ANCHOR_MAX_DRIFT = -0.03  # recipe mean (>= 2 runs) may not sit more than 3 pt below the best-ever mean: a point
+# bound (R16 drift guard). Fable G17-4: the item-paired CI's half-width at n = 231 is 3.0-3.7 pt, so the former
+# "CI lower bound > -3 pt" failed exact parity; the item CI still guards at G2's width.
 
 
 def _jsonl(p: Path) -> list[dict]:
@@ -116,13 +118,16 @@ def judge_stability(boot: dict) -> dict:
 def judge_anchor(anchor: list[Path], b: list[Path]) -> dict:
     """R16 drift guard: the candidate may not regress against the best-ever model's JevBench run(s) either, paired per
     item like G2 (a fixed-number anchor would carry the full binomial width, about +-6.5 pt, and fail at parity).
-    A recipe mean (>= 2 runs) has a paired CI of about +-3 pt, so it is held to -3 pt (Fable P6); one run keeps the
-    G2 width."""
+    A recipe mean (>= 2 runs) may not sit more than 3 pt below the best-ever mean (a point bound: the drift guard), and
+    its item-paired CI keeps G2's -6.5 pt bound (Fable G17-4: a CI bound at -3 pt failed exact parity, since the CI's
+    half-width at n = 231 is about 3.2 pt); one run keeps the G2 width."""
     r = judge_jev(anchor if len(anchor) > 1 else anchor[0], b if len(b) > 1 else b[0])
     if len(b) >= 2:
         lo = r["ci95"][0] if "ci95" in r else float("-inf")
-        return {**r, "status": "PASS" if lo > ANCHOR_MIN_LO else "FAIL",
-                "rule": f"vs best-ever run (recipe mean): CI lower bound > {ANCHOR_MIN_LO * 100:+.1f} pt"}
+        ok = r["delta"] > ANCHOR_MAX_DRIFT and lo > JEV_MIN_LO
+        return {**r, "status": "PASS" if ok else "FAIL",
+                "rule": (f"vs best-ever run (recipe mean): delta > {ANCHOR_MAX_DRIFT * 100:+.1f} pt and "
+                         f"CI lower bound > {JEV_MIN_LO * 100:+.1f} pt")}
     return {**r, "rule": f"vs best-ever run: CI lower bound > {JEV_MIN_LO * 100:+.1f} pt"}
 
 

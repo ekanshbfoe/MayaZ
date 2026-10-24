@@ -114,4 +114,7 @@ def test_anchor_bound_is_tighter_for_recipe_means(tmp_path):
     b2 = run("b2", [True] * 112 + [False] * 119)
     r = R.judge_anchor([best], [b1, b2])
     assert r["rule"].startswith("vs best-ever run (recipe mean)") and "-3.0" in r["rule"]
+    assert r["status"] == "FAIL"  # Fable G17-4: -3.5 pt is past the drift bound
+    p1, p2 = run("p1", [True] * 120 + [False] * 111), run("p2", [True] * 120 + [False] * 111)
+    assert R.judge_anchor([best], [p1, p2])["status"] == "PASS"  # exact parity passes (it failed before)
     assert R.judge_anchor([best], [b1])["rule"].endswith("-6.5 pt")  # a single run keeps the G2 width

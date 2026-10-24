@@ -1,0 +1,154 @@
+[
+ {
+  "cid": "g20-nodrop-s4",
+  "seed": 4,
+  "head_seed": 0,
+  "train_file": "train_r9_nodrop.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "nodrop",
+  "arm": {
+   "recipe": "nodrop",
+   "seed": 4
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen G (the no-drop mix on r8, engineer decision 2026-10-25 after g19 and the Fable post-g19 audit): train_r9_nodrop = train_r8_pawspair byte-identical on disk plus the 3,800 train_h3 base items r4 dropped for WANLI / HelpSteer2, restored with h3's targets (57,388 items); PAWS block and pair contrast term unchanged (weight .5, margin 2 nats); 6 epochs, lr and schedule as g16, 512 positions head-only, plain M1, head_seed 0, seeds 4-7; per-epoch training trace recorded only, the last epoch shipped",
+  "cap_override": {
+   "max_items": 57389,
+   "decided": "2026-10-25",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g20-nodrop-s5",
+  "seed": 5,
+  "head_seed": 0,
+  "train_file": "train_r9_nodrop.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "nodrop",
+  "arm": {
+   "recipe": "nodrop",
+   "seed": 5
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen G (the no-drop mix on r8, engineer decision 2026-10-25 after g19 and the Fable post-g19 audit): train_r9_nodrop = train_r8_pawspair byte-identical on disk plus the 3,800 train_h3 base items r4 dropped for WANLI / HelpSteer2, restored with h3's targets (57,388 items); PAWS block and pair contrast term unchanged (weight .5, margin 2 nats); 6 epochs, lr and schedule as g16, 512 positions head-only, plain M1, head_seed 0, seeds 4-7; per-epoch training trace recorded only, the last epoch shipped",
+  "cap_override": {
+   "max_items": 57389,
+   "decided": "2026-10-25",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g20-nodrop-s6",
+  "seed": 6,
+  "head_seed": 0,
+  "train_file": "train_r9_nodrop.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "nodrop",
+  "arm": {
+   "recipe": "nodrop",
+   "seed": 6
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen G (the no-drop mix on r8, engineer decision 2026-10-25 after g19 and the Fable post-g19 audit): train_r9_nodrop = train_r8_pawspair byte-identical on disk plus the 3,800 train_h3 base items r4 dropped for WANLI / HelpSteer2, restored with h3's targets (57,388 items); PAWS block and pair contrast term unchanged (weight .5, margin 2 nats); 6 epochs, lr and schedule as g16, 512 positions head-only, plain M1, head_seed 0, seeds 4-7; per-epoch training trace recorded only, the last epoch shipped",
+  "cap_override": {
+   "max_items": 57389,
+   "decided": "2026-10-25",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g20-nodrop-s7",
+  "seed": 7,
+  "head_seed": 0,
+  "train_file": "train_r9_nodrop.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "nodrop",
+  "arm": {
+   "recipe": "nodrop",
+   "seed": 7
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen G (the no-drop mix on r8, engineer decision 2026-10-25 after g19 and the Fable post-g19 audit): train_r9_nodrop = train_r8_pawspair byte-identical on disk plus the 3,800 train_h3 base items r4 dropped for WANLI / HelpSteer2, restored with h3's targets (57,388 items); PAWS block and pair contrast term unchanged (weight .5, margin 2 nats); 6 epochs, lr and schedule as g16, 512 positions head-only, plain M1, head_seed 0, seeds 4-7; per-epoch training trace recorded only, the last epoch shipped",
+  "cap_override": {
+   "max_items": 57389,
+   "decided": "2026-10-25",
+   "by": "engineer"
+  }
+ }
+]

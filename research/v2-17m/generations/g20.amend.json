@@ -1,0 +1,91 @@
+{
+ "decided": "2026-10-25",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "post_hoc_choice": "partial",
+ "reason": "g20 promotion rule (engineer decisions 2026-10-25 after g19 and the Fable post-g19 audit), recorded before dispatch. The lever is the one g19's amendment registered for 'PAWS holds and calib-dev is the only miss', but g19 also missed injection stability and CondaQA, which no branch named (G19-3), so the choice is partly post hoc. One recipe, nodrop, seeds 4-7, head_seed 0, 6 epochs, lr and cosine schedule as g16, 512 positions head-only, plain M1, on train_r9_nodrop: train_r8_pawspair byte-identical on disk (its 53,588 lines are r9's first 109,044,669 bytes, sha 6db2f630) plus the 3,800 train_h3 base items r4 dropped (amazon_reviews 645, banking77 400, cfpb 258, clinc150 322, dbpedia14 232, go_emotions 299, massive 357, snli 634, typed_decisions 653), byte-identical to h3 with h3's targets; 57,388 items, sha 4c34387c; built on Kaggle CPU; 0 exact hits on every protected set, segment / near hits only on the base block at the h3 items' own rate. The PAWS block and the pair contrast term (weight .5, margin 2 nats) are unchanged; one change on top of g19. The 4 g19 runs and the 12 r7 runs are the controls. Judged against g10-m1 under g16's rule with the repaired anchor, with ONE rule change decided by the engineer after g19 (G19-2 / G19-4): the absolute .40 per-seed injection bound (seed_max_error, ~43 % false-fail for a true-null 4-seed recipe at the series' collapse rate) no longer decides; injection is judged by the locked ratchet's G1_stability (one collapse of four allowed while g10-m1 has one) AND G1_mean_regression: the recipe's seed-mean injection error may not exceed g10-m1's by more than the floor from g10-m1's seeds alone (.058 on g19's reading) with the group-bootstrap CI above 0. Everything else as g19: every no-regression criterion of the locked ratchet, calib-dev and the proxy selection score within their pooled seed floors, RSS on the JevBench path, the locked needle target. Reported, never deciding: Gate 1 PAWS by same-bag half, the training trace, the needle split, the yes/no contrast, transfer, baseline-only floors. Pre-registered predictions (against g10-m1 unless stated): calib-dev >= .762 on the recipe mean (+1.0 to +1.4 pt from the r4 composition reading: .767-.771), the gain on choice and noul; PAWS <= .17 with every seed < .20; CondaQA within its floor, its ~1/3 false-fail rate for this family written in; injection 0 of 4 seeds over .40 expected, 1-2 the lottery, 3-4 indicts the recipe, s7 against the recipe median reported; needle target clears, visible >= .64, hidden <= .33; transfer flat; wide_k, applies, noise, ood within floors; yes/no fact within 1.5 pt of g19 and adequacy within 3 pt of g19's .632 (balanced accuracy); trace PAWS >= .98 at epoch 4 and calib-dev by epoch past .762 by epoch 4 in >= 3 seeds. Refuting pattern for the lever: calib-dev .757 +- .005 with the base items restored. Next steps, as a partition of outcomes, checked in this order (first match decides): (a) every criterion passes -> promote, Phase 6 soup on the recipe; (b) calib-dev clears and the only fails are injection or CondaQA -> replicate the recipe on seeds 8-11 under this same rule (no seed selection, no new recipe); (c) calib-dev does not clear (< .762) -> the no-drop lever is closed and g21 is a capacity question (the 32M fallback or 8 epochs), not another 17M mix; (d) PAWS recipe mean > .20 -> read the trace's PAWS fit before anything else; (e) anything else (calib-dev clears and another criterion fails) -> no promotion, read that slice against g19 and r7 before choosing g21. This is the 15th recipe judged against g10-m1.",
+ "targets": [
+  "needle"
+ ],
+ "judge": true,
+ "mean_regression": {
+  "slices": [
+   "injection"
+  ]
+ },
+ "contrast": {
+  "metric": "yesno_dev_bal_acc",
+  "over": [
+   "baseline"
+  ],
+  "decides": false
+ },
+ "anchor_rule": {
+  "version": "fable-g17-4",
+  "max_drift_pt": -3.0,
+  "ci_lower_pt": -6.5
+ },
+ "injection_rule": {
+  "decided": "2026-10-25",
+  "by": "engineer",
+  "replaces": "seed_max_error {injection: .40}",
+  "by_criteria": [
+   "G1_stability (locked ratchet)",
+   "G1_mean_regression (baseline-only floor, CI > 0)"
+  ]
+ },
+ "predictions": {
+  "nodrop": {
+   "reference": "g10-m1 unless stated; controls: 4 g19 runs (calib-dev .757, PAWS .154) and 12 r7 runs",
+   "calib_dev_min": 0.762,
+   "calib_dev_expected": [
+    0.767,
+    0.771
+   ],
+   "calib_dev_gain_on": [
+    "choice",
+    "noul"
+   ],
+   "paws_error_max": 0.17,
+   "paws_error_every_seed_max": 0.2,
+   "condaqa": "within floor; ~1/3 false-fail rate for this family",
+   "injection_collapses_of_4": {
+    "expected": 0,
+    "lottery": [
+     1,
+     2
+    ],
+    "indicts_recipe": [
+     3,
+     4
+    ]
+   },
+   "needle": {
+    "target": "clears",
+    "visible_min": 0.64,
+    "hidden_max": 0.33
+   },
+   "transfer": "flat",
+   "other_slices": "wide_k, applies, noise, ood within their floors",
+   "yesno": {
+    "fact_within_pt_of_g19": 1.5,
+    "adequacy_within_pt_of_g19": 3.0,
+    "g19_adequacy": 0.632
+   },
+   "trace": {
+    "paws_epoch4_min": 0.98,
+    "calib_dev_past_0.762_by_epoch4_seeds_min": 3
+   },
+   "refuting": "calib-dev .757 +- .005 with the base items restored"
+  },
+  "next": {
+   "order": "first match decides",
+   "all_pass": "promote; Phase 6 soup on the recipe",
+   "calib_dev_clears_only_injection_or_condaqa_fail": "replicate on seeds 8-11 under the same rule",
+   "calib_dev_below_0.762": "no-drop lever closed; g21 is capacity (32M fallback or 8 epochs)",
+   "paws_mean_over_0.20": "read the trace's PAWS fit first",
+   "otherwise": "no promotion; read the failing slice against g19 and r7 before choosing g21"
+  }
+ },
+ "train_sha256": "4c34387c355bb85a2b2065cf845f64587784171216c712a9775ac34e507df94c"
+}

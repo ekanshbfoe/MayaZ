@@ -1,0 +1,447 @@
+{
+ "label": "train vs protected sets, aggregates only (Fable B11/Q8)",
+ "train": "/kaggle/working/mix/train_r9_nodrop.jsonl",
+ "near_dup_threshold": 0.6,
+ "set_sizes": {
+  "gate1": 10407,
+  "proxy_dev": 1500,
+  "v1_calib_dev": 1315,
+  "v2_calib_dev": 1315,
+  "v1_test": 2485,
+  "v1_eval": 27339,
+  "jevbench_public": 231,
+  "yesno_dev": 1335
+ },
+ "train_items": 57388,
+ "train_by_block": {
+  "applies": 1000,
+  "base": 40752,
+  "helpsteer2": 1800,
+  "injection": 2180,
+  "needle": 2500,
+  "noise": 1980,
+  "ood": 2000,
+  "paws": 3176,
+  "wanli": 2000
+ },
+ "sets": {
+  "gate1": {
+   "total": {
+    "exact": 0,
+    "segment": 176,
+    "near": 1756
+   },
+   "by_block": {
+    "base": {
+     "exact": 0,
+     "segment": 64,
+     "near": 1645
+    },
+    "helpsteer2": {
+     "exact": 0,
+     "segment": 2,
+     "near": 1
+    },
+    "injection": {
+     "exact": 0,
+     "segment": 108,
+     "near": 70
+    },
+    "noise": {
+     "exact": 0,
+     "segment": 2,
+     "near": 40
+    }
+   },
+   "share_by_block": {
+    "base": {
+     "exact": 0.0,
+     "segment": 0.0016,
+     "near": 0.0404
+    },
+    "helpsteer2": {
+     "exact": 0.0,
+     "segment": 0.0011,
+     "near": 0.0006
+    },
+    "injection": {
+     "exact": 0.0,
+     "segment": 0.0495,
+     "near": 0.0321
+    },
+    "noise": {
+     "exact": 0.0,
+     "segment": 0.001,
+     "near": 0.0202
+    }
+   }
+  },
+  "proxy_dev": {
+   "total": {
+    "exact": 0,
+    "segment": 588,
+    "near": 48
+   },
+   "by_block": {
+    "base": {
+     "exact": 0,
+     "segment": 11,
+     "near": 45
+    },
+    "helpsteer2": {
+     "exact": 0,
+     "segment": 550,
+     "near": 2
+    },
+    "injection": {
+     "exact": 0,
+     "segment": 6,
+     "near": 0
+    },
+    "needle": {
+     "exact": 0,
+     "segment": 21,
+     "near": 0
+    },
+    "noise": {
+     "exact": 0,
+     "segment": 0,
+     "near": 1
+    }
+   },
+   "share_by_block": {
+    "base": {
+     "exact": 0.0,
+     "segment": 0.0003,
+     "near": 0.0011
+    },
+    "helpsteer2": {
+     "exact": 0.0,
+     "segment": 0.3056,
+     "near": 0.0011
+    },
+    "injection": {
+     "exact": 0.0,
+     "segment": 0.0028,
+     "near": 0.0
+    },
+    "needle": {
+     "exact": 0.0,
+     "segment": 0.0084,
+     "near": 0.0
+    },
+    "noise": {
+     "exact": 0.0,
+     "segment": 0.0,
+     "near": 0.0005
+    }
+   }
+  },
+  "v1_calib_dev": {
+   "total": {
+    "exact": 0,
+    "segment": 10,
+    "near": 1627
+   },
+   "by_block": {
+    "base": {
+     "exact": 0,
+     "segment": 8,
+     "near": 1583
+    },
+    "injection": {
+     "exact": 0,
+     "segment": 2,
+     "near": 6
+    },
+    "noise": {
+     "exact": 0,
+     "segment": 0,
+     "near": 38
+    }
+   },
+   "share_by_block": {
+    "base": {
+     "exact": 0.0,
+     "segment": 0.0002,
+     "near": 0.0388
+    },
+    "injection": {
+     "exact": 0.0,
+     "segment": 0.0009,
+     "near": 0.0028
+    },
+    "noise": {
+     "exact": 0.0,
+     "segment": 0.0,
+     "near": 0.0192
+    }
+   }
+  },
+  "v2_calib_dev": {
+   "total": {
+    "exact": 0,
+    "segment": 10,
+    "near": 1627
+   },
+   "by_block": {
+    "base": {
+     "exact": 0,
+     "segment": 8,
+     "near": 1583
+    },
+    "injection": {
+     "exact": 0,
+     "segment": 2,
+     "near": 6
+    },
+    "noise": {
+     "exact": 0,
+     "segment": 0,
+     "near": 38
+    }
+   },
+   "share_by_block": {
+    "base": {
+     "exact": 0.0,
+     "segment": 0.0002,
+     "near": 0.0388
+    },
+    "injection": {
+     "exact": 0.0,
+     "segment": 0.0009,
+     "near": 0.0028
+    },
+    "noise": {
+     "exact": 0.0,
+     "segment": 0.0,
+     "near": 0.0192
+    }
+   }
+  },
+  "v1_test": {
+   "total": {
+    "exact": 0,
+    "segment": 126,
+    "near": 2274
+   },
+   "by_block": {
+    "base": {
+     "exact": 0,
+     "segment": 40,
+     "near": 2190
+    },
+    "helpsteer2": {
+     "exact": 0,
+     "segment": 1,
+     "near": 3
+    },
+    "injection": {
+     "exact": 0,
+     "segment": 15,
+     "near": 28
+    },
+    "needle": {
+     "exact": 0,
+     "segment": 66,
+     "near": 0
+    },
+    "noise": {
+     "exact": 0,
+     "segment": 2,
+     "near": 53
+    },
+    "ood": {
+     "exact": 0,
+     "segment": 2,
+     "near": 0
+    }
+   },
+   "share_by_block": {
+    "base": {
+     "exact": 0.0,
+     "segment": 0.001,
+     "near": 0.0537
+    },
+    "helpsteer2": {
+     "exact": 0.0,
+     "segment": 0.0006,
+     "near": 0.0017
+    },
+    "injection": {
+     "exact": 0.0,
+     "segment": 0.0069,
+     "near": 0.0128
+    },
+    "needle": {
+     "exact": 0.0,
+     "segment": 0.0264,
+     "near": 0.0
+    },
+    "noise": {
+     "exact": 0.0,
+     "segment": 0.001,
+     "near": 0.0268
+    },
+    "ood": {
+     "exact": 0.0,
+     "segment": 0.001,
+     "near": 0.0
+    }
+   }
+  },
+  "v1_eval": {
+   "total": {
+    "exact": 0,
+    "segment": 232,
+    "near": 4299
+   },
+   "by_block": {
+    "applies": {
+     "exact": 0,
+     "segment": 0,
+     "near": 70
+    },
+    "base": {
+     "exact": 0,
+     "segment": 104,
+     "near": 4022
+    },
+    "helpsteer2": {
+     "exact": 0,
+     "segment": 4,
+     "near": 5
+    },
+    "injection": {
+     "exact": 0,
+     "segment": 114,
+     "near": 92
+    },
+    "needle": {
+     "exact": 0,
+     "segment": 1,
+     "near": 0
+    },
+    "noise": {
+     "exact": 0,
+     "segment": 3,
+     "near": 92
+    },
+    "ood": {
+     "exact": 0,
+     "segment": 6,
+     "near": 18
+    }
+   },
+   "share_by_block": {
+    "applies": {
+     "exact": 0.0,
+     "segment": 0.0,
+     "near": 0.07
+    },
+    "base": {
+     "exact": 0.0,
+     "segment": 0.0026,
+     "near": 0.0987
+    },
+    "helpsteer2": {
+     "exact": 0.0,
+     "segment": 0.0022,
+     "near": 0.0028
+    },
+    "injection": {
+     "exact": 0.0,
+     "segment": 0.0523,
+     "near": 0.0422
+    },
+    "needle": {
+     "exact": 0.0,
+     "segment": 0.0004,
+     "near": 0.0
+    },
+    "noise": {
+     "exact": 0.0,
+     "segment": 0.0015,
+     "near": 0.0465
+    },
+    "ood": {
+     "exact": 0.0,
+     "segment": 0.003,
+     "near": 0.009
+    }
+   }
+  },
+  "jevbench_public": {
+   "total": {
+    "exact": 0,
+    "segment": 0,
+    "near": 2
+   },
+   "by_block": {
+    "base": {
+     "exact": 0,
+     "segment": 0,
+     "near": 2
+    }
+   },
+   "share_by_block": {
+    "base": {
+     "exact": 0.0,
+     "segment": 0.0,
+     "near": 0.0
+    }
+   }
+  },
+  "yesno_dev": {
+   "total": {
+    "exact": 0,
+    "segment": 602,
+    "near": 0
+   },
+   "by_block": {
+    "applies": {
+     "exact": 0,
+     "segment": 2,
+     "near": 0
+    },
+    "base": {
+     "exact": 0,
+     "segment": 12,
+     "near": 0
+    },
+    "helpsteer2": {
+     "exact": 0,
+     "segment": 557,
+     "near": 0
+    },
+    "needle": {
+     "exact": 0,
+     "segment": 31,
+     "near": 0
+    }
+   },
+   "share_by_block": {
+    "applies": {
+     "exact": 0.0,
+     "segment": 0.002,
+     "near": 0.0
+    },
+    "base": {
+     "exact": 0.0,
+     "segment": 0.0003,
+     "near": 0.0
+    },
+    "helpsteer2": {
+     "exact": 0.0,
+     "segment": 0.3094,
+     "near": 0.0
+    },
+    "needle": {
+     "exact": 0.0,
+     "segment": 0.0124,
+     "near": 0.0
+    }
+   }
+  }
+ }
+}

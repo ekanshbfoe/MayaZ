@@ -41,8 +41,7 @@ def ratchet(cid: str, targets: list[str], best: dict, cand_preds: Path, cand_jev
     # kernel ratchets carry no RSS / latency bench and compare against best/ alone (one run)
     if pre and (pre / f"{cid}.json").exists() and not bench and len(seeds) < 2:
         res = json.loads((pre / f"{cid}.json").read_text())
-        if (res.get("against") == best["id"] and res.get("targets") == targets
-                and res["criteria"].get("G2_jevbench", {}).get("rule") == jev_rule()):
+        if res.get("against") == best["id"] and res.get("targets") == targets and rules_current(res):
             out.write_text(json.dumps(res, indent=1, default=float))
             return res
     cmd = [sys.executable, str(ROOT / "scripts/ratchet.py"), "--id", cid, "--target", ",".join(targets),
@@ -85,11 +84,23 @@ def recipe_key(cand: dict) -> str:
                        "render": cand.get("render", {}), "probe": cand.get("probe")}, sort_keys=True)
 
 
+def _ratchet_const(name: str) -> float:
+    return float((ROOT / "scripts/ratchet.py").read_text().split(f"{name} = ", 1)[1].split()[0])
+
+
 def jev_rule() -> str:
     """The JevBench rule of the current scripts/ratchet.py (kernel ratchets made under an older rule are redone)."""
-    src = (ROOT / "scripts/ratchet.py").read_text()
-    lo = float(src.split("JEV_MIN_LO = ", 1)[1].split()[0])
-    return f"CI lower bound > {lo * 100:+.1f} pt"
+    return f"CI lower bound > {_ratchet_const('JEV_MIN_LO') * 100:+.1f} pt"
+
+
+def rules_current(res: dict) -> bool:
+    """A kernel ratchet is reused only when its JevBench rule and, if it has one, its anchor rule are the current
+    scripts/ratchet.py's (Fable G18-5d: a ratchet made under the pre-repair anchor is redone, not reused)."""
+    lo, drift = _ratchet_const("JEV_MIN_LO"), _ratchet_const("ANCHOR_MAX_DRIFT")
+    anchor = res.get("criteria", {}).get("G2_anchor", {}).get("rule")
+    return (res.get("criteria", {}).get("G2_jevbench", {}).get("rule") == jev_rule() and anchor in (
+        None, f"vs best-ever run: CI lower bound > {lo * 100:+.1f} pt",
+        f"vs best-ever run (recipe mean): delta > {drift * 100:+.1f} pt and CI lower bound > {lo * 100:+.1f} pt"))
 
 
 def effective(res: dict) -> str:
@@ -292,6 +303,8 @@ def improvement_criterion(ref: list[float | None], cand: list[float | None]) -> 
 # 1,500 items, engineer decision 2026-10-19) is the same metric on four times the proxy's 350 items
 CONTRAST_METRICS = {"proxy_noul_bal_acc": ("noul", "proxy", "data/proxy_dev/proxy_dev"),
                     "yesno_dev_bal_acc": ("yesno", "yesno", "data/yesno_dev/yesno_dev")}
+# the headline's aggregation (Fable G18-5e): proxy.score_all over the yes/no families, seed-mean of each run's score
+AGGREGATION = "seed mean of score_all: item-count-weighted mean of per-family balanced accuracies"
 
 
 def contrast_criteria(recipe: str, spec: dict, scores: dict[str, list[float | None]]) -> dict:
@@ -528,7 +541,9 @@ def gate1_floor_report(res: dict, base_errors: dict[str, list[float]]) -> dict:
     floor from the baseline's seeds alone (an unstable candidate cannot widen it), and where the outcome would
     differ. A slice's CI is known only for targets and regressions the ratchet listed; elsewhere a delta within
     both floors passes under both. A delta between them on a slice the ratchet passed means its CI included 0 under
-    the pooled floor: "passed_by_ci_pooled" (Fable G17-8c); "ci_not_recorded" only when nothing is known."""
+    the pooled floor: "passed_by_ci_pooled" (Fable G17-8c). A delta between the floors that the pooled floor's
+    width passed (the ratchet never consulted a CI) is "passed_by_pooled_floor" (Fable G18-5c / G19-4);
+    "ci_not_recorded" only when nothing is known."""
     from mayaz.eval.gate1 import robust_scale
 
     pooled = res.get("noise_floor") if isinstance(res.get("noise_floor"), dict) else {}
@@ -550,6 +565,8 @@ def gate1_floor_report(res: dict, base_errors: dict[str, list[float]]) -> dict:
             row["would_pass_baseline_floor"] = bool(ci is not None and delta < -base and ci[1] < 0)
         elif delta <= base:
             row["would_pass_baseline_floor"] = True
+        elif pooled.get(s) is not None and delta <= pooled[s]:
+            row["would_pass_baseline_floor"] = "passed_by_pooled_floor"
         elif ci is not None:
             row["would_pass_baseline_floor"] = not ci[0] > 0
         elif crit.get("G1_others", {}).get("status") in ("PASS", "FAIL") and s not in known:
@@ -723,8 +740,7 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
             pre = Path(a.ratchet_dir) / f"{rname}.json" if a.ratchet_dir else None
             res = json.loads(pre.read_text()) if pre and pre.exists() else None
             if not (res and res.get("against") == best["id"] and res.get("candidate_runs") == len(runs)
-                    and res.get("targets") == targets
-                    and res["criteria"].get("G2_jevbench", {}).get("rule") == jev_rule()):
+                    and res.get("targets") == targets and rules_current(res)):
                 cmd = [sys.executable, str(ROOT / "scripts/ratchet.py"), "--id", rid, "--target", ",".join(targets),
                        "--a-gate1", ",".join(x["gate1_preds"] for x in seeds), "--b-gate1", ",".join(map(str, preds)),
                        "--a-jev", ",".join(x["jev_run"] for x in seeds), "--b-jev", ",".join(map(str, jevs)),
@@ -744,8 +760,8 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                 if runs[0]["cand"]["contrast"].get("decides", True):
                     res["criteria"].update(cc)
                 else:  # pre-registered as reported only (Gen C: the needle target decides); Fable C6: no verdict
-                    res["contrast_report"] = {k: {**v, "status": "REPORTED", "would_pass": v["status"] == "PASS"}
-                                              for k, v in cc.items()}
+                    res["contrast_report"] = {k: {**v, "status": "REPORTED", "would_pass": v["status"] == "PASS",
+                                                  "aggregation": AGGREGATION} for k, v in cc.items()}
                 res["contrast_diagnostics"] = {
                     f"{prefix}_vs_{ref}": contrast_diagnostics(citems, correct[ref], correct[rname])
                     for ref in runs[0]["cand"]["contrast"]["over"]

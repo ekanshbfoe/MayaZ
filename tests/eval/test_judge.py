@@ -475,6 +475,25 @@ def test_floor_report_marks_a_slice_the_ratchet_passed_by_ci():
     assert r["noise"]["would_pass_baseline_floor"] == "passed_by_ci_pooled"
 
 
+def test_floor_report_marks_a_slice_the_pooled_floor_width_passed():
+    res = {"targets": [], "noise_floor": {"injection": 0.18},
+           "gate1_summary_bs": [{"injection": {"error": e}} for e in (.20, .25, .52, .67)],
+           "criteria": {"G1_others": {"status": "FAIL", "worse": {}}}}
+    r = J.gate1_floor_report(res, {"injection": [.20, .22, .24, .45]})["slices"]
+    assert r["injection"]["would_pass_baseline_floor"] == "passed_by_pooled_floor"
+
+
+def test_kernel_ratchet_under_the_pre_repair_anchor_rule_is_not_reused():
+    lo = J.jev_rule()
+    crit = {"G2_jevbench": {"rule": lo}}
+    assert J.rules_current({"criteria": crit})
+    old = {**crit, "G2_anchor": {"rule": "vs best-ever run (recipe mean): CI lower bound > -9.0 pt"}}
+    assert not J.rules_current({"criteria": old})
+    rule = "vs best-ever run (recipe mean): delta > -3.0 pt and CI lower bound > -6.5 pt"
+    new = {**crit, "G2_anchor": {"rule": rule}}
+    assert J.rules_current({"criteria": new})
+
+
 def test_trace_report_reads_each_block_and_calib_dev_by_epoch():
     rows = [{"epoch": e, "paws": {"accuracy": a}, "injection": {"accuracy": .9, "recall_at_95_benign": .8},
              "calib_dev": {"accuracy": c}} for e, a, c in ((1, .7, .75), (2, .8, .76))]

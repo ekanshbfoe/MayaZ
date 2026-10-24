@@ -483,3 +483,16 @@ def test_trace_report_reads_each_block_and_calib_dev_by_epoch():
     assert t["a"]["paws"] == [.7, .8] and t["a"]["calib_dev"] == [.75, .76]
     assert t["a"]["injection_recall_at_95"] == [.8, .8] and t["b"] is None
     assert J.trace_report([{"cid": "c"}]) is None
+
+
+def test_paws_split_reads_the_error_on_each_same_bag_half(tmp_path, monkeypatch):
+    suite = tmp_path / "paws.jsonl"
+    items = [{"id": f"p{i}", "gold": "true" if i % 2 else "false", "meta": {"same_bag_of_words": i < 4}}
+             for i in range(8)]
+    suite.write_text("".join(json.dumps(it) + "\n" for it in items))
+    monkeypatch.setattr(J, "PAWS_SUITE", suite)
+    pred = tmp_path / "preds.jsonl"
+    pred.write_text("".join(json.dumps({"id": it["id"], "choice": "true"}) + "\n" for it in items))
+    r = J.paws_split([pred])
+    assert r["same_bag"] == {"n": 4, "error": 0.5, "errors": [0.5]} and r["different_bag"]["error"] == 0.5
+    assert J.paws_split([tmp_path / "missing.jsonl"]) is None

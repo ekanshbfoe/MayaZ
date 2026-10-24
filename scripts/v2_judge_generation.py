@@ -338,6 +338,7 @@ def baseline_train_file(seeds: list[dict]) -> str | None:
 
 
 NEEDLE_SUITE = ROOT / "data/gate1/suites/needle.jsonl"
+PAWS_SUITE = ROOT / "data/gate1/suites/paws.jsonl"
 NEEDLE_SOURCE = ROOT / "data/mayaz_v1/calib_dev.jsonl"  # build_gate1.needle_items: the needle is this item's state
 _VISIBLE: dict[str, frozenset[str]] = {}
 
@@ -385,6 +386,23 @@ def needle_split(preds: list[Path], visible: frozenset[str]) -> dict | None:
             accs.append(float(np.mean([r["choice"] == gold[r["id"]] for r in rows])) if rows else None)
         out[name] = {"n": len(ids), "acc": None if None in accs else float(np.mean(accs)), "accs": accs}
     out["source_sha256"] = file_sha256(NEEDLE_SOURCE)  # Fable D8: the split rests on this unlocked file
+    return out
+
+
+def paws_split(preds: list[Path]) -> dict | None:
+    """Fable post-g18 G18-3 (reported, never decides): per-run Gate 1 PAWS error on the same-bag-of-words half (the
+    word-scrambled, adversarial items) and the rest."""
+    if not preds or not all(Path(p).exists() for p in preds):
+        return None
+    suite = {it["id"]: it for it in map(json.loads, open(PAWS_SUITE))}
+    out = {}
+    for name, keep in (("same_bag", True), ("different_bag", False)):
+        ids = {i for i, it in suite.items() if bool(it["meta"].get("same_bag_of_words")) == keep}
+        errs = []
+        for p in preds:
+            rows = [r for r in map(json.loads, open(p)) if r["id"] in ids]
+            errs.append(float(np.mean([r["choice"] != suite[r["id"]]["gold"] for r in rows])) if rows else None)
+        out[name] = {"n": len(ids), "error": None if None in errs else float(np.mean(errs)), "errors": errs}
     return out
 
 
@@ -757,6 +775,8 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                "proxy_split_baseline": proxy_split(pitems, base_correct, reports[rname]["blocks"]),
                "needle_split": {"recipe": needle_split(preds, vis := needle_visible(runs[0]["cand"].get("render"))),
                                 "baseline_same_items": needle_split([ROOT / x["gate1_preds"] for x in seeds], vis)},
+               "paws_split": {"recipe": paws_split(preds),
+                              "baseline": paws_split([ROOT / x["gate1_preds"] for x in seeds])},
                "injection_recall_by_wording": [s.get("injection", {}).get("recall_by_wording")
                                                for s in res.get("gate1_summary_bs") or []],
                "floor_report": res.get("floor_report"), "rss_replay": res.get("rss_replay"),

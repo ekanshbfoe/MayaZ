@@ -68,3 +68,10 @@ def test_items_keep_the_r7_format_and_the_build_is_deterministic():
     b, _ = P.pick_pairs(list(reversed(rows)), set(), 8)
     assert [r["id"] for r in a] == [r["id"] for r in b]
     assert Counter(r["label"] for r in a) == {1: 8, 0: 8}
+
+
+def test_excluded_rows_are_never_taken():
+    rows = _rows()
+    ex = {r["id"] for r in rows if r["sentence1"].startswith("Sentence number 0 ")}
+    items, info = P.pick_pairs(rows, set(), 12, exclude=ex)
+    assert not ex & {r["id"] for r in items} and info["excluded_rows"] == len(ex)

@@ -9,10 +9,11 @@ rebuild keeps the block's size, yes-rate (.5), item format, targets (smoothed go
 changes only which PAWS-Wiki labeled_final *train* rows are taken: whole minimal pairs - one paraphrase and one
 non-paraphrase of the same sentence 1 - so every PAWS item has an opposite-gold partner in its cgroup (plan_epoch
 keeps a cgroup in one micro-batch; the g19 pair contrast term acts across it), with each gold half
-same-bag-of-words as in Gate 1's PAWS suite. Groups holding an r7 PAWS item come
-first and keep that item, so as many r7 items as possible stay; the partner and the remaining pairs are drawn by a
-salted hash. Every other item of the file is byte-identical. Writes DIR/train_r8_pawspair.jsonl,
-DIR/report_train_r8_pawspair.json and DIR/pawspair_manifest.json (aggregates only).
+same-bag-of-words as in Gate 1's PAWS suite. PAWS-Wiki rows that match a Gate 1 item exactly, by line segment or
+as a MinHash near-duplicate are never taken (r7's block carried 122 near hits; this one carries none). Groups
+holding an r7 PAWS item come first and keep that item, so as many r7 items as possible stay; the partner and the
+remaining pairs are drawn by a salted hash. Every other item of the file is byte-identical. Writes
+DIR/train_r8_pawspair.jsonl, DIR/report_train_r8_pawspair.json and DIR/pawspair_manifest.json (aggregates only).
 """
 from __future__ import annotations
 
@@ -51,13 +52,17 @@ def same_bag(r: dict) -> bool:
     return B.paws(r)["meta"]["same_bag_of_words"]
 
 
-def pick_pairs(rows: list[dict], keep: set[str], n_pairs: int, salt: str = SALT) -> tuple[list[dict], dict]:
+def pick_pairs(rows: list[dict], keep: set[str], n_pairs: int, salt: str = SALT,
+               exclude: set | None = None) -> tuple[list[dict], dict]:
     """n_pairs minimal pairs (one gold-yes, one gold-no row of the same sentence 1), as rows, balanced on
     same-bag-of-words: a quarter of the pairs of each (yes same-bag, no same-bag) cell, so each gold is half
     same-bag as in Gate 1's PAWS suite (Fable post-g18 G18-3; engineer decision 2026-10-24). Scarcest cells are
-    filled first. keep: item ids to keep where their group and cell allow (a missing half is drawn by salted hash)."""
+    filled first. keep: item ids to keep where their group and cell allow (a missing half is drawn by salted hash).
+    exclude: row ids never taken (overlap with Gate 1)."""
     groups: dict[str, dict[int, list[dict]]] = defaultdict(lambda: {0: [], 1: []})
     for r in rows:
+        if exclude and r["id"] in exclude:
+            continue
         groups[cgroup_of(r)][int(r["label"])].append(r)
     eligible = {g: v for g, v in groups.items() if v[0] and v[1]}
 
@@ -94,16 +99,18 @@ def pick_pairs(rows: list[dict], keep: set[str], n_pairs: int, salt: str = SALT)
         if got < quota[c]:
             raise ValueError(f"cell {c}: {got} eligible PAWS groups < {quota[c]} pairs")
     info = {"pairs": n_pairs, "items": len(out), "eligible_groups": len(eligible), "groups": len(groups),
-            "kept_items": kept_n, "cell_supply": {f"yes_sb={c[0]}|no_sb={c[1]}": supply[c] for c in cells},
+            "kept_items": kept_n, "excluded_rows": len(exclude or ()),
+            "cell_supply": {f"yes_sb={c[0]}|no_sb={c[1]}": supply[c] for c in cells},
             "same_bag_of_words": dict(Counter(f"{'true' if int(r['label']) else 'false'}|{same_bag(r)}"
                                               for r in out))}
     return out, info
 
 
-def rebuild(train: list[dict], rows: list[dict], salt: str = SALT) -> tuple[list[dict], dict]:
+def rebuild(train: list[dict], rows: list[dict], salt: str = SALT, exclude: set | None = None
+            ) -> tuple[list[dict], dict]:
     """train with its PAWS block replaced by a paired block of the same size (rounded down to whole pairs)."""
     old = [it for it in train if it.get("meta", {}).get("block") == "paws"]
-    picked, info = pick_pairs(rows, {it["id"] for it in old}, len(old) // 2, salt)
+    picked, info = pick_pairs(rows, {it["id"] for it in old}, len(old) // 2, salt, exclude)
     new = [paws_item(r) for r in picked]
     out = [it for it in train if it.get("meta", {}).get("block") != "paws"] + new
     cg = Counter(it["meta"]["cgroup"] for it in new)
@@ -116,6 +123,24 @@ def rebuild(train: list[dict], rows: list[dict], salt: str = SALT) -> tuple[list
                  "cgroups_with_both_golds": sum(len(v) == 2 for v in golds.values()),
                  "total_items": len(out)})
     return out, info
+
+
+def gate1_overlap(rows: list[dict]) -> set:
+    """Row ids whose item matches any Gate 1 item exactly, shares a >= 20-char line segment or is a MinHash
+    near-duplicate (>= 0.6) - the B11 scan's own tests (scripts/scan_train_overlap.py), so the block adds none."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("scan", Path(__file__).with_name("scan_train_overlap.py"))
+    sc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sc)
+    keys, segs, sigs = sc.index(sorted((sc.ROOT / "data/gate1/suites").glob("*.jsonl")))
+    out = set()
+    for r in rows:
+        st = sc._state(paws_item(r))
+        if (sc.exact_key(st, "") in keys or not sc.segment_keys(st).isdisjoint(segs)
+                or float((sigs == sc.minhash_signature(st)).mean(1).max()) >= sc.NEAR_DUP):
+            out.add(r["id"])
+    return out
 
 
 def _sha(p: Path) -> str:
@@ -140,7 +165,7 @@ def main() -> None:
     pf = hf_hub_download(PAWS[0], "labeled_final/train-00000-of-00001.parquet", repo_type="dataset",
                          revision=PAWS[1])
     rows = pq.read_table(pf, columns=["id", "sentence1", "sentence2", "label"]).to_pylist()
-    items, info = rebuild(train, rows)
+    items, info = rebuild(train, rows, exclude=gate1_overlap(rows))
     dst = out / "train_r8_pawspair.jsonl"
     with open(dst, "w") as f:
         for it in items:

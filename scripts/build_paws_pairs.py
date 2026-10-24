@@ -39,12 +39,14 @@ def _rank(key: str, salt: str) -> str:
 
 
 def paws_item(r: dict) -> dict:
-    """The r7 PAWS item format (v2mix.paws_block) with meta.block."""
+    """The r7 PAWS item format (v2mix.paws_block) with meta.block and meta.same_bag_of_words, so the file shows its
+    own balance (Fable post-g19 G19-5b)."""
     it = B.paws(r)
     out = make_item(f"v2/{it['id']}", "paws", it["group"], "noul", it["state"], it["question"],
                     [(o["key"], o["description"]) for o in it["options"]], smoothed(["true", "false"], it["gold"]),
                     it["gold"], template="paws", cgroup=cgroup_of(r))
     out["meta"]["block"] = "paws"
+    out["meta"]["same_bag_of_words"] = it["meta"]["same_bag_of_words"]
     return out
 
 

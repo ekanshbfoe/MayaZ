@@ -56,6 +56,7 @@ def test_rebuild_keeps_size_other_items_and_previous_paws_items_where_possible()
     assert info["cgroup_sizes"] == {2: 2}
     assert {"v2/paws/0", "v2/paws/2"} <= {it["id"] for it in paws}  # group 0's kept pair, in the (same, same) cell
     assert info["kept_items"] >= 2
+    assert {it["id"]: it["meta"]["same_bag_of_words"] for it in paws}["v2/paws/0"] is True
 
 
 def test_items_keep_the_r7_format_and_the_build_is_deterministic():

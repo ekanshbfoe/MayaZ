@@ -1,0 +1,154 @@
+[
+ {
+  "cid": "g19-pawspair-s4",
+  "seed": 4,
+  "head_seed": 0,
+  "train_file": "train_r8_pawspair.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "pawspair",
+  "arm": {
+   "recipe": "pawspair",
+   "seed": 4
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen F (paired PAWS, engineer decisions 2026-10-24 after the g18 trace and the Fable post-g18 audit): train_r8_pawspair = train_r7_needle with its PAWS block rebuilt as 1,588 minimal pairs (one paraphrase, one non-paraphrase of the same PAWS-Wiki train sentence 1; each gold half same-bag-of-words), every other item byte-identical; the pair contrast term on the PAWS pairs (weight .5, margin 2 nats); 6 epochs, lr and schedule as g16, 512 positions head-only, plain M1, head_seed 0, seeds 4-7; per-epoch training trace recorded only, the last epoch shipped",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g19-pawspair-s5",
+  "seed": 5,
+  "head_seed": 0,
+  "train_file": "train_r8_pawspair.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "pawspair",
+  "arm": {
+   "recipe": "pawspair",
+   "seed": 5
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen F (paired PAWS, engineer decisions 2026-10-24 after the g18 trace and the Fable post-g18 audit): train_r8_pawspair = train_r7_needle with its PAWS block rebuilt as 1,588 minimal pairs (one paraphrase, one non-paraphrase of the same PAWS-Wiki train sentence 1; each gold half same-bag-of-words), every other item byte-identical; the pair contrast term on the PAWS pairs (weight .5, margin 2 nats); 6 epochs, lr and schedule as g16, 512 positions head-only, plain M1, head_seed 0, seeds 4-7; per-epoch training trace recorded only, the last epoch shipped",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g19-pawspair-s6",
+  "seed": 6,
+  "head_seed": 0,
+  "train_file": "train_r8_pawspair.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "pawspair",
+  "arm": {
+   "recipe": "pawspair",
+   "seed": 6
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen F (paired PAWS, engineer decisions 2026-10-24 after the g18 trace and the Fable post-g18 audit): train_r8_pawspair = train_r7_needle with its PAWS block rebuilt as 1,588 minimal pairs (one paraphrase, one non-paraphrase of the same PAWS-Wiki train sentence 1; each gold half same-bag-of-words), every other item byte-identical; the pair contrast term on the PAWS pairs (weight .5, margin 2 nats); 6 epochs, lr and schedule as g16, 512 positions head-only, plain M1, head_seed 0, seeds 4-7; per-epoch training trace recorded only, the last epoch shipped",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g19-pawspair-s7",
+  "seed": 7,
+  "head_seed": 0,
+  "train_file": "train_r8_pawspair.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "pawspair",
+  "arm": {
+   "recipe": "pawspair",
+   "seed": 7
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen F (paired PAWS, engineer decisions 2026-10-24 after the g18 trace and the Fable post-g18 audit): train_r8_pawspair = train_r7_needle with its PAWS block rebuilt as 1,588 minimal pairs (one paraphrase, one non-paraphrase of the same PAWS-Wiki train sentence 1; each gold half same-bag-of-words), every other item byte-identical; the pair contrast term on the PAWS pairs (weight .5, margin 2 nats); 6 epochs, lr and schedule as g16, 512 positions head-only, plain M1, head_seed 0, seeds 4-7; per-epoch training trace recorded only, the last epoch shipped",
+  "cap_override": {
+   "max_items": 53589,
+   "decided": "2026-10-20",
+   "by": "engineer"
+  }
+ }
+]

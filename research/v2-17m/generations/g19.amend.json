@@ -1,0 +1,57 @@
+{
+ "decided": "2026-10-24",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "post_hoc_choice": true,
+ "reason": "g19 promotion rule (engineer decisions 2026-10-24 after the g18 trace; Fable post-g18 audit), recorded before dispatch. Recorded as post hoc (G18-1): g18 fell outside both pre-registered branches (fatigue falsified, but PAWS fell 7 pt rather than holding), so the 'starving, not fatigue' reading and this generation were chosen after seeing it. One recipe, pawspair, seeds 4-7, head_seed 0, 6 epochs, lr and cosine schedule as g16, 512 positions head-only, plain M1, on train_r8_pawspair: train_r7_needle byte-identical except its PAWS block, rebuilt as 1,588 minimal pairs from PAWS-Wiki labeled_final train (one paraphrase and one non-paraphrase of the same sentence 1 per cgroup; each gold half same-bag-of-words as in Gate 1's suite; 1,024 of r7's 3,177 PAWS items kept; the 909 PAWS-Wiki rows that overlap any Gate 1 item exactly, by line segment or as a MinHash near-duplicate never taken, so the block carries 0 hits on every protected set against r7's 122 Gate 1 near hits; 53,588 items, sha256 6db2f630), plus the pair contrast term on the PAWS pairs (weight .5, margin 2 nats: within a pair the paraphrase's log-odds of 'same' must exceed its partner's). The arm therefore changes three things at once (G18-3): the cross-pair ranking term, minimal-pair batching, and the re-sampled PAWS block; the 12 runs on train_r7_needle at 6 epochs (g16, g17 x 2; PAWS .254, calib-dev .758) are the control, no unpaired arm. Judged against g10-m1 under g16's rule with the repaired anchor (as g18): every no-regression criterion of the locked ratchet, calib-dev and the proxy selection score within their pooled seed floors, RSS on the JevBench path, AND no seed above .40 Gate 1 injection error, AND the locked needle target. This arm is a mechanism test and is not expected to promote: calib-dev (.758 on r7 vs threshold .762) is untouched by it. Reported, never deciding: Gate 1 PAWS by same-bag half (recipe and baseline), the training trace, the visible / hidden needle split, the yes/no contrast, transfer, baseline-only floors. Pre-registered predictions, against the 12 r7 runs: recipe Gate 1 PAWS error <= .234 with every seed < .30 (the r7 bimodality gone); training-PAWS accuracy >= .90 after epoch 2 and >= .98 after epoch 4; calib-dev .758 +- .005; every other Gate 1 slice within its r7 floor; needle target clears; 0-2 of 4 seeds over .40 injection error; transfer flat; yes/no fact within 1.5 pt of g17. Refuting pattern for the lever: training-PAWS >= .98 from epoch 4 while Gate 1 PAWS stays >= .25 (the block is fit and the suite does not follow). Limits written in (G18-2): the arm tests the within-r7 lever; the h3 -> r7 PAWS debt at equal epochs (competition from the added blocks) is not addressed, so the expected gain is modest (.21-.23, not g10-m1's .204). Next step fixed now: PAWS holds and calib-dev is the only miss -> the no-drop mix on r8 as its own arm; PAWS does not move -> meta.weight 2 on r7's PAWS block (no new items) or the no-drop mix alone; any new seed collapse -> stop and read the trace. This is the 14th recipe judged against g10-m1.",
+ "targets": [
+  "needle"
+ ],
+ "judge": true,
+ "seed_max_error": {
+  "injection": 0.4
+ },
+ "contrast": {
+  "metric": "yesno_dev_bal_acc",
+  "over": [
+   "baseline"
+  ],
+  "decides": false
+ },
+ "anchor_rule": {
+  "version": "fable-g17-4",
+  "max_drift_pt": -3.0,
+  "ci_lower_pt": -6.5
+ },
+ "mechanism_test": true,
+ "predictions": {
+  "pawspair": {
+   "reference": "train_r7_needle, 12 runs at 6 epochs (g16, g17 x 2): PAWS .254, calib-dev .758",
+   "paws_error_max": 0.234,
+   "paws_error_every_seed_max": 0.3,
+   "trace_paws_min": {
+    "epoch2": 0.9,
+    "epoch4": 0.98
+   },
+   "calib_dev": [
+    0.753,
+    0.763
+   ],
+   "other_slices": "within their r7 floors",
+   "needle_target": "clears",
+   "injection_collapses_of_4": [
+    0,
+    2
+   ],
+   "transfer": "flat",
+   "fact_within_pt_of_g17": 1.5,
+   "refuting": "trace PAWS >= .98 from epoch 4 with Gate 1 PAWS >= .25"
+  },
+  "next": {
+   "paws_holds_calib_dev_only_miss": "no-drop mix on r8 as its own arm",
+   "paws_unmoved": "meta.weight 2 on r7 PAWS, or the no-drop mix alone",
+   "new_seed_collapse": "stop and read the trace"
+  }
+ },
+ "train_sha256": "6db2f63073554324bbb4f76b0383a3cbc8e005158e812b99dc168f10f6c4dfa7"
+}

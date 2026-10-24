@@ -1,0 +1,29 @@
+{
+ "salt": "mayaz-v2-pawspair-2026-10",
+ "pairs": 1588,
+ "items": 3176,
+ "eligible_groups": 9449,
+ "groups": 30192,
+ "kept_items": 1024,
+ "excluded_rows": 909,
+ "cell_supply": {
+  "yes_sb=True|no_sb=True": 579,
+  "yes_sb=True|no_sb=False": 455,
+  "yes_sb=False|no_sb=True": 1156,
+  "yes_sb=False|no_sb=False": 8066
+ },
+ "same_bag_of_words": {
+  "true|True": 794,
+  "false|False": 794,
+  "false|True": 794,
+  "true|False": 794
+ },
+ "old_items": 3177,
+ "new_items": 3176,
+ "yes_rate": 0.5,
+ "cgroup_sizes": {
+  "2": 1588
+ },
+ "cgroups_with_both_golds": 1588,
+ "total_items": 53588
+}

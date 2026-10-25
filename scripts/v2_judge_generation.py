@@ -435,6 +435,11 @@ def file_sha256(p: Path) -> str | None:
     return h.hexdigest()
 
 
+def _jsonl(p: Path) -> list[dict]:
+    with open(p) as f:
+        return [json.loads(x) for x in f if x.strip()]
+
+
 def mean_regression_criterion(items: list[dict], preds_as: list[dict], preds_bs: list[dict], slices: list[str],
                               n_boot: int = 500) -> dict:
     """Engineer decision 2026-10-25 (Fable post-g19 G19-2 / G19-4), pre-registered by amendment "mean_regression":
@@ -669,10 +674,24 @@ def trace_report(runs: list[dict]) -> dict | None:
     return out
 
 
-def record_times(amend: str | None, jevs: list[Path]) -> dict:
-    """Fable D10 / B9: when the amendment was committed and when the recipe's first JevBench row was written, so
-    "recorded before results" can be checked from the record (UTC, ISO 8601)."""
-    out = {"amendment_committed": None, "first_jevbench_row": None}
+def gpu_start(csv: Path | None) -> str | None:
+    """Fable G18-4 / G20-4: the first gpu_util.csv sample (nvidia-smi, UTC) with non-zero utilisation - when the
+    kernel's training actually started."""
+    if not csv or not Path(csv).exists():
+        return None
+    with open(csv) as f:
+        for line in f:
+            parts = [x.strip() for x in line.split(",")]
+            if len(parts) >= 3 and parts[2].endswith("%") and parts[2] != "0 %":
+                return parts[0].split(".")[0].replace("/", "-").replace(" ", "T") + "Z"
+    return None
+
+
+def record_times(amend: str | None, jevs: list[Path], gpu_csv: Path | None = None) -> dict:
+    """Fable D10 / B9: when the amendment was committed, when the kernel's GPUs first worked (gpu_util.csv) and when
+    the recipe's first JevBench row was written, so "recorded before results" can be checked from the record (UTC,
+    ISO 8601)."""
+    out = {"amendment_committed": None, "first_gpu_use": gpu_start(gpu_csv), "first_jevbench_row": None}
     if amend:
         r = subprocess.run(["git", "-C", str(ROOT), "log", "--diff-filter=A", "-1", "--format=%cI", "--", amend],
                            capture_output=True, text=True)
@@ -688,6 +707,8 @@ def record_times(amend: str | None, jevs: list[Path]) -> dict:
         from datetime import datetime
         out["amendment_before_results"] = (datetime.fromisoformat(out["amendment_committed"].replace("Z", "+00:00"))
                                            < datetime.fromisoformat(out["first_jevbench_row"].replace("Z", "+00:00")))
+    if out["amendment_committed"] and out["first_gpu_use"]:
+        out["amendment_before_gpu"] = out["amendment_committed"] < out["first_gpu_use"]
     return out
 
 
@@ -795,16 +816,15 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                 res["criteria"]["G1_seed_max"] = seed_max_criterion(res.get("gate1_summary_bs") or [],
                                                                     runs[0]["cand"]["seed_max_error"])
             if runs[0]["cand"].get("mean_regression"):
-                g1 = [json.loads(x) for q in sorted((ROOT / "data/gate1/suites").glob("*.jsonl")) for x in open(q)
-                      if x.strip()]
-                load = lambda q: {r["id"]: r for r in map(json.loads, open(q))}  # noqa: E731
+                g1 = [it for q in sorted((ROOT / "data/gate1/suites").glob("*.jsonl")) for it in _jsonl(q)]
+                load = lambda q: {r["id"]: r for r in _jsonl(q)}  # noqa: E731
                 res["criteria"]["G1_mean_regression"] = mean_regression_criterion(
                     g1, [load(ROOT / x["gate1_preds"]) for x in seeds], [load(q) for q in preds],
                     runs[0]["cand"]["mean_regression"]["slices"])
             resolve_rss(res, jevs)
             label_rss(res, cids)
             res["floor_report"] = gate1_floor_report(res, base_g1)
-            res["times"] = record_times(getattr(a, "amend", None), jevs)
+            res["times"] = record_times(getattr(a, "amend", None), jevs, gr / "gpu_util.csv")
             verdict = effective(res)
             res["verdict"] = verdict  # Fable B8: the ratchet's own verdict predates the recipe criteria
             res["reason"] = failed_reason(res) if verdict == "FAIL" else ""

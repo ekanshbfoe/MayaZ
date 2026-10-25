@@ -540,3 +540,14 @@ def test_mean_regression_fails_a_recipe_whose_mean_regresses_past_the_baseline_o
     assert "recipe-mean regression injection" in J.failed_reason({"criteria": {"G1_mean_regression": c}})
     out = J.apply_amendment([{"cid": "x", "cand": {}}], {"mean_regression": {"slices": ["injection"]}})
     assert out[0]["cand"]["mean_regression"] == {"slices": ["injection"]}
+
+
+def test_record_times_reads_the_first_busy_gpu_sample(tmp_path):
+    csv = tmp_path / "gpu_util.csv"
+    csv.write_text("timestamp, index, utilization.gpu [%], memory.used [MiB]\n"
+                   "2026/10/24 20:53:33.100, 0, 0 %, 0 MiB\n2026/10/24 20:54:03.351, 0, 87 %, 4100 MiB\n")
+    assert J.gpu_start(csv) == "2026-10-24T20:54:03Z"
+    assert J.gpu_start(tmp_path / "missing.csv") is None
+    t = J.record_times("research/v2-17m/generations/g20.amend.json", [], csv)
+    assert t["first_gpu_use"] == "2026-10-24T20:54:03Z"
+    assert t["amendment_committed"] is None or "amendment_before_gpu" in t

@@ -47,7 +47,8 @@ def _sha(p: Path) -> str:
 
 
 def _lines(p: Path) -> list[bytes]:
-    return [x if x.endswith(b"\n") else x + b"\n" for x in open(p, "rb") if x.strip()]
+    with open(p, "rb") as f:
+        return [x if x.endswith(b"\n") else x + b"\n" for x in f if x.strip()]
 
 
 def main() -> None:

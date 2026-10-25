@@ -12,6 +12,12 @@
   log-odds of its gold over the partner's gold must exceed item j's by `margin`. A shift both items share cancels,
   so the gradient follows only what differs between the two inputs (for PAWS: the word order). The hinge above is a
   per-item margin for two-option items (Fable post-g18 G18-3); this term is the cross-item one.
+- Listwise (g21, roadmap item 2; Fable post-g20 section 6): the Plackett-Luce negative log-likelihood of the target's
+  option order (ListMLE), on items with at least `min_k` (>= 3) options only, so every two-option item (PAWS,
+  injection, applies, yes/no) is untouched by construction. The order is taken while it is strict: a rank enters
+  only if its target is above the next one and below the previous one by more than `eps`, so a tie (smoothed gold's
+  uniform rest, two equal teacher masses) ends the list - a smoothed-gold item adds -log p(gold), a graded target
+  (teacher KD, ordinal scores) its whole ranking.
 """
 from __future__ import annotations
 
@@ -115,3 +121,29 @@ def pair_contrast(logits: torch.Tensor, opt_mask: torch.Tensor, gold: torch.Tens
                 loss = loss + torch.relu(margin - d)
                 n += 1
     return loss, n
+
+
+def listwise(logits: torch.Tensor, opt_mask: torch.Tensor, target: torch.Tensor, min_k: int = 3, eps: float = 1e-4,
+             weights: torch.Tensor | None = None, max_ranks: int = 0) -> tuple[torch.Tensor, int]:
+    """(sum over items with >= min_k valid options of weight x the Plackett-Luce NLL of the strict prefix of the
+    target order, items). eps: the target gap a rank needs over its neighbours (so teacher-tail noise below it is
+    not an order); max_ranks: at most this many ranks per item (0 = all; top-m ListMLE). fp32, padding at -1e4 as
+    soft_cross_entropy."""
+    s = logits.float().masked_fill(~opt_mask, -1e4)
+    t = target.float().masked_fill(~opt_mask, -1.0)
+    order = torch.argsort(t, dim=-1, descending=True)
+    ss, ts = s.gather(-1, order), t.gather(-1, order)
+    lse = torch.logcumsumexp(ss.flip(-1), -1).flip(-1)  # log sum over ranks r..K-1
+    k = opt_mask.sum(-1, keepdim=True)
+    r = torch.arange(s.shape[-1], device=s.device).expand_as(s)
+    nxt = torch.cat([ts[:, 1:], ts.new_full((ts.shape[0], 1), -1.0)], -1)
+    prv = torch.cat([ts.new_full((ts.shape[0], 1), 2.0), ts[:, :-1]], -1)
+    on = (r < k - 1) & (ts > nxt + eps) & (prv > ts + eps)
+    # once a rank is tied, no later rank counts: the order below a tie is not defined
+    on = on & (torch.cumprod(((r >= k - 1) | (ts > nxt + eps)).float(), -1) > 0)
+    if max_ranks:
+        on = on & (r < max_ranks)
+    per = torch.where(on, lse - ss, torch.zeros_like(ss)).sum(-1)
+    use = (k.squeeze(-1) >= min_k)
+    w = weights.float() if weights is not None else torch.ones_like(per)
+    return (per * w * use).sum(), int(use.sum())

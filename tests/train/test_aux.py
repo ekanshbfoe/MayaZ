@@ -1,5 +1,6 @@
 """V2 auxiliary terms: template priors, band penalty, group consistency / margin, grouped batch planning."""
 import numpy as np
+import pytest
 import torch
 
 from mayaz.train.aux import band_penalty, group_terms, prior_adjustment, template_priors
@@ -116,3 +117,68 @@ def test_pair_contrast_only_on_the_prefix_and_on_disagreeing_pairs():
     assert pair_contrast(z, mask, torch.tensor([0, 1]), keys, ["inj|a", "inj|a"], 2.0, prefix="paws|")[1] == 0
     assert pair_contrast(z, mask, torch.tensor([0, 0]), keys, ["paws|a", "paws|a"], 2.0)[1] == 0
     assert pair_contrast(z, mask, torch.tensor([0, 1]), keys, ["paws|a", "paws|b"], 2.0)[1] == 0
+
+
+def test_listwise_leaves_two_option_items_and_padding_alone():
+    from mayaz.train.aux import listwise
+
+    logits = torch.tensor([[2.0, -1.0, 0.0, 0.0], [0.5, 0.1, -3.0, 0.0]], requires_grad=True)
+    mask = torch.tensor([[True, True, False, False], [True, True, True, False]])
+    target = torch.tensor([[0.9, 0.1, 0.0, 0.0], [0.6, 0.3, 0.1, 0.0]])
+    loss, n = listwise(logits, mask, target)
+    assert n == 1  # only the three-option item
+    loss.backward()
+    assert torch.all(logits.grad[0] == 0) and torch.all(logits.grad[1, 3] == 0)
+
+
+def test_listwise_is_the_plackett_luce_likelihood_of_the_target_order():
+    from mayaz.train.aux import listwise
+
+    s = torch.tensor([[0.5, 0.1, -3.0, 1.0]])
+    t = torch.tensor([[0.1, 0.6, 0.0, 0.3]])  # order: 1, 3, 0, 2
+    loss, n = listwise(s, torch.ones(1, 4, dtype=torch.bool), t)
+    ls = torch.log_softmax
+    want = -(ls(s[0, [1, 3, 0, 2]], 0)[0] + ls(s[0, [3, 0, 2]], 0)[0] + ls(s[0, [0, 2]], 0)[0])
+    assert n == 1 and torch.allclose(loss, want)
+
+
+def test_listwise_stops_at_ties_so_smoothed_gold_gives_only_the_top_term():
+    from mayaz.train.aux import listwise
+
+    s = torch.randn(1, 5)
+    smoothed = torch.tensor([[0.025, 0.9, 0.025, 0.025, 0.025]])
+    loss, _ = listwise(s, torch.ones(1, 5, dtype=torch.bool), smoothed)
+    assert torch.allclose(loss, -torch.log_softmax(s[0], 0)[1])
+    tied_mid = torch.tensor([[0.5, 0.2, 0.2, 0.1, 0.0]])  # 1 and 2 tied: no term inside or after the tie
+    loss, _ = listwise(s, torch.ones(1, 5, dtype=torch.bool), tied_mid)
+    want = -torch.log_softmax(s[0], 0)[0]
+    assert torch.allclose(loss, want)
+
+
+def test_listwise_weight_zero_keeps_the_previous_loss_and_weight_adds_the_term():
+    from mayaz.train.aux import listwise
+
+    logits = torch.randn(2, 4)
+    b = {"target": torch.tensor([[0.7, 0.2, 0.1, 0.0], [0.5, 0.5, 0.0, 0.0]]),
+         "opt_mask": torch.tensor([[True, True, True, False], [True, True, False, False]]),
+         "weight": torch.tensor([2.0, 1.0]), "generated": torch.zeros(2, dtype=torch.bool),
+         "prior_adj": torch.zeros(2, 4), "yes_idx": torch.full((2,), -1), "gold": torch.zeros(2, dtype=torch.long)}
+    base = aux_loss(logits, b, [], 2, TrainConfig(), "cpu")
+    lw, _ = listwise(logits, b["opt_mask"], b["target"], weights=b["weight"])
+    got = aux_loss(logits, b, [], 2, TrainConfig(listwise_weight=0.5), "cpu")
+    assert torch.allclose(got, base + 0.5 * lw)
+    with pytest.raises(ValueError):
+        TrainConfig(listwise_min_k=2)
+
+
+def test_listwise_gap_and_rank_cap_trim_the_order():
+    from mayaz.train.aux import listwise
+
+    s = torch.tensor([[0.5, 0.1, -3.0, 1.0]])
+    t = torch.tensor([[0.1, 0.6, 0.095, 0.205]])  # 1 > 3 > 0 ~ 2 (gap .005)
+    ls = torch.log_softmax
+    top2 = -(ls(s[0, [1, 3, 0, 2]], 0)[0] + ls(s[0, [3, 0, 2]], 0)[0])
+    loss, _ = listwise(s, torch.ones(1, 4, dtype=torch.bool), t, eps=0.02)
+    assert torch.allclose(loss, top2)  # 0 vs 2 is inside the gap: the order ends after rank 2
+    loss, _ = listwise(s, torch.ones(1, 4, dtype=torch.bool), t, max_ranks=1)
+    assert torch.allclose(loss, -ls(s[0], 0)[1])

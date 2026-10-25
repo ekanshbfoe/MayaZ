@@ -12,7 +12,7 @@ from pathlib import Path
 
 import torch
 
-from mayaz.train.aux import band_penalty, group_terms, pair_contrast
+from mayaz.train.aux import band_penalty, group_terms, listwise, pair_contrast
 from mayaz.train.data import Example, consistency_units, plan_epoch, to_batch
 from mayaz.train.evaluate import MODEL_KEYS, evaluate, predict
 from mayaz.train.loss import soft_cross_entropy
@@ -43,6 +43,10 @@ class TrainConfig:
     contrast_weight: float = 0.0  # g19: ranking hinge across a disagreeing pair of one cgroup (aux.pair_contrast)
     contrast_margin: float = 2.0
     contrast_prefix: str = "paws|"  # only cgroups with this prefix (g19: the PAWS minimal pairs)
+    listwise_weight: float = 0.0  # g21: Plackett-Luce NLL of the target's strict option order (aux.listwise)
+    listwise_min_k: int = 3  # items with at least this many options; >= 3 keeps every two-option item untouched
+    listwise_gap: float = 1e-4  # target gap a rank needs over its neighbours to count as ordered
+    listwise_ranks: int = 0  # top-m ListMLE: at most this many ranks per item (0 = the whole strict order)
     # V2 Phase 0 stability knobs (off = the previous training exactly)
     ema_frac: float = 0.0  # EMA of weights, horizon = this fraction of the run's optimiser steps; 0 = off
     llrd: float = 1.0  # layer-wise lr decay: encoder layer i gets lr_encoder * llrd**(n - 1 - i), embeddings llrd**n
@@ -52,6 +56,8 @@ class TrainConfig:
         for name, allowed in (("band_gate", ("target", "gold")), ("schedule", ("cosine", "constant"))):
             if getattr(self, name) not in allowed:
                 raise ValueError(f"{name}={getattr(self, name)!r}; expected one of {allowed}")
+        if self.listwise_min_k < 3:
+            raise ValueError(f"listwise_min_k={self.listwise_min_k}; it must be >= 3 (two-option items untouched)")
 
 
 class EMA:
@@ -153,6 +159,9 @@ def aux_loss(logits: torch.Tensor, b: dict, exs: list[Example], epoch: int, cfg:
         c, _ = pair_contrast(logits, mask, b["gold"], [tuple(e.keys) for e in exs], [e.cgroup for e in exs],
                              cfg.contrast_margin, cfg.contrast_prefix)
         loss = loss + cfg.contrast_weight * c
+    if cfg.listwise_weight:
+        lw, _ = listwise(logits, mask, target, cfg.listwise_min_k, cfg.listwise_gap, w, cfg.listwise_ranks)
+        loss = loss + cfg.listwise_weight * lw
     return loss
 
 

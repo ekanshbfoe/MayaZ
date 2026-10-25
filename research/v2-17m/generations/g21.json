@@ -1,0 +1,170 @@
+[
+ {
+  "cid": "g21-listwise-s4",
+  "seed": 4,
+  "head_seed": 0,
+  "train_file": "train_r9_nodrop.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold",
+   "listwise_weight": 0.3,
+   "listwise_min_k": 3,
+   "listwise_gap": 0.05,
+   "listwise_ranks": 3
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "listwise",
+  "arm": {
+   "recipe": "listwise",
+   "seed": 4
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen H (the listwise loss on r9, engineer decisions 2026-10-25 after g20 and the Fable post-g20 audit): train_r9_nodrop unchanged (sha 4c34387c), plus the listwise term (roadmap item 2): Plackett-Luce NLL of the target's strict option order on items with >= 3 options only (two-option items untouched), top 3 ranks, a rank counts only with a target gap >= .05 over its neighbours, weight .3; everything else as g20 (pair contrast .5 / 2 nats, consist .5, margin .5, 6 epochs, lr and schedule as g16, 512 positions head-only, plain M1, head_seed 0, seeds 4-7); per-epoch trace recorded only, the last epoch shipped",
+  "cap_override": {
+   "max_items": 57389,
+   "decided": "2026-10-25",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g21-listwise-s5",
+  "seed": 5,
+  "head_seed": 0,
+  "train_file": "train_r9_nodrop.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold",
+   "listwise_weight": 0.3,
+   "listwise_min_k": 3,
+   "listwise_gap": 0.05,
+   "listwise_ranks": 3
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "listwise",
+  "arm": {
+   "recipe": "listwise",
+   "seed": 5
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen H (the listwise loss on r9, engineer decisions 2026-10-25 after g20 and the Fable post-g20 audit): train_r9_nodrop unchanged (sha 4c34387c), plus the listwise term (roadmap item 2): Plackett-Luce NLL of the target's strict option order on items with >= 3 options only (two-option items untouched), top 3 ranks, a rank counts only with a target gap >= .05 over its neighbours, weight .3; everything else as g20 (pair contrast .5 / 2 nats, consist .5, margin .5, 6 epochs, lr and schedule as g16, 512 positions head-only, plain M1, head_seed 0, seeds 4-7); per-epoch trace recorded only, the last epoch shipped",
+  "cap_override": {
+   "max_items": 57389,
+   "decided": "2026-10-25",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g21-listwise-s6",
+  "seed": 6,
+  "head_seed": 0,
+  "train_file": "train_r9_nodrop.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold",
+   "listwise_weight": 0.3,
+   "listwise_min_k": 3,
+   "listwise_gap": 0.05,
+   "listwise_ranks": 3
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "listwise",
+  "arm": {
+   "recipe": "listwise",
+   "seed": 6
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen H (the listwise loss on r9, engineer decisions 2026-10-25 after g20 and the Fable post-g20 audit): train_r9_nodrop unchanged (sha 4c34387c), plus the listwise term (roadmap item 2): Plackett-Luce NLL of the target's strict option order on items with >= 3 options only (two-option items untouched), top 3 ranks, a rank counts only with a target gap >= .05 over its neighbours, weight .3; everything else as g20 (pair contrast .5 / 2 nats, consist .5, margin .5, 6 epochs, lr and schedule as g16, 512 positions head-only, plain M1, head_seed 0, seeds 4-7); per-epoch trace recorded only, the last epoch shipped",
+  "cap_override": {
+   "max_items": 57389,
+   "decided": "2026-10-25",
+   "by": "engineer"
+  }
+ },
+ {
+  "cid": "g21-listwise-s7",
+  "seed": 7,
+  "head_seed": 0,
+  "train_file": "train_r9_nodrop.jsonl",
+  "train": {
+   "lr_encoder": 0.0001,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold",
+   "listwise_weight": 0.3,
+   "listwise_min_k": 3,
+   "listwise_gap": 0.05,
+   "listwise_ranks": 3
+  },
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "recipe": "listwise",
+  "arm": {
+   "recipe": "listwise",
+   "seed": 7
+  },
+  "targets": [],
+  "judge": true,
+  "note": "Gen H (the listwise loss on r9, engineer decisions 2026-10-25 after g20 and the Fable post-g20 audit): train_r9_nodrop unchanged (sha 4c34387c), plus the listwise term (roadmap item 2): Plackett-Luce NLL of the target's strict option order on items with >= 3 options only (two-option items untouched), top 3 ranks, a rank counts only with a target gap >= .05 over its neighbours, weight .3; everything else as g20 (pair contrast .5 / 2 nats, consist .5, margin .5, 6 epochs, lr and schedule as g16, 512 positions head-only, plain M1, head_seed 0, seeds 4-7); per-epoch trace recorded only, the last epoch shipped",
+  "cap_override": {
+   "max_items": 57389,
+   "decided": "2026-10-25",
+   "by": "engineer"
+  }
+ }
+]

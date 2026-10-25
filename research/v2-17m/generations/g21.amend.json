@@ -1,0 +1,111 @@
+{
+ "decided": "2026-10-25",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "post_hoc_choice": true,
+ "reason": "g21 promotion rule (engineer decisions 2026-10-25 after g20 and the Fable post-g20 audit), recorded before dispatch. Recorded as post hoc: g20's branch (c) named '32M or 8 epochs', and the audit found both unsupported as written (G20-2: the trace contradicts 8 epochs; 32M is outside this roadmap's 17M mandate and unmeasured for RSS at 512 positions), so the engineer chose roadmap item 2 instead. One recipe, listwise, seeds 4-7, everything as g20 on train_r9_nodrop (sha 4c34387c, unchanged) plus ONE change: the listwise term (aux.listwise) - the Plackett-Luce NLL of the target's option order on items with >= 3 options only, so every two-option item (PAWS, injection, applies, yes/no) is untouched by construction; at most the top 3 ranks; a rank counts only if its target clears both neighbours by >= .05 (teacher-tail noise is not an order; ties end the list); weight .3. Three decisions, recorded as such (G18-3 / G19-1): form top-3 ListMLE, items K >= 3 (33,318 of 57,388: 27,725 choice, 5,593 score), weight .3. Aimed at the debt the audit located (G20-1): the r7 / r8 / r9 line is 1.37 pt under g10-m1 on calib-dev, on many-option choice, ordinal score and the proxy's routing family. Judged against g10-m1 under g20's rule exactly (the locked ratchet, the repaired anchor, G1_stability plus G1_mean_regression on injection, calib-dev and proxy A within their pooled floors, RSS on the JevBench path, the locked needle target). Pre-registered predictions (against g10-m1 unless stated; the 4 g20 runs and the 20-run line are the controls): calib-dev >= .762 on the recipe mean, expected .765-.770; by type choice >= .825, score >= .54, noul within 1 pt of g20's .713; proxy routing >= .71, proxy A >= .645, NLI / adequacy / intent / ordinal within 1.5 pt of g20; PAWS <= .17 with every seed < .20; injection 0 of 4 collapses expected (1-2 the lottery, 3-4 indicts the recipe), recipe mean within the .058 baseline-only floor of .223; applies, noise, ood, wide_k within floors; CondaQA reported against both floors; needle clears, visible >= .64, hidden <= .33; transfer flat; yes/no fact within 1.5 pt and adequacy within 3 pt of g20 (.641 / .601); RSS <= 400 MB; trace PAWS >= .98 at epoch 4, and calib-dev by epoch peaking at epoch 5 or 6 in >= 3 seeds. Refuting pattern: calib-dev .758-.763 with choice within 0.3 pt of .819 and routing within 1 pt of .692 - option ranking is not the debt, the 17M loss side is not the lever. Next steps, an ordered partition (first match decides): (a) every criterion passes -> promote; Phase 6 soup on the recipe. (b) calib-dev clears and the only fails are injection (1-2 collapses) or CondaQA -> replicate on seeds 8-11 under this rule, read as a pooled 8-seed estimate. (c) calib-dev < .762 and the refuting pattern holds -> the 17M loss lever is closed on this locus; g22 is a 32M capacity diagnostic, which needs the mandate amended and an RSS bench at 512 positions, both before dispatch. (d) calib-dev < .762 but choice moved >= 0.6 pt or routing >= 2 pt -> the lever works and is under-weighted; one pre-registered weight change, then (c). (e) PAWS mean > .20 or any two-option slice regresses past its floor -> the term is not two-option-neutral as built; read the trace and the loss on a PAWS pair first. (f) anything else -> no promotion; read the failing slice against g20 and the line. This is the 16th recipe judged against g10-m1.",
+ "targets": [
+  "needle"
+ ],
+ "judge": true,
+ "mean_regression": {
+  "slices": [
+   "injection"
+  ]
+ },
+ "contrast": {
+  "metric": "yesno_dev_bal_acc",
+  "over": [
+   "baseline"
+  ],
+  "decides": false
+ },
+ "anchor_rule": {
+  "version": "fable-g17-4",
+  "max_drift_pt": -3.0,
+  "ci_lower_pt": -6.5
+ },
+ "predictions": {
+  "listwise": {
+   "reference": "g10-m1 unless stated; controls: 4 g20 runs (calib-dev .7607, choice .819, routing .692) and the 20-run r7/r8/r9 line",
+   "calib_dev_min": 0.762,
+   "calib_dev_expected": [
+    0.765,
+    0.77
+   ],
+   "calib_dev_by_type": {
+    "choice_min": 0.825,
+    "score_min": 0.54,
+    "noul_within_pt_of_g20": 1.0,
+    "g20_noul": 0.713
+   },
+   "proxy": {
+    "routing_min": 0.71,
+    "A_min": 0.645,
+    "others_within_pt_of_g20": 1.5
+   },
+   "paws_error_max": 0.17,
+   "paws_error_every_seed_max": 0.2,
+   "injection_collapses_of_4": {
+    "expected": 0,
+    "lottery": [
+     1,
+     2
+    ],
+    "indicts_recipe": [
+     3,
+     4
+    ]
+   },
+   "injection_mean_within_baseline_floor": true,
+   "needle": {
+    "target": "clears",
+    "visible_min": 0.64,
+    "hidden_max": 0.33
+   },
+   "yesno": {
+    "fact_within_pt_of_g20": 1.5,
+    "adequacy_within_pt_of_g20": 3.0,
+    "g20": {
+     "fact": 0.641,
+     "adequacy": 0.601
+    }
+   },
+   "trace": {
+    "paws_epoch4_min": 0.98,
+    "calib_dev_peak_epoch_5_or_6_seeds_min": 3
+   },
+   "rss_mb_max": 400,
+   "refuting": "calib-dev .758-.763 with choice within 0.3 pt of .819 and routing within 1 pt of .692"
+  },
+  "next": {
+   "order": "first match decides",
+   "all_pass": "promote; Phase 6 soup on the recipe",
+   "calib_dev_clears_only_injection_or_condaqa_fail": "replicate on seeds 8-11, pooled 8-seed reading",
+   "calib_dev_below_0.762_refuting_holds": "loss lever closed; g22 = 32M capacity diagnostic after a mandate amendment and an RSS bench at 512 positions",
+   "calib_dev_below_0.762_choice_or_routing_moved": "one pre-registered weight change, then the capacity diagnostic",
+   "paws_over_0.20_or_two_option_slice_regresses": "term not two-option-neutral as built; read the trace and a PAWS pair",
+   "otherwise": "no promotion; read the failing slice against g20 and the line"
+  }
+ },
+ "train_sha256": "4c34387c355bb85a2b2065cf845f64587784171216c712a9775ac34e507df94c",
+ "loss_change": {
+  "term": "listwise (aux.listwise, top-m ListMLE)",
+  "weight": 0.3,
+  "min_k": 3,
+  "gap": 0.05,
+  "ranks": 3,
+  "items": {
+   "choice": 27725,
+   "score": 5593,
+   "two_option": 0
+  }
+ },
+ "injection_rule": {
+  "as": "g20",
+  "by_criteria": [
+   "G1_stability (locked ratchet)",
+   "G1_mean_regression (baseline-only floor, CI > 0)"
+  ]
+ }
+}

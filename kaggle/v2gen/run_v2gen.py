@@ -160,8 +160,27 @@ cands = {c["cid"]: c for c in JOB["cands"]}
 done = set()
 bad_reads = {}
 deadline = T0 + JOB.get("deadline_s", 4 * 3600)  # watchdog: a hung trainer must not run to Kaggle's 12 h limit
+next_beat = time.time() + JOB.get("heartbeat_s", 300)
+
+
+def last_line(path):
+    try:
+        with open(path, "rb") as f:
+            f.seek(max(0, os.path.getsize(path) - 4096))
+            lines = [x for x in f.read().decode(errors="replace").splitlines() if x.strip()]
+        return lines[-1][:300] if lines else ""
+    except OSError:
+        return ""
+
+
 while True:
     alive = [t for t in trainers if t[0].poll() is None]
+    if time.time() >= next_beat:  # g21: the trainers log to files, so a stalled run showed nothing in the live log
+        next_beat += JOB.get("heartbeat_s", 300)
+        for w in range(n_workers):
+            log(f"heartbeat w{w}:", last_line(f"{WORK}/train_w{w}.log"))
+        if n_gpu:
+            log("heartbeat gpu:", last_line(f"{WORK}/gpu_util.csv"))
     if alive and time.time() > deadline:
         log("deadline reached; killing trainers", [t[2] for t in alive])
         mark("deadline", alive=[t[2] for t in alive])

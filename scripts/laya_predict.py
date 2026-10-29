@@ -3,11 +3,16 @@
 
 Usage: python scripts/laya_predict.py --items [NAME=]FILE_OR_DIR [...] --model DIR --out OUT.jsonl
            [--shard 0 --n-shards 4] [--device cuda] [--threads N] [--limit N] [--heartbeat-s 300]
+           [--only-bare]
 Each item goes to Laya through its own package API, exactly as its users call it (agent.predict(state, questions),
 as JevBench's laya_local adapter does):
   noul    {"type": "noul", "instructions": question}                    -> P(true) = answer["noul"]
   choice  {"type": "choice", "instructions": question, "criteria": {key: option description}}
   score   {"type": "score", "instructions": question, "criteria": [level description, ...]} -> levels by index
+An option with no description reaches Laya in the same English words MayaZ renders (mayaz.text.humanize_label:
+criterion key "card arrival" with no description, which Laya renders as the bare label), not the raw snake_case key
+(engineer decision 2026-10-29, Fable VL-5); answers map back to the item's keys. --only-bare scores only the items
+that have such an option (the VL-5 re-run).
 Probabilities are Laya's own (its shipped temperatures); the report refits temperatures for every model on calib-dev.
 An item Laya cannot answer (e.g. options past its head_max_len) is recorded with "error", choice None and uniform
 probabilities (for the calibration metrics); the report scores it as wrong and counts it (Fable VL-3).
@@ -28,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from mayaz.diag.split import assert_not_sealed  # noqa: E402
+from mayaz.text import humanize_label  # noqa: E402
 
 
 def bucket_of(item_id: str, n: int, salt: str = "shard") -> int:  # = v2diag_evaluate.bucket_of
@@ -35,7 +41,26 @@ def bucket_of(item_id: str, n: int, salt: str = "shard") -> int:  # = v2diag_eva
 
 
 def option_desc(o: dict) -> str:
-    return (o.get("description") or o.get("text") or o["key"]).strip()
+    return (o.get("description") or o.get("text") or "").strip()
+
+
+def has_bare_option(item: dict) -> bool:
+    """An option with no description (Laya would otherwise see only its raw key)."""
+    return item["type"] in ("choice", "score") and any(not option_desc(o) for o in item["options"])
+
+
+def laya_keys(item: dict) -> list[str]:
+    """Laya's criterion key per option: the item key when the option has a description, else its English label.
+    A label that would collide with another option's key or label falls back to the raw key."""
+    keys = [o["key"] for o in item["options"]]
+    out, seen = [], set(keys)
+    for o in item["options"]:
+        lab = humanize_label(o["key"]) if not option_desc(o) else o["key"]
+        if lab != o["key"] and lab in seen:
+            lab = o["key"]
+        seen.add(lab)
+        out.append(lab)
+    return out if len(set(out)) == len(out) else keys
 
 
 def to_question(item: dict) -> dict:
@@ -43,9 +68,9 @@ def to_question(item: dict) -> dict:
     t = item["type"]
     q = {"type": t, "instructions": item["question"]}
     if t == "choice":
-        q["criteria"] = {o["key"]: option_desc(o) for o in item["options"]}
+        q["criteria"] = {lk: (option_desc(o) or None) for lk, o in zip(laya_keys(item), item["options"], strict=True)}
     elif t == "score":
-        q["criteria"] = [option_desc(o) for o in item["options"]]
+        q["criteria"] = [option_desc(o) or humanize_label(o["key"]) for o in item["options"]]
     elif t != "noul":
         raise ValueError(f"{item['id']}: unknown type {t!r}")
     return q
@@ -63,7 +88,7 @@ def to_probs(item: dict, answer: dict) -> dict[str, float]:
         p = float(answer["noul"])
         probs = {"true": p, "false": 1.0 - p}
     elif t == "choice":
-        probs = {k: float(answer["probabilities"][k]) for k in keys}
+        probs = {k: float(answer["probabilities"][lk]) for k, lk in zip(keys, laya_keys(item), strict=True)}
     else:
         probs = {k: float(answer["probabilities"][str(i)]) for i, k in enumerate(keys)}
     s = sum(probs.values())
@@ -117,13 +142,15 @@ def main() -> None:
     ap.add_argument("--threads", type=int, default=0, help="torch CPU threads (0 = torch default)")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--heartbeat-s", type=float, default=300)
+    ap.add_argument("--only-bare", action="store_true", help="only items with an option that has no description")
     a = ap.parse_args()
     import laya
     import torch
 
     if a.threads:
         torch.set_num_threads(a.threads)
-    items = [it for it in load_items(a.items) if bucket_of(it["id"], a.n_shards) == a.shard]
+    items = [it for it in load_items(a.items) if bucket_of(it["id"], a.n_shards) == a.shard
+             and (not a.only_bare or has_bare_option(it))]
     if a.limit:
         items = items[:a.limit]
     agent = laya.load(a.model, device=a.device)

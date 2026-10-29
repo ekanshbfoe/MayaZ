@@ -75,3 +75,24 @@ def test_shards_partition_and_sealed_paths_raise(tmp_path):
     (sealed / "paws.jsonl").write_text("{}\n")
     with pytest.raises(PermissionError):
         lp.load_items([str(sealed)])
+
+
+def test_bare_options_reach_laya_as_the_english_words_mayaz_renders():
+    it = _item("choice", [{"key": "card_arrival", "description": None}, {"key": "getSpareCard", "description": ""},
+                          {"key": "other", "description": "None of these."}])
+    q = lp.to_question(it)
+    assert q["criteria"] == {"card arrival": None, "get spare card": None, "other": "None of these."}
+    p = lp.to_probs(it, {"type": "choice", "probabilities": {"card arrival": 0.6, "get spare card": 0.3,
+                                                             "other": 0.1}})
+    assert p == pytest.approx({"card_arrival": 0.6, "getSpareCard": 0.3, "other": 0.1})
+    assert lp.has_bare_option(it) and not lp.has_bare_option(_item("choice", [{"key": "a", "text": "A"}] * 2))
+
+
+def test_a_label_colliding_with_another_key_keeps_the_raw_key():
+    it = _item("choice", [{"key": "card_arrival", "description": None}, {"key": "card arrival", "description": "x"}])
+    assert list(lp.to_question(it)["criteria"]) == ["card_arrival", "card arrival"]
+
+
+def test_bare_score_levels_are_labelled_in_words():
+    it = _item("score", [{"key": "very_low", "description": None}, {"key": "high", "text": "High"}])
+    assert lp.to_question(it)["criteria"] == ["very low", "High"]

@@ -26,7 +26,7 @@ SCRIPTS = ("v2diag_evaluate.py", "jevbench_run.py", "jevbench_report.py", "train
            "fit_temperatures.py", "run_v2_candidates.py", "ratchet.py", "proxy_eval.py", "build_proxy_dev.py",
            "build_yesno_dev.py", "scan_train_overlap.py", "replay_server.py", "build_needle_block.py",
            "build_paws_pairs.py", "build_nodrop.py", "laya_predict.py", "mayaz_predict_items.py",
-           "v2_vs_laya_report.py")
+           "v2_vs_laya_report.py", "soup_v2.py", "soup_release.py")
 
 
 def build_code(out: Path) -> None:

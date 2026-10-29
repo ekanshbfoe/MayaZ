@@ -1,0 +1,35 @@
+{
+ "id": "g20-nodrop-s4",
+ "title": "MayaZ V2 17M champion",
+ "decided": "2026-10-29",
+ "by": "engineer",
+ "recipe": "g20-nodrop (train_r9_nodrop, sha 4c34387c), seed 4, head_seed 0, 6 epochs",
+ "release": "Kaggle oceanhave/mayaz-v2-gen-g20 output gen/cands/g20-nodrop-s4/mayaz-17m (mayaz_fp32.onnx, temperatures.json, tokenizer.json, render.json)",
+ "metrics": {
+  "calib_dev": 0.761,
+  "calib_holdout": 0.7637,
+  "gate1_error": {
+   "injection": 0.08,
+   "paws": 0.174,
+   "needle": 0.521,
+   "condaqa": 0.606,
+   "wide_k": 0.114,
+   "ood": 0.09,
+   "noise": 0.142,
+   "applies": 0.127,
+   "order_flip": 0.0
+  },
+  "yesno_dev_bal_acc": 0.626,
+  "proxy_selection": 0.629,
+  "jevbench_public_231": 0.407,
+  "peak_rss_mb": 290.0
+ },
+ "jevbench_label": "Self-run on JevBench public items, unofficial",
+ "selection_history": [
+  "recipe g20-nodrop chosen 3-0 by the Opus / Sonnet / Haiku clean-slate debate (seed vote s5 2-1)",
+  "g20 greedy soup kept s7 alone, calib-holdout .7604 < .7637 tie: not used",
+  "Fable s4-vs-s5 audit: s4 (injection .080 vs .165; capability tied); engineer accepted"
+ ],
+ "evaluation": "doc/eval/V2_VS_LAYA.md, doc/runs/v2_vs_laya.json",
+ "note": "research/v2-17m/best.json (g10-m1, the recipe ratchet baseline for future generations) is unchanged"
+}

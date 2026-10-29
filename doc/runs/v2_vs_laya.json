@@ -2415,10 +2415,12 @@
   "laya_jevbench_vs_published": "231/231 items"
  },
  "hand_entered_blocks": [
-  "jevbench_public_231",
+  "champion",
   "efficiency",
-  "parity",
-  "fairness_fix"
+  "fairness_fix",
+  "greedy_soup_g20",
+  "jevbench_public_231",
+  "parity"
  ],
  "fairness_fix": {
   "what": "options with no description reach Laya in MayaZ's English words (humanize_label), not raw keys (Fable VL-5)",
@@ -2449,5 +2451,43 @@
    "unanswered": 487
   },
   "jevbench": "unaffected (JevBench's own laya_local adapter and option text)"
+ },
+ "champion": {
+  "id": "g20-nodrop-s4",
+  "decided": "2026-10-29",
+  "by": "engineer",
+  "basis": "Fable s4-vs-s5 audit: injection .080 vs .165 (~4.5 SE) the only above-noise gap; capability tied on every unselected set (calib-holdout 934 = 934)",
+  "runner_up": "g20-nodrop-s5"
+ },
+ "greedy_soup_g20": {
+  "selection": "proxy half A (Phase 6 rule)",
+  "solo_proxy_A": {
+   "s7": 0.6571,
+   "s6": 0.6486,
+   "s4": 0.6371,
+   "s5": 0.6286
+  },
+  "trials": {
+   "s7+s6": 0.6543,
+   "s7+s4": 0.6486,
+   "s7+s5": 0.6457
+  },
+  "kept": [
+   "g20-nodrop-s7"
+  ],
+  "proxy_B": 0.6086,
+  "calib_holdout": {
+   "correct": 930,
+   "n": 1223,
+   "accuracy": 0.7604
+  },
+  "calib_dev": 0.7627,
+  "vs_s4": {
+   "mcnemar_p": 0.81,
+   "s4_only": 77,
+   "soup_only": 73
+  },
+  "verdict": "below the .7637 tie; not saved, not crowned",
+  "kernel": "mayaz-v2soup-g20"
  }
 }

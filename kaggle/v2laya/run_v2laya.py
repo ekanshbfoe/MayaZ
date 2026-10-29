@@ -169,6 +169,7 @@ def job_laya_cpu():
 
 
 def job_report():
+    sh(f"{PY} -m pip install -q " + " ".join(JOB.get("pip", [])))  # mayaz.runtime imports onnxruntime
     sets = eval_sets()
     preds = {}
     for m, pat in JOB["models"].items():  # a model's shards may sit in several kernels' outputs

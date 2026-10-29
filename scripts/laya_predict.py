@@ -9,9 +9,10 @@ as JevBench's laya_local adapter does):
   choice  {"type": "choice", "instructions": question, "criteria": {key: option description}}
   score   {"type": "score", "instructions": question, "criteria": [level description, ...]} -> levels by index
 Probabilities are Laya's own (its shipped temperatures); the report refits temperatures for every model on calib-dev.
-An item Laya cannot answer (e.g. options past its head_max_len) is recorded with "error" and uniform probabilities,
-so it scores at chance and is counted. Items go to shards by the same id hash as v2diag_evaluate.py, so a result
-never depends on the sharding. Only diagnose/ and suites-style files are read; a path into a sealed half raises.
+An item Laya cannot answer (e.g. options past its head_max_len) is recorded with "error", choice None and uniform
+probabilities (for the calibration metrics); the report scores it as wrong and counts it (Fable VL-3).
+Items go to shards by the same id hash as v2diag_evaluate.py, so a result never depends on the sharding.
+Only diagnose/ and suites-style files are read; a path into a sealed half raises.
 Writes rows {"id", "set", "probs", "choice", "confidence", "tokens", "ms"[, "error"]}, the shape of v2diag predictions.
 """
 from __future__ import annotations
@@ -78,7 +79,7 @@ def score_item(agent, item: dict) -> dict:
         out = agent.predict(item["state"], {"decision": to_question(item)})
         probs = to_probs(item, (out or {}).get("answers", {}).get("decision"))
         row["tokens"] = int(((out or {}).get("usage") or {}).get("input_tokens") or 0)
-    except Exception as e:  # noqa: BLE001 - an unanswerable item scores at chance and is counted
+    except Exception as e:  # noqa: BLE001 - an unanswerable item is counted and scored wrong
         keys = [o["key"] for o in item["options"]]
         probs = {k: 1.0 / len(keys) for k in keys}
         row["error"] = f"{type(e).__name__}: {str(e)[:200]}"

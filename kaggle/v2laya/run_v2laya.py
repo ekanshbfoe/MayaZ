@@ -2,7 +2,8 @@
 
 The stager (scripts/kaggle_stage_v2laya.py) writes JOB at the top of this file. Jobs:
   laya_gpu    Laya (laya==0.3.3, convaiinnovations/laya at a pinned revision) on T4 x2: one scripts/laya_predict.py
-              process per GPU, each on its fixed id-hash shard (JOB["shards"]) of every evaluation set.
+              process per GPU, each on its fixed id-hash shard (JOB["shards"]) of every evaluation set; with
+              JOB["only_bare"], only the items with an option that has no description (the Fable VL-5 re-run).
   mayaz_cpu   one released MayaZ tier (JOB["release"], a g20 candidate from the gen kernel's output) on every CPU
               core: scripts/mayaz_predict_items.py, one single-threaded process per shard.
   laya_cpu    JevBench public-231 for Laya through JevBench's own laya_local adapter at its published setting (CPU,
@@ -116,10 +117,11 @@ def job_laya_gpu():
     os.makedirs(f"{WORK}/preds", exist_ok=True)
     cmds, logs = [], []
     for s in JOB["shards"]:
+        tag = "laya_bare" if JOB.get("only_bare") else "laya"  # the Fable VL-5 re-run of bare-option items
         cmds.append(f"{PY} {CODE}/scripts/laya_predict.py --items {all_items()} --model {model} --device cuda "
                     f"--shard {s} --n-shards {JOB['n_shards']} --limit {JOB.get('limit', 0)} "
-                    f"--out {WORK}/preds/laya_s{s}.jsonl")
-        logs.append(f"{WORK}/laya_s{s}.log")
+                    f"{'--only-bare ' if JOB.get('only_bare') else ''}--out {WORK}/preds/{tag}_s{s}.jsonl")
+        logs.append(f"{WORK}/{tag}_s{s}.log")
     run_workers(cmds, logs, gpu=True)
 
 
@@ -177,8 +179,14 @@ def job_report():
         if not dirs:
             raise SystemExit(f"[v2laya] no predictions for {m} ({pat})")
         preds[m] = ",".join(dirs)
+    over = {}
+    for m, pat in JOB.get("overrides", {}).items():  # rows that replace a model's earlier rows (Fable VL-5)
+        dirs = sorted({os.path.dirname(f) for f in glob.glob(f"{INPUT}/**/preds/{pat}", recursive=True)})
+        if not dirs:
+            raise SystemExit(f"[v2laya] no override predictions for {m} ({pat})")
+        over[m] = ",".join(dirs)
     k0 = sets["diagnose"][0]
-    args = [f"--model {m}={d}" for m, d in preds.items()]
+    args = [f"--model {m}={d}" for m, d in preds.items()] + [f"--override {m}={d}" for m, d in over.items()]
     args += [f"--set diagnose/{os.path.basename(f)[:-6]}:neutral={f}" for f in sorted(glob.glob(f"{k0}/*.jsonl"))]
     args += [f"--set calib_holdout:home_turf={sets['calib_holdout'][0]}", f"--set yesno:home_turf={sets['yesno'][0]}",
              f"--set proxy:home_turf={sets['proxy'][0]}"]

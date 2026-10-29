@@ -4,7 +4,7 @@ the private eval-only sets and the gazelle93 pressure set never leave Kaggle; on
 
 Usage: python scripts/v2_vs_laya_report.py --model NAME=PREDS_DIR [...] --ref laya
            --set KEY:LABEL=FILE_OR_DIR[,...] [...] --gate1 DIR --proxy DIR --calib-dev FILE --out OUT
-           [--extra NAME=FILE.json ...]
+           [--extra NAME=FILE.json ...] [--override NAME=PREDS_DIR ...]
 PREDS_DIR (comma-separated for several) holds any number of *.jsonl shards of {"id", "probs", "choice"[, "error"]}
 rows (laya_predict.py, mayaz_predict_items.py); a duplicate id fails the report, and so does an item of any set
 missing for any model. Rows carry "set" (the predictors' NAME or NAME/<file>): a --set KEY reads the rows of
@@ -174,12 +174,22 @@ def main() -> None:
     ap.add_argument("--proxy", default=None)
     ap.add_argument("--calib-dev", required=True)
     ap.add_argument("--extra", action="append", default=[], help="NAME=FILE.json, copied into the report")
+    ap.add_argument("--override", action="append", default=[], help="NAME=PREDS_DIR rows replacing NAME's rows")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     from mayaz.proxy import proxy_score, selection_score
 
     models = dict(m.split("=", 1) for m in a.model)
     allp = {m: load_preds(d) for m, d in models.items()}
+    overridden = {}
+    for o in a.override:  # Fable VL-5: re-run rows replace the earlier rows of the same (set, id), never add items
+        m, d = o.split("=", 1)
+        rows = load_preds(d)
+        missing = [k for k in rows if k not in allp[m]]
+        if missing:
+            raise ValueError(f"override for {m} has {len(missing)} rows the model never had (e.g. {missing[0]})")
+        allp[m].update(rows)
+        overridden[m] = {s: sum(1 for k in rows if k[0] == s) for s in sorted({k[0] for k in rows})}
     dev = load_jsonl([a.calib_dev])
     temps = {}
     for m in models:
@@ -188,7 +198,8 @@ def main() -> None:
         temps[m] = refit(dev, pd)
     report = {"label": "Self-run evaluation, unofficial; JevBench numbers: Self-run on JevBench public items, "
                        "unofficial; gazelle93 pressure set: aggregates only, credit gazelle93",
-              "ref": a.ref, "models": list(models), "temperatures_refit_on_calib_dev": temps, "sets": {}}
+              "ref": a.ref, "models": list(models), "overridden_rows": overridden,
+              "temperatures_refit_on_calib_dev": temps, "sets": {}}
     sets = {}
     for s in a.set:
         head, paths = s.split("=", 1)

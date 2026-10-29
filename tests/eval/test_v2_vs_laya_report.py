@@ -78,3 +78,14 @@ def test_equal_ids_in_different_sets_stay_apart():
     assert R.subset(p, "diagnose/paws") == {"paws/1": {"choice": "b"}}
     assert R.subset(p, "calib_dev") == {"x/0": {"choice": "a"}}
     assert R.subset(p, "diagnose/pa") == {}
+
+
+def test_override_rows_replace_never_add(tmp_path, monkeypatch):
+    base, fix = tmp_path / "base", tmp_path / "fix"
+    base.mkdir()
+    fix.mkdir()
+    (base / "a.jsonl").write_text('{"id": "x/0", "set": "s", "choice": "a"}\n{"id": "x/1", "set": "s", "choice": "a"}\n')
+    (fix / "b.jsonl").write_text('{"id": "x/1", "set": "s", "choice": "b"}\n')
+    p = R.load_preds(str(base))
+    p.update(R.load_preds(str(fix)))
+    assert R.subset(p, "s")["x/1"]["choice"] == "b" and len(R.subset(p, "s")) == 2

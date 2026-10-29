@@ -3,7 +3,7 @@
 Self-run evaluation, unofficial. JevBench numbers: "Self-run on JevBench public items, unofficial". The pressure set
 is gazelle93's decision-models-under-pressure; only aggregates are reported, credited to gazelle93. ContractNLI,
 pressure, and the other eval-only sets are private: these numbers must not appear in any public release (Phase 7).
-Raw record: `doc/runs/v2_vs_laya.json` (aggregates only). Sealed halves were not opened. No training.
+Record: `doc/runs/v2_vs_laya.json` (aggregates only): the Kaggle report output plus three hand-entered blocks (`jevbench_public_231`, `efficiency`, `parity`) computed locally from the run files. Sealed halves were not opened. No training.
 
 ## Contestants
 - **V2 champion: g20-nodrop-s5.** Crowned by an Opus / Sonnet / Haiku debate held on a clean slate (engineer
@@ -23,7 +23,7 @@ Raw record: `doc/runs/v2_vs_laya.json` (aggregates only). Sealed halves were not
 ## Results: Laya vs the champion (deltas are s5 − Laya)
 Accuracy deltas come with a 95% group-bootstrap CI and the exact McNemar p. Gate 1 deltas are on error, where a negative number means MayaZ is better.
 
-**Neutral ground** (neither model trained on these):
+**Neutral ground** (not MayaZ-built). MayaZ trained on different splits of two of these sources: the PAWS row is PAWS-Wiki labeled_final *test* while r9 holds 3,176 labeled_final *train* items, and prompt-injections is deepset *test* while r9 holds 2,180 deepset *train* items. Laya's training data is undisclosed, so neutrality on its side is assumed throughout.
 
 | Set | n | Laya | g20-s5 | g20-s4 | Δ s5 | p |
 |---|---|---|---|---|---|---|
@@ -36,7 +36,7 @@ Accuracy deltas come with a 95% group-bootstrap CI and the exact McNemar p. Gate
 | prompt-injections | 98 | .684 | **.745** | .714 | +6.1 [−9.2, +20.4] | .4 |
 
 - JevBench by file, Laya vs s5: original .694 / .444, easy .958 / .708, hard .351 / .279.
-- Laya could not answer 974 of the 5,844 pressure items (its option list overflowed the 192-token head budget), and those were scored at chance. It still leads on pressure.
+- Laya could not answer 1,068 items in total: 974 of the 5,844 pressure items and 94 Gate 1 wide_k items (the two 128-option cells). Its option list overflowed the 192-token head budget. These are scored as **wrong**, not at chance. Chance credit would add at most +0.8 pt to Laya's pressure score, so the direction is conservative against Laya. Every other set had 0 unanswered items. Laya still leads on pressure.
 
 **MayaZ-built Gate 1 suites (error):**
 
@@ -61,8 +61,8 @@ Accuracy deltas come with a 95% group-bootstrap CI and the exact McNemar p. Gate
 | proxy dev (selection / all families) | **.647 / .608** | .621 / .536 | accuracy −9.8 [−12.6, −7.1] |
 
 **Calibration:**
-- As shipped, MayaZ has the lower ECE on 7 of 9 sets.
-- Laya's per-type temperatures, refitted on calib-dev, hit the 5.0 clamp: it is strongly overconfident on MayaZ's distribution. That refit transfers badly to the neutral sets; on PAWS, ECE goes from .027 to .172.
+- As shipped, g20-s5 has the lower ECE on 4 of 9 sets (fast-decisions, pressure, prompt-injections, calib-holdout) and Laya on 5 (CondaQA, ContractNLI, PAWS, yes/no, proxy). g20-s4 also has 4 of 9. Neither model is better calibrated overall.
+- Laya's refit on calib-dev hits the 5.0 clamp on the global, choice|6-20 and choice|21+ keys. The other keys land at choice|2 1.14, choice|3-5 1.17, score 1.70 and noul 3.70. The refit helps Laya on 4 of the 6 diagnose sets and hurts the two noul-only sets: PAWS .027 → .172 and yes/no .018 → .169.
 - MayaZ's refit temperature is about 1.0, which confirms its shipped temperatures.
 
 **Efficiency (1 CPU core):**
@@ -70,8 +70,8 @@ Accuracy deltas come with a 95% group-bootstrap CI and the exact McNemar p. Gate
 | | g20-s5 | Laya |
 |---|---|---|
 | Parameters | 17M | 421M (25×) |
-| Peak RSS | 336 MB | 2,950 MB at 1 thread (8.8×) |
-| Latency p50 / p95 | 26 / 357 ms | 1,530 / 5,041 ms at 1 thread (59× at p50); 0.94 / 4.23 s at 4 threads |
+| Peak RSS | 322 MB (s5's own JevBench C run; s4 290 MB) | 2,950 MB at 1 thread (9.2×) |
+| Latency p50 / p95 | 26 / 357 ms (JevBench items, 1 thread) | 0.94 / 4.23 s on the same JevBench items at 4 threads (36× at p50; first item, a 56.6 s warm-up, excluded); 1.53 / 5.04 s at 1 thread on a 161-item calib-holdout shard |
 | Fits Render free (512 MB, 0.1 vCPU) | yes | no |
 
 ## Reading
@@ -81,13 +81,15 @@ Accuracy deltas come with a 95% group-bootstrap CI and the exact McNemar p. Gate
    - It picks "none of these" on out-of-distribution input (ood error .086 vs .372).
    - It scales to 128 options (wide_k .130 vs .429), where Laya 0.3.3, which has no tournament mode, overflows.
    - It is better on applies and long-context needle.
-3. **Deployment: only MayaZ fits the target box.** At 9× less memory and about 60× lower median latency on one core, it is the only model of the two that runs on Render free.
+3. **Deployment: only MayaZ fits the target box.** With about 9× less memory and 36× lower median latency on the same items (MayaZ on 1 thread, Laya on 4), it is the only model of the two that runs on Render free.
 4. **Champion vs shadow:** the two seeds tie overall.
    - s4 is better on injection (.080 vs .165), ContractNLI and pressure.
    - s5 is better on CondaQA, JevBench (+1.3) and fast-decisions.
-   - The seed split stays open.
+   - The seed split stays open. Both seeds tie on calib-holdout at .7637 (934/1223), and calib-holdout is now spent. It was scored for s5, s4 and Laya, plus once more for a 161-item Laya latency shard. Any later seed or soup choice that cites calib-holdout is selection on the holdout, so it needs a recorded decision first (Phase 6 step 7).
 
 ## Caveats
+- On wide_k, order and ood, options with no description reach Laya as the raw snake_case key (e.g. Banking77 labels), while MayaZ renders them as words (`humanize_label`). This sits on MayaZ's three largest wins and is unmeasured. The fix is to route Laya through `option_text` and re-run those 2,854 items.
+- The JevBench McNemar test is item-level, with no group CI. The yes/no balanced accuracy is pooled, not the series' per-family score.
 - Laya 0.3.3 has no tournament or shortlist mode, which newer releases add (`doc/BASELINES.md`: Banking77 .425 → .610 with tournament). The wide_k and pressure results understate what the current Laya package can do.
 - The Gate 1 suites are built from MayaZ's own sources (PAWS validation, CondaQA dev, V1 calib-dev). calib-holdout, proxy dev and yes/no dev follow MayaZ's training distribution and label templates.
 - Laya ran in fp16 on the T4s for the accuracy sweep. JevBench ran in CPU fp32 and reproduces the published per-item results.

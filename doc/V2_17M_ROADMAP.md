@@ -1,5 +1,6 @@
 # MayaZ V2 17M roadmap, rev. 2 (approved 2026-10-15)
 
+- **Closed 2026-10-29** by engineer decision, victory rule not met; see "17M closeout and 32M amendment" at the end.
 - **Mandate.** Stay on 17M until the final greedy soup reads **≥ 0.584 raw accuracy on JevBench public-231** (to beat Laya; 0.60 is the stretch target), or until every architectural fix is exhausted.
 - **Victory rule.** One JevBench reading of the final soup ≥ 0.584, reported with the 4-seed mean and its 95% CI.
 - This roadmap integrates the remediations in `doc/FABLE_SYSTEM_AUDIT_REPORT.md` (R-ids below). The 68M probe was rejected.
@@ -236,6 +237,7 @@
   - *Fable post-g20 audit (`doc/audits/FABLE_AUDIT_G20.md`), adopted 2026-10-25:* the 0.12 pt miss is inside g20's SE, but the r7 / r8 / r9 line (20 runs) is 1.37 pt under g10-m1 (t −4.3), on many-option choice, ordinal score and the proxy's routing family; dilution and the epoch budget are refuted by the trace (calib-dev peaks at epoch 4) (G20-1). Branch (c)'s two options are unsupported as written: 8 epochs is contradicted by the trace, 32M is outside this roadmap's 17M mandate and unmeasured for RSS at 512 positions (G20-2).
 - **Gen H (g21, engineer decision 2026-10-25): the listwise loss on r9.** Roadmap item 2 (the loss part; per-K temperature stays with Phase 6's refit) on `train_r9_nodrop`, one change on top of g20, seeds 4–7, judged under g20's rule; aimed at the choice / score / routing debt, two-option items unchanged by construction. If its refuting pattern holds (calib-dev .758–.763 with choice and routing flat), g22 is a 32M capacity diagnostic, after a mandate amendment and an RSS bench at 512 positions. Spec, predictions and amendment committed before dispatch.
   - Settings (engineer decision 2026-10-25): top-3 ListMLE, a rank counts only with a target gap ≥ .05, weight .3; items with ≥ 3 options only (33,318 of r9's 57,388: 27,725 choice, 5,593 score). Predictions: calib-dev ≥ .762 (expected .765–.770), choice ≥ .825, score ≥ .54, proxy routing ≥ .71; two-option slices unchanged. Refuted if calib-dev .758–.763 with choice and routing flat. 16th recipe against g10-m1 (`generations/g21.amend.json`).
+  - *Result (2026-10-25): FAIL, nothing promoted.* calib-dev .7605, inside the refuting band; injection collapse on s6 (error .322); ood +3.1 pt; routing +3.1 pt, within the proxy family's noise (G21-2). Fable post-g21 audit PASS (`doc/audits/FABLE_AUDIT_G21.md`); its advice against the partition's first match, branch (d), was followed.
 - **Gen D: lr 2e-4 at matched optimiser steps**, using √batch scaling (R18). Skipped if Gen A still shows yes/no failures.
 - **Gens E and later: exhaust the 17M architecture.**
   1. Segment embeddings + injection head.
@@ -254,3 +256,23 @@
 6. Bench RSS and latency.
 7. Open calib-holdout once.
 8. Read JevBench once, and report it with its CI and the seed mean.
+
+## 17M closeout and 32M amendment (engineer decision 2026-10-29)
+
+- **Outcome.** The victory rule was not met. No soup reached .584. The g20 greedy soup kept s7 alone and read .7604
+  on calib-holdout, below the .7637 tie, so it was not used and not read on JevBench. The best single run,
+  g20-nodrop-s4, reads .407 on JevBench public-231 (Self-run on JevBench public items, unofficial); Laya reads .584.
+  The phase is closed by the engineer's decision rather than by either exit condition of the mandate.
+- **Champion.** `g20-nodrop-s4`, crowned on the clean-slate debate (recipe 3-0), the soup check and the targeted
+  Fable s4-vs-s5 audit (injection error .080 vs .165, capability tied). Record: `research/v2-17m/champion.json`.
+  Evaluation: `doc/eval/V2_VS_LAYA.md`. Files backed up in the private Kaggle dataset `mayaz-v2-17m-champion`, with sha256
+  sums in the record, and git tag `v2-17m-champion`.
+- **Spent sets.** calib-holdout was read for s4, s5, Laya and the soup. It is not used for any further selection
+  without a recorded decision. The sealed halves remain unopened.
+- **Baselines.** `research/v2-17m/best.json` (g10-m1) stays the 17M recipe ratchet baseline. The 32M phase defines
+  its own baseline in its plan.
+- **Amendment: the next phase is 32M** (`jhu-clsp/ettin-encoder-32m`), replacing the 17M-only mandate and the
+  rejection of a larger probe for this scope. Step 1 is the RSS and latency bench at 512 positions (G20-2) on a Kaggle CPU
+  notebook, with no training. Before any GPU dispatch, a 32M plan with its spec, predictions and approval stops is
+  written and approved. All ground rules above carry over: Kaggle-only compute, JevBench out of selection, the
+  licence and eval-set rules, and the Render 512 MB / 0.1 vCPU envelope (peak RSS ≤ 400 MB).

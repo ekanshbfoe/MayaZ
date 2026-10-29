@@ -4,7 +4,7 @@
  "decided": "2026-10-29",
  "by": "engineer",
  "recipe": "g20-nodrop (train_r9_nodrop, sha 4c34387c), seed 4, head_seed 0, 6 epochs",
- "release": "Kaggle oceanhave/mayaz-v2-gen-g20 output gen/cands/g20-nodrop-s4/mayaz-17m (mayaz_fp32.onnx, temperatures.json, tokenizer.json, render.json)",
+ "release": "Kaggle dataset oceanhave/mayaz-v2-17m-champion (private), folder mayaz-17m/ (mayaz_fp32.onnx, temperatures.json, tokenizer.json, render.json)",
  "metrics": {
   "calib_dev": 0.761,
   "calib_holdout": 0.7637,
@@ -31,5 +31,19 @@
   "Fable s4-vs-s5 audit: s4 (injection .080 vs .165; capability tied); engineer accepted"
  ],
  "evaluation": "doc/eval/V2_VS_LAYA.md, doc/runs/v2_vs_laya.json",
- "note": "research/v2-17m/best.json (g10-m1, the recipe ratchet baseline for future generations) is unchanged"
+ "note": "research/v2-17m/best.json (g10-m1, the recipe ratchet baseline for future generations) is unchanged",
+ "backup": {
+  "kaggle_dataset": "oceanhave/mayaz-v2-17m-champion",
+  "private": true,
+  "git_tag": "v2-17m-champion",
+  "copied_from": "Kaggle oceanhave/mayaz-v2-gen-g20 version 361926780 output gen/cands/g20-nodrop-s4",
+  "files_sha256": {
+   "ckpt.pt": "a8a4e6c85310c961bddb1a4b37f700e3ede573a8e5fd94480873d6c000186f6c",
+   "mayaz-17m/mayaz_fp32.onnx": "a3e0f881e8e8e27f9c3b577d8f5552e8cbad3572180ae7f05dc6255b71491417",
+   "mayaz-17m/render.json": "d9d054fe509c6b300ef93833d31533e9b843e36af01cbeae3c137f1fd7474963",
+   "mayaz-17m/temperatures.json": "21d427bd615097ed5ba306757fef38464d1207874f3cafd290bce20b9f85edd1",
+   "mayaz-17m/tokenizer.json": "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1",
+   "train_summary.json": "b591e8ed9fab9d54bb5ab733166c8afb4f2acd23016fe387f82f1e333b1d3122"
+  }
+ }
 }

@@ -1,5 +1,5 @@
 # MayaZ — project state
-Updated: 2026-10-11 · Phase: P3 (gate parked) → v2 data experiments · Next: V2.4 pass A + V2.6 generation running; then pass B, verify, build_v2, V2.8 exp job (incl. 68m)
+Updated: 2026-10-29 · Phase: V2 17M closed (champion g20-nodrop-s4) → V2 32M · Next: 32M RSS bench at 512 positions (Kaggle CPU), then the 32M plan
 
 Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, P2 approved 2026-10-11; >3 h Kaggle override granted for P3).
 
@@ -116,6 +116,9 @@ Blueprint: approved 2026-10-11 (Master Blueprint v1). User cleared P0–P3 (P1, 
 - 2026-10-11 P3 directive: checkpoints are 20k/40k/60k training samples (resolves the steps-vs-items question);
   failing edge cases saved after 60k; P3 exit is a hard gate with a zero-cost soft-label plan if < 0.77.
 - 2026-10-11 Blueprint v1 approved; $0 data plan; MIT; private repo; 32m + single-model tournament.
+- 2026-10-29 V2 17M phase closed by the engineer: g20-nodrop-s4 crowned champion (`research/v2-17m/champion.json`);
+  victory rule (.584 on JevBench) not met; calib-holdout spent; next phase 32M per the amendment in
+  `doc/V2_17M_ROADMAP.md` (RSS bench at 512 positions first, a 32M plan approved before any GPU run).
 ## Run log (validation output, pasted)
 - M0.2: `pytest -q` → 1 passed; `ruff check .` → All checks passed
 - M1.0: Uniform on typed-decisions test → KL 0.4445, Brier 0.2382 (card 0.444 / 0.238)
@@ -291,3 +294,15 @@ for every tier; embed4 (4-bit embeddings) fails the 99% gate on all tiers; Rende
   of 22,966 items scored and an identical 2% recheck; K5 found no gaps.
 - Report `doc/V2_DIAGNOSTICS.md`, aggregates `doc/runs/v2diag_{summary,runs}.json`; roadmap L1–L8 in
   `doc/V2_ROADMAP.md`. The sealed halves are untouched and their sha256 values are recorded as the V2 acceptance contract.
+
+### 2026-10-29 · V2 17M closeout (branch v2-research)
+- 21 generations (g1-g21) on 17M. g21 (listwise loss) FAILED: calib-dev .7605, injection collapse on s6.
+- Champion: clean-slate Opus / Sonnet / Haiku debate picked recipe g20-nodrop 3-0 (seed s5 2-1); the g20 greedy soup
+  kept s7 alone, calib-holdout .7604 < .7637 tie, not used; targeted Fable audit picked s4 (injection .080 vs .165,
+  capability tied); engineer crowned **g20-nodrop-s4**. Files: private Kaggle dataset `mayaz-v2-17m-champion`
+  (sha256 in `research/v2-17m/champion.json`), tag `v2-17m-champion`.
+- Against Laya (`doc/eval/V2_VS_LAYA.md`, fair option text after Fable VL-5): Laya leads capability (JevBench .584
+  vs .407, Self-run on JevBench public items, unofficial; PAWS, pressure, yes/no, proxy); MayaZ leads structure and
+  footprint (order flips 0% vs 27%, ood error .090 vs .326, wide_k .114 vs .271, calib-holdout +10.5 pt, 290 vs
+  2,950 MB peak RSS, about 35x faster).
+- calib-holdout is spent; sealed halves unopened; best.json (g10-m1) stays the 17M ratchet baseline.

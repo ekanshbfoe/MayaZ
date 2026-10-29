@@ -59,14 +59,16 @@ def main() -> None:
     ap.add_argument("--cpu", default="10%")
     ap.add_argument("--mem", default="512M")
     ap.add_argument("--runs", type=int, default=4)
+    ap.add_argument("--no-scope", action="store_true",
+                    help="no systemd scope (e.g. Kaggle): VmHWM is measured, the limits are not enforced")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     cells = []
     for pos in map(int, a.positions.split(",")):
         for k in map(int, a.k.split(",")):
-            cmd = ["systemd-run", "--user", "--scope", "--quiet", "-p", f"MemoryMax={a.mem}", "-p",
-                   "MemorySwapMax=0", "-p", f"CPUQuota={a.cpu}", sys.executable, "-c", CHILD, a.model, str(pos),
-                   str(k), str(a.max_tokens), str(a.runs)]
+            scope = [] if a.no_scope else ["systemd-run", "--user", "--scope", "--quiet", "-p",
+                                           f"MemoryMax={a.mem}", "-p", "MemorySwapMax=0", "-p", f"CPUQuota={a.cpu}"]
+            cmd = [*scope, sys.executable, "-c", CHILD, a.model, str(pos), str(k), str(a.max_tokens), str(a.runs)]
             p = subprocess.run(cmd, capture_output=True, text=True, env={"PYTHONPATH": str(ROOT / "src"),
                                                                         "OMP_NUM_THREADS": "1", "PATH": "/usr/bin:/bin",
                                                                         **_user_env()})
@@ -75,7 +77,8 @@ def main() -> None:
             print(json.dumps(cell), flush=True)
             cells.append(cell)
     gate = next((c for c in cells if c.get("positions") == 1536 and c.get("k") == 64), None)
-    res = {"model": a.model, "limits": {"cpu": a.cpu, "mem": a.mem}, "max_tokens": a.max_tokens, "cells": cells,
+    limits = {"enforced": False} if a.no_scope else {"cpu": a.cpu, "mem": a.mem}
+    res = {"model": a.model, "limits": limits, "max_tokens": a.max_tokens, "cells": cells,
            "gate_1536_64": {"vmhwm_mb": gate and gate.get("vmhwm_mb"), "limit_mb": 360,
                             "pass": bool(gate and gate.get("vmhwm_mb", 1e9) < 360)}}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)

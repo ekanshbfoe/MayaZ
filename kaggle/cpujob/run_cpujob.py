@@ -62,12 +62,14 @@ def setup():
         link(one(f"{INPUT}/**/raw/{f}"), f"{CODE}/data/raw/{f}")
     link(f"{CODE}/gate1/suites", f"{CODE}/data/gate1/suites")
     link(f"{CODE}/proxy", f"{CODE}/data/proxy_dev")
+    if os.path.isdir(f"{CODE}/yesno"):
+        link(f"{CODE}/yesno", f"{CODE}/data/yesno_dev")
     subprocess.run(f"git clone -q https://github.com/fstandhartinger/jevbench.git {JB} && "
                    f"git -C {JB} checkout -q {JOB['jevbench_sha']}", shell=True, check=True)
     subprocess.run(f"{PY} -m pip install -q " + " ".join(JOB["pip"]), shell=True, check=True)
     for name, pat in JOB.get("models", {}).items():
         onnx = one(f"{INPUT}/{pat}")
-        d = f"{MODELS}/{name}/mayaz-17m"
+        d = f"{MODELS}/{name}/{JOB.get('tier', 'mayaz-17m')}"
         os.makedirs(d, exist_ok=True)
         for f in ("mayaz_fp32.onnx", "tokenizer.json", "render.json", "temperatures.json"):
             if os.path.exists(f"{os.path.dirname(onnx)}/{f}"):

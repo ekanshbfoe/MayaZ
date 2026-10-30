@@ -1,7 +1,7 @@
 """Stage a CPU-only Kaggle job (kaggle/cpujob/run_cpujob.py): data builds, scans and model scoring that the local
 machine must not run (engineer rule 2026-10-19).
 
-Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay [--models g10-m1-s0,...]
+Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay|proxy32 [--models g10-m1-s0,...]
 Jobs:
   yesno        build the yes/no dev set (scripts/build_yesno_dev.py), then in parallel the B11/Q8 overlap scan of the
                current train file (scripts/scan_train_overlap.py, the new set included) and the baseline seeds'
@@ -13,6 +13,8 @@ Jobs:
                decisions 2026-10-20), then the B11 overlap scan of the new mix (the yes/no set included).
   pawspair     the paired PAWS block on train_r7_needle (scripts/build_paws_pairs.py, g19, engineer decision
                2026-10-24), then the B11 overlap scan of the new mix (the yes/no set included).
+  proxy32      build proxy-dev-32 (scripts/build_proxy_dev_32.py; 32M roadmap D1) from the reserved eval-only
+               sources, with the exact / near-duplicate drops against every protected file present on the kernel.
   replay       the server replay of synthetic shapes at the releases' own render config (scripts/replay_server.py;
                Fable C2/C11), alone on the kernel so latency is not shared.
 Rebuilds the private code dataset (mayaz-v2-code, as kaggle_stage_v2gen.py does) and the input dataset
@@ -139,8 +141,16 @@ def nodrop_job(models: list[str]) -> tuple[dict, set[str]]:
     return {**job, "v2_files": ["calib_dev.jsonl", "train_h3.jsonl", src], "models": {}, "steps": steps}, set()
 
 
+def proxy32_job(models: list[str]) -> tuple[dict, set[str]]:
+    job, _ = yesno_job(models)
+    steps = [{"name": "build_proxy_dev_32",
+              "cmd": "{PY} scripts/build_proxy_dev_32.py --jevbench {JB} "
+                     "--train data/mayaz_v2_17m/train_r9_nodrop.jsonl --out {WORK}/proxy32"}]
+    return {**job, "v2_files": ["calib_dev.jsonl", "train_r9_nodrop.jsonl"], "models": {}, "steps": steps}, set()
+
+
 JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job, "needle": needle_job,
-        "pawspair": pawspair_job, "nodrop": nodrop_job}
+        "pawspair": pawspair_job, "nodrop": nodrop_job, "proxy32": proxy32_job}
 
 
 def main() -> None:

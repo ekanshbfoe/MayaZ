@@ -193,3 +193,38 @@ def test_teacher_extract_refuses_protected_ids(tmp_path, monkeypatch):
                  root=str(tmp_path / "s"), clock=clock, wall=lambda: 1e9 + clock.t, watchdog=False)
     w.run()
     assert w.ledger["failures"]["t1"] == 2 and "t1" not in w.ledger["done"] and not io.pushes
+
+
+def test_idle_limit_is_capped_at_90_minutes():
+    assert W.idle_limit_s(dict(W.DEFAULTS)) == 90 * 60
+    assert W.idle_limit_s({**W.DEFAULTS, "idle_timeout_min": 30}) == 30 * 60
+    assert W.idle_limit_s({**W.DEFAULTS, "idle_timeout_min": 500}) == 90 * 60
+
+
+def test_persistent_idle_worker_exits_and_requeues_at_90_minutes(tmp_path, monkeypatch):
+    clock = Clock()
+    io = FakeIO(tmp_path, clock)
+    io.put("ctl", {"control.json": json.dumps({"commands": []}),
+                   "worker.py": (ROOT / "kaggle/tpu_worker/worker.py").read_text()})
+    monkeypatch.setattr(W.time, "sleep", lambda s: setattr(clock, "t", clock.t + s))
+    w = W.Worker(io, {"owner": "o", "slug": "a", "slugs": ["a", "b"], "control": "ctl", "status": "st",
+                      "machine_shape": "TpuV5E8"}, root=str(tmp_path / "s"), clock=clock, wall=lambda: 1e9 + clock.t,
+                 watchdog=False)
+    w.run()
+    last = w.ledger["sessions"][-1]
+    assert last["reason"] == "idle timeout" and last["next"] == "b"
+    assert 90 * 60 <= clock.t < 90 * 60 + 2 * W.DEFAULTS["poll_s"]
+    assert io.pushes[-1][0]["id"] == "o/b"
+
+
+def test_lease_wait_is_bounded_and_leaves_the_holder_alone(tmp_path, monkeypatch):
+    clock = Clock()
+    io = FakeIO(tmp_path, clock)
+    io.put("ctl", {"control.json": json.dumps({"commands": []})})
+    io.put("st", {"status.json": json.dumps({"session": "a@1", "state": "running", "heartbeat_unix": 1e9}),
+                  "ledger.json": json.dumps({"done": {}})})
+    monkeypatch.setattr(W.time, "sleep", lambda s: setattr(clock, "t", clock.t + s))
+    w = W.Worker(io, {"owner": "o", "slug": "b", "slugs": ["a", "b"], "control": "ctl", "status": "st"},
+                 root=str(tmp_path / "s"), clock=clock, wall=lambda: 1e9, watchdog=False)
+    w.run()
+    assert clock.t > 90 * 60 and not io.pushes and io.store["st"][0] == 0

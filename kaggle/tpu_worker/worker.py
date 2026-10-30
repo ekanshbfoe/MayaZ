@@ -28,6 +28,7 @@ JOB = {}  # replaced by scripts/tpu_router.py
 DEFAULTS = {"poll_s": 60, "status_every_s": 600, "session_budget_h": 8.5, "drain_margin_min": 30,
             "backstop_h": 8.75, "idle_policy": "persist", "idle_timeout_min": None, "requeue": "always",
             "requeue_max_chain": None, "max_tpu_h_per_week": None, "lease_s": 600, "shard_timeout_min": 60}
+HARD_IDLE_MIN = 90  # engineer 2026-10-30: Kaggle cuts a TPU session after ~2 h of unused chips; never idle past this
 JOB_TYPES = {"cache_model", "run_script", "teacher_extract", "bench"}
 CTL_TYPES = {"set", "cancel", "stop"}
 REQUIRED = {"cache_model": ("model",), "run_script": ("code_dataset", "entrypoint"),
@@ -89,6 +90,13 @@ def shards(n_items: int, shard_items: int) -> list[tuple[int, int]]:
 def pending_shards(cid: str, n_items: int, shard_items: int, ledger: dict) -> list[tuple[int, tuple[int, int]]]:
     done = set(ledger.get("shards", {}).get(cid, []))
     return [(i, r) for i, r in enumerate(shards(n_items, shard_items)) if i not in done]
+
+
+def idle_limit_s(settings: dict) -> float:
+    """Idle (no job running) seconds before the session saves, exits and re-queues. Settings may lower the hard
+    90-minute cap, never raise it; idle_policy "persist" means persist up to the cap."""
+    t = settings.get("idle_timeout_min")
+    return min(HARD_IDLE_MIN if t is None else t, HARD_IDLE_MIN) * 60
 
 
 def drain_at_s(settings: dict) -> float:
@@ -428,15 +436,18 @@ class Worker:
         self.poll_control()
         while True:
             status = self.load_status()
-            if lease_free(status, self.wall(), self.me, self.settings["lease_s"]) or should_drain(self.uptime(),
-                                                                                                  self.settings):
+            if lease_free(status, self.wall(), self.me, self.settings["lease_s"]):
                 break
+            if self.uptime() > idle_limit_s(self.settings):
+                # the holder is alive and re-queues on its own drain; exit without touching the shared status
+                log(f"lease held by {status.get('session')} past the idle limit; exiting without re-queue")
+                return None
             log(f"lease held by {status.get('session')}; waiting")
             time.sleep(self.settings["poll_s"])
         self.ledger["chain"] = self.ledger.get("chain", 0) + (1 if status else 0)
         if self.use_watchdog:
             threading.Thread(target=self.watchdog, daemon=True).start()
-        self.state, idle_since = "running", None
+        self.state, idle_since = "running", self.t0  # bring-up and lease wait count as idle
         self.publish_status(force=True)
         while not should_drain(self.uptime(), self.settings) and not self.draining.is_set():
             self.poll_control()
@@ -448,10 +459,8 @@ class Worker:
             c = next_job(self.cmds, self.ledger, cancelled)
             if c is None:
                 self.state = "idle"
-                idle_since = idle_since or self.clock()
-                t_out = self.settings["idle_timeout_min"]
-                if self.settings["idle_policy"] != "persist" and t_out is not None and \
-                        self.clock() - idle_since > t_out * 60:
+                idle_since = self.clock() if idle_since is None else idle_since
+                if self.clock() - idle_since >= idle_limit_s(self.settings):
                     return self.finalise("idle timeout")
                 self.publish_status()
                 time.sleep(self.settings["poll_s"])

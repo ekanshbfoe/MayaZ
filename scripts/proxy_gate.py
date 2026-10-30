@@ -168,9 +168,12 @@ def main() -> None:
     ap.add_argument("--prefix", default="proxy_dev")
     ap.add_argument("--candidates", default="", help="glob of 32M generation candidate files (tier 32m)")
     a = ap.parse_args()
-    meta = {it["id"]: it for h in ("A", "B")
-            for it in map(json.loads, open(Path(a.proxy) / f"{a.prefix}_{h}.jsonl"))}
-    scores = {p.stem: json.loads(p.read_text()) for p in Path(a.scores).glob("*.json")}
+    rows = [it for h in ("A", "B") for it in map(json.loads, open(Path(a.proxy) / f"{a.prefix}_{h}.jsonl"))]
+    meta = {it["id"]: it for it in rows}
+    if len(meta) != len(rows):  # correctness is keyed by id: repeated ids would merge items silently
+        raise SystemExit(f"{a.proxy}: {len(rows) - len(meta)} repeated item ids")
+    scores = {p.stem: json.loads(p.read_text()) for p in Path(a.scores).glob("*.json")
+              if p.name != "merge.json"}  # merge_proxy_shards.py bookkeeping, not a score file
     for name, s in scores.items():
         if set(s["correct"]) != set(meta):
             raise SystemExit(f"{name}: scored items differ from {a.proxy} (stale scores?)")

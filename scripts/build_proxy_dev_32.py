@@ -121,9 +121,10 @@ def routing_items(rows: list[dict], rng: random.Random) -> list[dict]:
         opts += rng.sample(extra, k - len(opts))
         rng.shuffle(opts)
         state = r["input"].replace("Generate API Request:", "").strip()
-        it = make_item(f"proxy32/routing/api_bank/level-1/{r['id']}", "api_bank", f"routing/{r['file']}", "choice",
-                       state, "Which API should the assistant call next?", [(n, pool[n]) for n in opts],
-                       smoothed(opts, gold, GOLD_CONF), gold)
+        # API-Bank row ids restart in every file: the file stem makes the item id unique (fixed 2026-10-30)
+        it = make_item(f"proxy32/routing/api_bank/{Path(r['file']).stem}/{r['id']}", "api_bank",
+                       f"routing/{r['file']}", "choice", state, "Which API should the assistant call next?",
+                       [(n, pool[n]) for n in opts], smoothed(opts, gold, GOLD_CONF), gold)
         out.append(_meta(it, "routing"))
     return out
 
@@ -267,6 +268,9 @@ def select(pools: dict[str, list[dict]], alloc: dict[str, int], keys: set[str], 
 
 
 def split_halves(items: list[dict]) -> dict[str, list[dict]]:
+    ids = [it["id"] for it in items]
+    if len(set(ids)) != len(ids):  # scorers key correctness by id: a repeated id silently overwrites an item
+        raise ValueError(f"{len(ids) - len(set(ids))} repeated item ids")
     halves: dict[str, list[dict]] = defaultdict(list)
     for it in items:
         h = "AB"[int(hashlib.sha256(f"{SALT}|{it['group']}".encode()).hexdigest(), 16) % 2]

@@ -47,6 +47,14 @@ def test_routing_tops_up_from_pool_and_skips_unlisted_gold():
     assert all(len(it["options"]) in (3, 4, 6) for it in items)
     assert all("Generate API Request" not in it["state"] for it in items)
     assert items[0]["group"] == "routing/F-level-1-1.jsonl"
+    again = p32.routing_items([*rows, _api_row(0, ["AddAlarm"], "AddAlarm", "G-level-1-2.jsonl")], random.Random(0))
+    assert len({it["id"] for it in again}) == 4  # row ids restart per file; item ids must not
+
+
+def test_split_halves_refuses_repeated_ids():
+    import pytest
+    with pytest.raises(ValueError, match="repeated"):
+        p32.split_halves([_item("fact", 1, "a"), _item("fact", 1, "b")])
 
 
 def test_fact_adequacy_ordinal_nli():

@@ -1,7 +1,7 @@
 """Merge the proxy-dev sweep shards (scripts/kaggle_stage_proxy.py --shard N) into one scores folder.
 
 Usage: python scripts/merge_proxy_shards.py [--shards data/kaggle/proxy_shards.json] [--download runs/proxy_shards]
-           [--proxy data/proxy_dev] [--out runs/proxy_scores_r2]
+           [--proxy data/proxy_dev] [--out runs/proxy_scores_r2] [--prefix proxy_dev_32] [--no-download]
 Downloads each shard kernel's output (kaggle kernels output) into DOWNLOAD/<kernel slug>/ unless already there, then
 copies every proxy_scores/<name>.json into OUT. Refuses (exit 1, nothing written) when a model is missing, scored by two
 shards, or scored on items that differ from the local proxy set (a shard that read a stale dataset version), or when
@@ -55,13 +55,14 @@ def main() -> None:
     ap.add_argument("--proxy", default="data/proxy_dev")
     ap.add_argument("--out", default="runs/proxy_scores_r2")
     ap.add_argument("--no-download", action="store_true")
+    ap.add_argument("--prefix", default="proxy_dev", help="item files PROXY/<prefix>_{A,B}.jsonl (proxy_dev_32)")
     a = ap.parse_args()
     shards = json.loads(Path(a.shards).read_text())
     dl = Path(a.download)
     if not a.no_download:
         for kid in shards:
             download(kid, dl / kid.split("/")[1])
-    items = {json.loads(x)["id"] for h in ("A", "B") for x in open(Path(a.proxy) / f"proxy_dev_{h}.jsonl") if x.strip()}
+    items = {json.loads(x)["id"] for h in ("A", "B") for x in open(Path(a.proxy) / f"{a.prefix}_{h}.jsonl") if x.strip()}
     found, errors = check(shards, dl, items)
     if errors:
         raise SystemExit("merge refused:\n  " + "\n  ".join(errors))

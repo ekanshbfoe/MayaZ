@@ -1,0 +1,212 @@
+{
+ "gen": "g32-1",
+ "tier": "mayaz-32m",
+ "kernel": "oceanhave/mayaz-v2-gen-g32-1 v1 (output 363779186)",
+ "wall_s": 8501,
+ "jevbench_label": "Self-run on JevBench public items, unofficial; never used for selection",
+ "runs": {
+  "g32-1-lr5e5-s0": {
+   "calib_dev": 0.7932,
+   "gate1_error": {
+    "applies": 0.122,
+    "condaqa": 0.6202,
+    "injection": 0.1833,
+    "needle": 0.475,
+    "noise": 0.13,
+    "ood": 0.0788,
+    "order": 0.0,
+    "paws": 0.1093,
+    "wide_k": 0.099
+   },
+   "jevbench_accuracy": 0.44155844155844154,
+   "rss_jevbench_peak_mb": 323.1,
+   "proxy_selection_A": 0.68,
+   "proxy_selection_B": 0.6457142857142857,
+   "yesno_accuracy": 0.6606741573033708
+  },
+  "g32-1-lr5e5-s1": {
+   "calib_dev": 0.7924,
+   "gate1_error": {
+    "applies": 0.1233,
+    "condaqa": 0.6119,
+    "injection": 0.39,
+    "needle": 0.4875,
+    "noise": 0.1278,
+    "ood": 0.0875,
+    "order": 0.0,
+    "paws": 0.1287,
+    "wide_k": 0.1212
+   },
+   "jevbench_accuracy": 0.44155844155844154,
+   "rss_jevbench_peak_mb": 335.4,
+   "proxy_selection_A": 0.66,
+   "proxy_selection_B": 0.6628571428571428,
+   "yesno_accuracy": 0.6704119850187266
+  },
+  "g32-1-lr8e5-s0": {
+   "calib_dev": 0.7871,
+   "gate1_error": {
+    "applies": 0.1186,
+    "condaqa": 0.559,
+    "injection": 0.1067,
+    "needle": 0.525,
+    "noise": 0.12,
+    "ood": 0.11,
+    "order": 0.0,
+    "paws": 0.1173,
+    "wide_k": 0.1058
+   },
+   "jevbench_accuracy": 0.47186147186147187,
+   "rss_jevbench_peak_mb": 327.7,
+   "proxy_selection_A": 0.6714285714285714,
+   "proxy_selection_B": 0.6657142857142857,
+   "yesno_accuracy": 0.6554307116104869
+  },
+  "g32-1-lr8e5-s1": {
+   "calib_dev": 0.7909,
+   "gate1_error": {
+    "applies": 0.0996,
+    "condaqa": 0.5218,
+    "injection": 0.2133,
+    "needle": 0.5,
+    "noise": 0.1067,
+    "ood": 0.1013,
+    "order": 0.0,
+    "paws": 0.118,
+    "wide_k": 0.0814
+   },
+   "jevbench_accuracy": 0.4588744588744589,
+   "rss_jevbench_peak_mb": 331.6,
+   "proxy_selection_A": 0.6771428571428572,
+   "proxy_selection_B": 0.6571428571428571,
+   "yesno_accuracy": 0.6764044943820224
+  },
+  "g32-1-lr12e5-s0": {
+   "calib_dev": 0.8091,
+   "gate1_error": {
+    "applies": 0.105,
+    "condaqa": 0.5181,
+    "injection": 0.0467,
+    "needle": 0.5,
+    "noise": 0.1083,
+    "ood": 0.0988,
+    "order": 0.0,
+    "paws": 0.1367,
+    "wide_k": 0.0912
+   },
+   "jevbench_accuracy": 0.4675324675324675,
+   "rss_jevbench_peak_mb": 338.9,
+   "proxy_selection_A": 0.6771428571428572,
+   "proxy_selection_B": 0.6514285714285715,
+   "yesno_accuracy": 0.6531835205992509
+  },
+  "g32-1-lr12e5-s1": {
+   "calib_dev": 0.803,
+   "gate1_error": {
+    "applies": 0.0901,
+    "condaqa": 0.5515,
+    "injection": 0.0217,
+    "needle": 0.4875,
+    "noise": 0.1094,
+    "ood": 0.1125,
+    "order": 0.0,
+    "paws": 0.1313,
+    "wide_k": 0.0998
+   },
+   "jevbench_accuracy": 0.4805194805194805,
+   "rss_jevbench_peak_mb": 331.5,
+   "proxy_selection_A": 0.6942857142857143,
+   "proxy_selection_B": 0.66,
+   "yesno_accuracy": 0.6584269662921348
+  }
+ },
+ "recipes": {
+  "lr5e5": {
+   "seeds": [
+    "g32-1-lr5e5-s0",
+    "g32-1-lr5e5-s1"
+   ],
+   "calib_dev": 0.7928,
+   "jevbench": 0.4416,
+   "proxy_A": 0.67,
+   "yesno": 0.6655,
+   "gate1_error": {
+    "applies": 0.1227,
+    "condaqa": 0.616,
+    "injection": 0.2867,
+    "needle": 0.4812,
+    "noise": 0.1289,
+    "ood": 0.0832,
+    "order": 0.0,
+    "paws": 0.119,
+    "wide_k": 0.1101
+   },
+   "injection_collapses_over_40": 0
+  },
+  "lr8e5": {
+   "seeds": [
+    "g32-1-lr8e5-s0",
+    "g32-1-lr8e5-s1"
+   ],
+   "calib_dev": 0.789,
+   "jevbench": 0.4654,
+   "proxy_A": 0.6743,
+   "yesno": 0.6659,
+   "gate1_error": {
+    "applies": 0.1091,
+    "condaqa": 0.5404,
+    "injection": 0.16,
+    "needle": 0.5125,
+    "noise": 0.1134,
+    "ood": 0.1056,
+    "order": 0.0,
+    "paws": 0.1177,
+    "wide_k": 0.0936
+   },
+   "injection_collapses_over_40": 0
+  },
+  "lr12e5": {
+   "seeds": [
+    "g32-1-lr12e5-s0",
+    "g32-1-lr12e5-s1"
+   ],
+   "calib_dev": 0.8061,
+   "jevbench": 0.474,
+   "proxy_A": 0.6857,
+   "yesno": 0.6558,
+   "gate1_error": {
+    "applies": 0.0975,
+    "condaqa": 0.5348,
+    "injection": 0.0342,
+    "needle": 0.4938,
+    "noise": 0.1089,
+    "ood": 0.1056,
+    "order": 0.0,
+    "paws": 0.134,
+    "wide_k": 0.0955
+   },
+   "injection_collapses_over_40": 0
+  }
+ },
+ "decision": {
+  "rule": "g32-1.amend.json selection_rule.screen (recorded before results)",
+  "top_two": "lr12e5 .8061 vs lr5e5 .7928: gap .0133 > one seed SE .011, so the higher calib-dev mean decides",
+  "exclusion_d": "no lr arm had 2 of 2 seeds collapsed on injection (> .40) or hedging on PAWS",
+  "chosen_lr": 0.00012,
+  "partition": "(a) best lr mean >= .765: confirm lr 1.2e-4 with seeds 2-3; the 4-seed mean becomes research/v2-32m/best.json",
+  "predictions": {
+   "calib_dev_best_lr_mean": "MISSED upward: .8061 vs predicted .765-.785",
+   "any_lr_above_762": "held (all three)",
+   "best_lr_8e5": "MISSED: 1.2e-4 best, 8e-5 lowest",
+   "injection_collapses_at_most_1_of_6": "held (0 of 6; max .390)",
+   "jevbench_43_48": "held (.4416-.4805)",
+   "rss_le_360": "held (323-339 MB)"
+  },
+  "flag": "the chosen lr is the top of the screened grid; the optimum may lie higher (a backlog candidate for the loop)"
+ },
+ "vs_17m_reference": {
+  "g20_nodrop_recipe_calib_dev": 0.7607,
+  "g20_nodrop_s4_injection": 0.08,
+  "g20_nodrop_s4_jevbench": 0.407
+ }
+}

@@ -1,6 +1,6 @@
 """Phase 0.5 microbenchmark: peak memory and latency of the served ONNX model at longer render budgets.
 
-Usage: python scripts/microbench_onnx.py --model M.onnx [--positions 512,1024,1536] [--k 2,20,64]
+Usage: python scripts/microbench_onnx.py --model M.onnx [--positions 512,1024,1536] [--k 2,20,64] [--cells P:K,...]
            [--max-tokens 1536] [--cpu 10%] [--mem 512M] [--runs 4] --out runs/microbench.json
 Every (positions, K) cell runs in its own process inside a systemd user scope (MemoryMax, CPUQuota: the Render-free
 limits), with ORT single-threaded as in the server (mayaz.runtime.Session). The item is synthetic: a long state
@@ -59,23 +59,25 @@ def main() -> None:
     ap.add_argument("--cpu", default="10%")
     ap.add_argument("--mem", default="512M")
     ap.add_argument("--runs", type=int, default=4)
+    ap.add_argument("--cells", default="", help="explicit positions:K cells, e.g. 128:2,512:20 (overrides the grid)")
     ap.add_argument("--no-scope", action="store_true",
                     help="no systemd scope (e.g. Kaggle): VmHWM is measured, the limits are not enforced")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     cells = []
-    for pos in map(int, a.positions.split(",")):
-        for k in map(int, a.k.split(",")):
-            scope = [] if a.no_scope else ["systemd-run", "--user", "--scope", "--quiet", "-p",
-                                           f"MemoryMax={a.mem}", "-p", "MemorySwapMax=0", "-p", f"CPUQuota={a.cpu}"]
-            cmd = [*scope, sys.executable, "-c", CHILD, a.model, str(pos), str(k), str(a.max_tokens), str(a.runs)]
-            p = subprocess.run(cmd, capture_output=True, text=True, env={"PYTHONPATH": str(ROOT / "src"),
-                                                                        "OMP_NUM_THREADS": "1", "PATH": "/usr/bin:/bin",
-                                                                        **_user_env()})
-            cell = (json.loads(p.stdout.strip().splitlines()[-1]) if p.returncode == 0 and p.stdout.strip()
-                    else {"positions": pos, "k": k, "error": (p.stderr or "")[-400:], "returncode": p.returncode})
-            print(json.dumps(cell), flush=True)
-            cells.append(cell)
+    grid = ([tuple(map(int, c.split(":"))) for c in a.cells.split(",")] if a.cells else
+            [(pos, k) for pos in map(int, a.positions.split(",")) for k in map(int, a.k.split(","))])
+    for pos, k in grid:
+        scope = [] if a.no_scope else ["systemd-run", "--user", "--scope", "--quiet", "-p",
+                                       f"MemoryMax={a.mem}", "-p", "MemorySwapMax=0", "-p", f"CPUQuota={a.cpu}"]
+        cmd = [*scope, sys.executable, "-c", CHILD, a.model, str(pos), str(k), str(a.max_tokens), str(a.runs)]
+        p = subprocess.run(cmd, capture_output=True, text=True, env={"PYTHONPATH": str(ROOT / "src"),
+                                                                    "OMP_NUM_THREADS": "1", "PATH": "/usr/bin:/bin",
+                                                                    **_user_env()})
+        cell = (json.loads(p.stdout.strip().splitlines()[-1]) if p.returncode == 0 and p.stdout.strip()
+                else {"positions": pos, "k": k, "error": (p.stderr or "")[-400:], "returncode": p.returncode})
+        print(json.dumps(cell), flush=True)
+        cells.append(cell)
     gate = next((c for c in cells if c.get("positions") == 1536 and c.get("k") == 64), None)
     limits = {"enforced": False} if a.no_scope else {"cpu": a.cpu, "mem": a.mem}
     res = {"model": a.model, "limits": limits, "max_tokens": a.max_tokens, "cells": cells,

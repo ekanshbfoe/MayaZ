@@ -1,0 +1,107 @@
+{
+ "recipes": 28,
+ "runs": 58,
+ "proxy_items": 1500,
+ "score": "mayaz.proxy selection score (yes/no families balanced)",
+ "selection_score": {
+  "families": [
+   "intent",
+   "routing",
+   "ordinal",
+   "multi_hop_long"
+  ],
+  "items": 700,
+  "split_half": 0.8978901231438174,
+  "ci95_recipe_bootstrap": [
+   0.7911094341071417,
+   0.940505631279625
+  ],
+  "leave_one_recipe_out": [
+   0.8771307137572172,
+   0.9025964561187104
+  ],
+  "fixed_halves_AB": 0.8960830777518531,
+  "seed_split": 0.904536179159861
+ },
+ "proxy_split_half": 0.9437758937028121,
+ "proxy_split_half_mean_of_splits": 0.9434654139116213,
+ "proxy_split_half_ci95_recipe_bootstrap": [
+  0.9063341110094153,
+  0.9666532579202534
+ ],
+ "proxy_split_half_leave_one_recipe_out": [
+  0.9299576998279278,
+  0.9462366329038076
+ ],
+ "proxy_fixed_halves_AB": 0.9566995364827701,
+ "proxy_split_half_by_family": {
+  "adequacy": {
+   "n": 200,
+   "metric": "balanced_accuracy",
+   "mean_r": 0.7953409045388037,
+   "split_half": 0.8860054405579478
+  },
+  "extraction": {
+   "n": 200,
+   "metric": "accuracy",
+   "mean_r": 0.5592227147191376,
+   "split_half": 0.7173096048948597
+  },
+  "fact": {
+   "n": 150,
+   "metric": "balanced_accuracy",
+   "mean_r": 0.03977365455476033,
+   "split_half": 0.07650444763729226
+  },
+  "intent": {
+   "n": 250,
+   "metric": "accuracy",
+   "mean_r": 0.6823939050222342,
+   "split_half": 0.8112177570129936
+  },
+  "multi_hop_long": {
+   "n": 150,
+   "metric": "accuracy",
+   "mean_r": 0.9362706860540729,
+   "split_half": 0.9670865678001864
+  },
+  "nli": {
+   "n": 250,
+   "metric": "accuracy",
+   "mean_r": 0.8128854567642608,
+   "split_half": 0.8967863399545873
+  },
+  "ordinal": {
+   "n": 150,
+   "metric": "accuracy",
+   "mean_r": 0.47887610420509363,
+   "split_half": 0.6476216673505493
+  },
+  "routing": {
+   "n": 150,
+   "metric": "accuracy",
+   "mean_r": 0.47750236678527375,
+   "split_half": 0.6463642665076954
+  }
+ },
+ "proxy_seed_split": 0.9201732952756132,
+ "jevbench_split_half_same_recipes": 0.3240826560459653,
+ "jevbench_seed_split_same_recipes": 0.5564452245207043,
+ "gate": {
+  "reliability": "PROVISIONAL PASS",
+  "threshold": 0.8,
+  "on": "selection score (Gate 0.4 option 1, engineer decision 2026-10-16)",
+  "provisional": "re-verify on Gen A recipes (engineer decision 2026-10-16, Fable Q3)",
+  "agreement": "PASS (reported, not gated)"
+ },
+ "note": "JevBench numbers are self-run on public items, unofficial; reported only, never used to select",
+ "agreement": {
+  "points": 29,
+  "spearman": -0.08258353868969646,
+  "ci95": [
+   -0.4755892579358702,
+   0.3635916655445044
+  ],
+  "spearman_v2_recipes_only": -0.20944569560405807
+ }
+}

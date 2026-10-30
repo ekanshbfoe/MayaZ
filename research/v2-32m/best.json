@@ -1,0 +1,54 @@
+{
+ "id": "g32-1-lr12e5",
+ "recipe": "lr12e5",
+ "tier": "mayaz-32m",
+ "seeds": [
+  {
+   "id": "g32-1-lr12e5-s0",
+   "gate1_preds": "runs/v2gen_g32-1/gate1/g32-1-lr12e5-s0/preds_mayaz-32m_s0.jsonl",
+   "jev_run": "runs/v2gen_g32-1/jevbench/g32-1-lr12e5-s0/mayaz-32m-C",
+   "calib_dev_acc": 0.8091254752851711,
+   "proxy": "runs/v2gen_g32-1/proxy/g32-1-lr12e5-s0.json",
+   "yesno": "runs/v2gen_g32-1/yesno/g32-1-lr12e5-s0.json"
+  },
+  {
+   "id": "g32-1-lr12e5-s1",
+   "gate1_preds": "runs/v2gen_g32-1/gate1/g32-1-lr12e5-s1/preds_mayaz-32m_s0.jsonl",
+   "jev_run": "runs/v2gen_g32-1/jevbench/g32-1-lr12e5-s1/mayaz-32m-C",
+   "calib_dev_acc": 0.8030418250950571,
+   "proxy": "runs/v2gen_g32-1/proxy/g32-1-lr12e5-s1.json",
+   "yesno": "runs/v2gen_g32-1/yesno/g32-1-lr12e5-s1.json"
+  },
+  {
+   "id": "g32-1-lr12e5-s2",
+   "gate1_preds": "runs/v2gen_g32-1c/gate1/g32-1-lr12e5-s2/preds_mayaz-32m_s0.jsonl",
+   "jev_run": "runs/v2gen_g32-1c/jevbench/g32-1-lr12e5-s2/mayaz-32m-C",
+   "calib_dev_acc": 0.7965779467680608,
+   "proxy": "runs/v2gen_g32-1c/proxy/g32-1-lr12e5-s2.json",
+   "yesno": "runs/v2gen_g32-1c/yesno/g32-1-lr12e5-s2.json"
+  },
+  {
+   "id": "g32-1-lr12e5-s3",
+   "gate1_preds": "runs/v2gen_g32-1c/gate1/g32-1-lr12e5-s3/preds_mayaz-32m_s0.jsonl",
+   "jev_run": "runs/v2gen_g32-1c/jevbench/g32-1-lr12e5-s3/mayaz-32m-C",
+   "calib_dev_acc": 0.7931558935361217,
+   "proxy": "runs/v2gen_g32-1c/proxy/g32-1-lr12e5-s3.json",
+   "yesno": "runs/v2gen_g32-1c/yesno/g32-1-lr12e5-s3.json"
+  }
+ ],
+ "gate1_preds": "runs/v2gen_g32-1/gate1/g32-1-lr12e5-s0/preds_mayaz-32m_s0.jsonl",
+ "jev_run": "runs/v2gen_g32-1/jevbench/g32-1-lr12e5-s0/mayaz-32m-C",
+ "calib_dev_acc": 0.8004752851711027,
+ "anchor_jev": [
+  "runs/v2gen_g32-1/jevbench/g32-1-lr12e5-s0/mayaz-32m-C",
+  "runs/v2gen_g32-1/jevbench/g32-1-lr12e5-s1/mayaz-32m-C",
+  "runs/v2gen_g32-1c/jevbench/g32-1-lr12e5-s2/mayaz-32m-C",
+  "runs/v2gen_g32-1c/jevbench/g32-1-lr12e5-s3/mayaz-32m-C"
+ ],
+ "anchor_jev_acc": 0.47943722943722944,
+ "bench": null,
+ "previous": null,
+ "gen": "g32-1",
+ "note": "32M baseline (roadmap \u00a74.2): the 17M champion recipe g20-nodrop on ettin-encoder-32m at lr 1.2e-4, 4-seed recipe mean; the 17M champion g20-nodrop-s4 is a reference row only. Recipe promotion by seed means, as 17M.",
+ "bench_note": "latency PENDING (no latency cap, D3); peak RSS on the JevBench path 328-339 MB with the chunked fp32 export"
+}

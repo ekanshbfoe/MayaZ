@@ -149,3 +149,22 @@ def test_runtime_session_disables_arena_and_memory_patterns(fp32):
     from mayaz.runtime import Session
     s = Session(fp32)
     assert s.options.enable_cpu_mem_arena is False and s.options.enable_mem_pattern is False
+
+
+def test_p1_allocator_policy_gives_identical_logits(fp32, items, monkeypatch):
+    # 32M roadmap 0.4 policy P1: arena on, kSameAsRequested, shrink every run, initializers outside the arena;
+    # chosen per process by MAYAZ_ORT_ALLOCATOR so the replay can A/B it against the deployed policy
+    tok = TextEncoder()
+    batch = collate([render_item(items[0], tok)], tok.pad_id)
+    ref = Session(fp32).logits(batch)
+    monkeypatch.setenv("MAYAZ_ORT_ALLOCATOR", "p1")
+    s = Session(fp32)
+    assert s.allocator == "p1" and s.options.enable_cpu_mem_arena is True
+    assert s.options.get_session_config_entry("session.use_env_allocators") == "1"
+    assert s.options.get_session_config_entry("session.use_device_allocator_for_initializers") == "1"
+    assert s.run_options.get_run_config_entry("memory.enable_memory_arena_shrinkage") == "cpu:0"
+    for _ in range(2):  # the arena is shrunk after each run; results must not change
+        assert np.array_equal(s.logits(batch), ref)
+    monkeypatch.setenv("MAYAZ_ORT_ALLOCATOR", "bogus")
+    with pytest.raises(ValueError, match="MAYAZ_ORT_ALLOCATOR"):
+        Session(fp32)

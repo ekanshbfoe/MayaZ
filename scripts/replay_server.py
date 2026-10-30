@@ -1,7 +1,7 @@
 """Fable C2 / C11: replay mixed-shape requests through the real server and log memory and latency per request.
 
 Usage: python scripts/replay_server.py --release DIR[,DIR...] --pool data/mayaz_v2_17m/train_r6_kd.jsonl
-           [--orders 4] [--passes 2] [--variants deployed,mmap64k] --out OUT.json
+           [--orders 4] [--passes 2] [--variants deployed,mmap64k,p1] [--max-positions L] --out OUT.json
 A release DIR holds mayaz_fp32.onnx, tokenizer.json, temperatures.json and render.json (the server reads render.json
 next to the model). Each (release, allocator variant, order) gets a fresh server (uvicorn --workers 1, one ONNX
 thread, MALLOC_ARENA_MAX=2 as deployed; setting C: one uncapped core, no cgroup, so latency is not Render's).
@@ -10,7 +10,10 @@ Requests are synthetic shapes built from training-pool states only (no evaluatio
 `orders` orders (ascending, descending, then seeded shuffles), so a shape's peak can be read against what came before
 it. After each request the server's VmHWM / VmRSS are read from /proc and its token count from its own log line.
 Variants: deployed = MALLOC_ARENA_MAX=2; mmap64k = also MALLOC_MMAP_THRESHOLD_=65536 and MALLOC_TRIM_THRESHOLD_=0
-(large buffers mmapped and returned on free). Aggregates only: shapes, token counts, MB and ms; no text is written.
+(large buffers mmapped and returned on free); p1 = 32M roadmap 0.4 policy P1 in ONNX Runtime (MAYAZ_ORT_ALLOCATOR=p1:
+arena on, kSameAsRequested, shrunk after every run, initializers outside the arena). --max-positions serves each
+release at that render max_positions (the length probe's L) through a copy of render.json. Aggregates only: shapes,
+token counts, MB and ms; no text is written.
 """
 from __future__ import annotations
 
@@ -30,7 +33,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 CHARS, KS, DESCS = (500, 2000, 4000, 8000), (2, 5, 20, 64), (0, 200)
-VARIANTS = {"deployed": {}, "mmap64k": {"MALLOC_MMAP_THRESHOLD_": "65536", "MALLOC_TRIM_THRESHOLD_": "0"}}
+VARIANTS = {"deployed": {}, "mmap64k": {"MALLOC_MMAP_THRESHOLD_": "65536", "MALLOC_TRIM_THRESHOLD_": "0"},
+            "p1": {"MAYAZ_ORT_ALLOCATOR": "p1"}}
 BUDGET_MB = 400.0
 TOKENS = re.compile(r"decide k=(\d+) tokens=(\d+)")
 
@@ -133,6 +137,18 @@ def run_one(release: Path, variant: str, order: list[int], reqs: list[dict], bas
     return {"after_load": m0, "peak_hwm": max(r["VmHWM"] for r in rows), "rows": rows}
 
 
+def at_length(rel: Path, max_positions: int, root: Path) -> Path:
+    """A view of release `rel` whose render.json serves at `max_positions` (other files linked, not copied)."""
+    d = root / f"{rel.parent.name}_L{max_positions}" / rel.name
+    d.mkdir(parents=True, exist_ok=True)
+    for f in ("mayaz_fp32.onnx", "tokenizer.json", "temperatures.json"):
+        if not (d / f).exists():
+            (d / f).symlink_to((rel / f).resolve())
+    cfg = json.loads((rel / "render.json").read_text())
+    (d / "render.json").write_text(json.dumps({**cfg, "max_positions": max_positions}))
+    return d
+
+
 def bucket(k: int) -> str:
     return "2" if k == 2 else "3-5" if k <= 5 else "6-20" if k <= 20 else "21+"
 
@@ -169,6 +185,7 @@ def main() -> None:
     ap.add_argument("--orders", type=int, default=4)
     ap.add_argument("--passes", type=int, default=2)
     ap.add_argument("--variants", default="deployed,mmap64k")
+    ap.add_argument("--max-positions", type=int, default=None, help="serve at this render max_positions")
     ap.add_argument("--port", type=int, default=8791)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -180,6 +197,8 @@ def main() -> None:
     for rel in a.release.split(","):
         rel = Path(rel)
         name = rel.parent.name if rel.name.startswith("mayaz-") else rel.name
+        if a.max_positions:
+            rel = at_length(rel, a.max_positions, out.parent / "releases")
         cfg = json.loads((rel / "render.json").read_text()) if (rel / "render.json").exists() else {}
         for var in a.variants.split(","):
             for oname, order in orders(a.orders, base).items():
@@ -189,7 +208,8 @@ def main() -> None:
                 print(f"[replay] {name} {var} {oname}: after load {r['after_load']['VmRSS']} MB, "
                       f"peak VmHWM {r['peak_hwm']} MB, render {cfg}", flush=True)
     res = {"label": "server replay, synthetic shapes from the training pool (Fable C2/C11)", "setting": "C",
-           "budget_mb": BUDGET_MB, "shapes": len(base), "passes": a.passes, "variants": VARIANTS,
+           "budget_mb": BUDGET_MB, "max_positions": a.max_positions, "shapes": len(base), "passes": a.passes,
+           "variants": VARIANTS,
            "summary": summarise(runs),
            "runs": {f"{n}|{v}": {o: {k: r[k] for k in ("after_load", "peak_hwm", "rows")} for o, r in d.items()}
                     for (n, v), d in runs.items()}}

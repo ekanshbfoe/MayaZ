@@ -1,7 +1,7 @@
 """Stage a CPU-only Kaggle job (kaggle/cpujob/run_cpujob.py): data builds, scans and model scoring that the local
 machine must not run (engineer rule 2026-10-19).
 
-Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay|proxy32|lenprobe
+Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay|replay_p1|proxy32|lenprobe
            [--models g10-m1-s0,...] [--tier mayaz-32m]
 Jobs:
   yesno        build the yes/no dev set (scripts/build_yesno_dev.py), then in parallel the B11/Q8 overlap scan of the
@@ -18,6 +18,8 @@ Jobs:
                sources, with the exact / near-duplicate drops against every protected file present on the kernel.
   replay       the server replay of synthetic shapes at the releases' own render config (scripts/replay_server.py;
                Fable C2/C11), alone on the kernel so latency is not shared.
+  replay_p1    the same replay served at render max_positions 1,536 (L_quality), deployed allocator against ONNX
+               Runtime arena policy P1 (32M roadmap 0.4), so memory and latency are compared on one kernel.
 Rebuilds the private code dataset (mayaz-v2-code, as kaggle_stage_v2gen.py does) and the input dataset
 mayaz-v2-cpu-input (train_h3, the BoolQ raw split and V1's calib-dev / calib-holdout split, which no other private
 dataset carries). Then:
@@ -119,6 +121,13 @@ def replay_job(models: list[str]) -> tuple[dict, set[str]]:
             "v2_files": ["calib_dev.jsonl", "train_h3.jsonl", TRAIN], "steps": steps}, kernels
 
 
+def replay_p1_job(models: list[str]) -> tuple[dict, set[str]]:
+    job, kernels = replay_job(models)
+    job["steps"][0]["cmd"] = job["steps"][0]["cmd"].replace(
+        " --out ", " --variants deployed,p1 --max-positions 1536 --out ")
+    return job, kernels
+
+
 def needle_job(models: list[str]) -> tuple[dict, set[str]]:
     job, _ = yesno_job(models)
     steps = [{"name": "build_needle_block",
@@ -176,7 +185,8 @@ def lenprobe_job(models: list[str]) -> tuple[dict, set[str]]:
             "datasets": ["mayaz-proxy-dev-32"]}, kernels
 
 
-JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job, "needle": needle_job,
+JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job, "replay_p1": replay_p1_job,
+        "needle": needle_job,
         "pawspair": pawspair_job, "nodrop": nodrop_job, "proxy32": proxy32_job,
         "lenprobe": lenprobe_job}
 

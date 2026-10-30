@@ -4,16 +4,31 @@ Inputs are the arrays `render.collate` builds; the graph returns raw logits [B, 
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
 
 INPUT_NAMES = ("input_ids", "position_ids", "segment_ids", "q_mask", "opt_start", "opt_end", "opt_mask")
+# Allocator policy (32M roadmap 0.4), per process from MAYAZ_ORT_ALLOCATOR: "off" (deployed: no arena, plain malloc)
+# or "p1" (arena on, extend kSameAsRequested, shrunk after every run, initializers outside the arena)
+ALLOCATORS = ("off", "p1")
+_ENV_ARENA = []  # the process-wide CPU arena P1 registers once
+
+
+def _register_p1_arena() -> None:
+    if not _ENV_ARENA:
+        info = ort.OrtMemoryInfo("Cpu", ort.OrtAllocatorType.ORT_ARENA_ALLOCATOR, 0, ort.OrtMemType.DEFAULT)
+        ort.create_and_register_allocator(info, ort.OrtArenaCfg({"arena_extend_strategy": 1}))  # kSameAsRequested
+        _ENV_ARENA.append(info)
 
 
 class Session:
     def __init__(self, path: str | Path, threads: int = 1, providers: list[str] | None = None):
+        self.allocator = os.environ.get("MAYAZ_ORT_ALLOCATOR", "off")
+        if self.allocator not in ALLOCATORS:
+            raise ValueError(f"MAYAZ_ORT_ALLOCATOR must be one of {ALLOCATORS}, got {self.allocator!r}")
         self.options = ort.SessionOptions()
         self.options.intra_op_num_threads = threads
         self.options.inter_op_num_threads = 1
@@ -23,11 +38,18 @@ class Session:
         # memory patterns over-reserve on dynamic shapes: peak 367-381 MB vs 341-343 MB at 1,536 tokens x 64 options
         # with identical latency (Phase 0.5 microbenchmark, runs/microbench_m1.json; Fable R3)
         self.options.enable_mem_pattern = False
+        self.run_options = ort.RunOptions()
+        if self.allocator == "p1":
+            _register_p1_arena()
+            self.options.enable_cpu_mem_arena = True
+            self.options.add_session_config_entry("session.use_env_allocators", "1")
+            self.options.add_session_config_entry("session.use_device_allocator_for_initializers", "1")
+            self.run_options.add_run_config_entry("memory.enable_memory_arena_shrinkage", "cpu:0")
         self.sess = ort.InferenceSession(str(path), self.options, providers=providers or ["CPUExecutionProvider"])
         self.provider = self.sess.get_providers()[0]  # the one actually used (CUDA may fall back to CPU)
 
     def logits(self, batch: dict[str, np.ndarray]) -> np.ndarray:
-        return self.sess.run(["logits"], {k: batch[k] for k in INPUT_NAMES})[0]
+        return self.sess.run(["logits"], {k: batch[k] for k in INPUT_NAMES}, self.run_options)[0]
 
 
 def softmax(logits: np.ndarray, temperature: float = 1.0) -> np.ndarray:

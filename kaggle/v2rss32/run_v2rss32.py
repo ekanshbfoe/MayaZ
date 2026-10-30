@@ -43,7 +43,7 @@ def sh(cmd, env):
         raise SystemExit(f"command failed: {cmd}")
 
 
-src = os.path.dirname(os.path.dirname(one(f"{INPUT}/**/code/src/mayaz/__init__.py")))
+src = os.path.dirname(os.path.dirname(one(f"{INPUT}/**/src/mayaz/__init__.py")))
 code = f"{TEMP}/mayaz"
 shutil.copytree(os.path.dirname(src), code, dirs_exist_ok=True)
 open(f"{code}/scripts/microbench_onnx.py", "w").write(MICROBENCH)

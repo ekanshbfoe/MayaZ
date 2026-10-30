@@ -129,8 +129,9 @@ class FakeIO:
             self.clock.t += 600
 
     def push(self, folder):
-        self.pushes.append((json.loads((Path(folder) / "kernel-metadata.json").read_text()),
-                            (Path(folder) / "worker.py").read_text()))
+        meta = json.loads((Path(folder) / "kernel-metadata.json").read_text())
+        self.pushes.append((meta, (Path(folder) / meta["code_file"]).read_text()))
+        return len(self.pushes)
 
 
 class Clock:
@@ -150,17 +151,21 @@ def test_two_sessions_drain_resume_and_requeue(tmp_path, monkeypatch):
                         "idle_timeout_min": 0, "requeue": "if_work"},
            "commands": [{"id": "ex1", "type": "run_script", "project": "mayaz", "code_dataset": "o/code",
                          "entrypoint": "stub_extract.py", "items": "work/items.jsonl", "shard_items": 2}]}
-    io.put("ctl", {"control.json": json.dumps(ctl), "worker.py": (ROOT / "kaggle/tpu_worker/worker.py").read_text()})
+    io.put("ctl", {"control.json": json.dumps(ctl), "worker.py": (ROOT / "kaggle/tpu_worker/worker.py").read_text(),
+                   "requeuer.py": (ROOT / "kaggle/tpu_worker/requeuer.py").read_text()})
     monkeypatch.setattr(W.time, "sleep", lambda s: setattr(clock, "t", clock.t + s))
     jobd = {"owner": "o", "slug": "w-a", "slugs": ["w-a", "w-b"], "control": "ctl", "status": "st",
-            "machine_shape": "Tpu1VmV38"}
+            "machine_shape": "Tpu1VmV38", "requeuer_slug": "rq"}
 
     w1 = W.Worker(io, jobd, root=str(tmp_path / "s1"), clock=clock, wall=lambda: 1_793_404_800 + clock.t,
                   watchdog=False)
     w1.run()
     assert sorted(w1.ledger["shards"]["ex1"]) == [0, 1, 2] and "ex1" not in w1.ledger["done"]
-    meta, code = io.pushes[-1]
-    assert meta["id"] == "o/w-b" and meta["machine_shape"] == "Tpu1VmV38" and "'slug': 'w-b'" in code
+    meta, code = io.pushes[-1]  # the CPU re-queuer, carrying the TPU successor
+    assert meta["id"] == "o/rq" and meta["enable_tpu"] is False and meta["code_file"] == "requeuer.py"
+    rjob = successor_job(code)
+    assert rjob["metadata"]["id"] == "o/w-b" and rjob["metadata"]["machine_shape"] == "Tpu1VmV38"
+    assert "'slug': 'w-b'" in rjob["worker_code"]
     res = io.store["mayaz-tpu-results-mayaz"][1]
     assert sorted(p.name for p in (res / "ex1").glob("shard_*.done.json")) == [f"shard_0000{i}.done.json"
                                                                               for i in range(3)]
@@ -205,7 +210,8 @@ def test_persistent_idle_worker_exits_and_requeues_at_90_minutes(tmp_path, monke
     clock = Clock()
     io = FakeIO(tmp_path, clock)
     io.put("ctl", {"control.json": json.dumps({"commands": []}),
-                   "worker.py": (ROOT / "kaggle/tpu_worker/worker.py").read_text()})
+                   "worker.py": (ROOT / "kaggle/tpu_worker/worker.py").read_text(),
+                   "requeuer.py": (ROOT / "kaggle/tpu_worker/requeuer.py").read_text()})
     monkeypatch.setattr(W.time, "sleep", lambda s: setattr(clock, "t", clock.t + s))
     w = W.Worker(io, {"owner": "o", "slug": "a", "slugs": ["a", "b"], "control": "ctl", "status": "st",
                       "machine_shape": "TpuV5E8"}, root=str(tmp_path / "s"), clock=clock, wall=lambda: 1e9 + clock.t,
@@ -214,7 +220,7 @@ def test_persistent_idle_worker_exits_and_requeues_at_90_minutes(tmp_path, monke
     last = w.ledger["sessions"][-1]
     assert last["reason"] == "idle timeout" and last["next"] == "b"
     assert 90 * 60 <= clock.t < 90 * 60 + 2 * W.DEFAULTS["poll_s"]
-    assert io.pushes[-1][0]["id"] == "o/b"
+    assert successor_job(io.pushes[-1][1])["metadata"]["id"] == "o/b"
 
 
 def test_lease_wait_is_bounded_and_leaves_the_holder_alone(tmp_path, monkeypatch):
@@ -228,3 +234,90 @@ def test_lease_wait_is_bounded_and_leaves_the_holder_alone(tmp_path, monkeypatch
                  root=str(tmp_path / "s"), clock=clock, wall=lambda: 1e9, watchdog=False)
     w.run()
     assert clock.t > 90 * 60 and not io.pushes and io.store["st"][0] == 0
+
+
+class _Run:
+    def __init__(self, out):
+        self.out = out
+
+    def __call__(self, *a, **kw):
+        class R:
+            stdout = self.out
+        return R()
+
+
+def test_tpu_device_count_jax_then_device_files(tmp_path):
+    assert W.tpu_device_count(_Run("8\n"), str(tmp_path / "accel*")) == (8, "jax")
+    assert W.tpu_device_count(_Run("0\n"), str(tmp_path / "accel*")) == (0, "none")
+    for i in range(4):
+        (tmp_path / f"accel{i}").write_text("")
+    assert W.tpu_device_count(_Run("garbage"), str(tmp_path / "accel*")) == (4, "dev_accel")
+
+
+def test_tpu_preflight_aborts_on_zero_chips_only_for_tpu_profiles():
+    assert W.tpu_preflight({"require_tpu": False}, count=lambda: (0, "none")) == (True, {"checked": False})
+    ok, info = W.tpu_preflight({"require_tpu": True}, count=lambda: (0, "none"))
+    assert not ok and info["tpu_chips"] == 0
+    ok, info = W.tpu_preflight({"require_tpu": True}, count=lambda: (8, "jax"))
+    assert ok and info == {"checked": True, "tpu_chips": 8, "how": "jax", "expected": 8}
+
+
+def test_router_stages_v5e8_metadata(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("tpu_router", ROOT / "scripts/tpu_router.py")
+    R = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(R)
+    monkeypatch.setattr(R, "STAGE", tmp_path)
+    pushed = []
+
+    class IO:
+        def push(self, folder):
+            pushed.append((json.loads((Path(folder) / "kernel-metadata.json").read_text()),
+                           (Path(folder) / "worker.py").read_text()))
+            return 2
+    R.queue("a", R.PROFILES["tpu"], IO())
+    meta, code = pushed[0]
+    assert meta["machine_shape"] == "TpuV5E8" and meta["enable_tpu"] is True and meta["enable_gpu"] is False
+    assert "'require_tpu': True" in code and "'machine_shape': 'TpuV5E8'" in code
+
+
+def test_kaggle_push_refusal_raises():
+    io = W.KaggleIO.__new__(W.KaggleIO)
+
+    class Api:
+        def kernels_push(self, folder):
+            class R:
+                error, version_number = "Kernel is already queued", None
+            return R()
+    io.api = Api()
+    with pytest.raises(RuntimeError, match="already queued"):
+        io.push("x")
+
+
+def successor_job(requeuer_code: str) -> dict:
+    import ast
+    line = next(x for x in requeuer_code.splitlines() if x.startswith("JOB = "))
+    return ast.literal_eval(line.split("=", 1)[1].rsplit("  # replaced", 1)[0].strip())
+
+
+def test_requeuer_retries_while_the_tpu_slot_is_busy():
+    spec = importlib.util.spec_from_file_location("requeuer", ROOT / "kaggle/tpu_worker/requeuer.py")
+    RQ = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(RQ)
+    t, calls = [0.0], []
+
+    def push(folder):
+        calls.append(t[0])
+        if len(calls) < 4:
+            raise RuntimeError("Maximum batch TPU session count of 1 reached.")
+        return 7
+    out = RQ.requeue(push, "x", sleep=lambda s: t.__setitem__(0, t[0] + s), clock=lambda: t[0])
+    assert out == "queued v7" and len(calls) == 4
+
+    def never(folder):
+        raise RuntimeError("Maximum batch TPU session count of 1 reached.")
+    t[0] = 0.0
+    assert RQ.requeue(never, "x", sleep=lambda s: t.__setitem__(0, t[0] + s), clock=lambda: t[0]) == "gave up"
+
+    def bad(folder):
+        raise RuntimeError("Notebook not found")
+    assert RQ.requeue(bad, "x", sleep=lambda s: None, clock=lambda: 0.0).startswith("failed")

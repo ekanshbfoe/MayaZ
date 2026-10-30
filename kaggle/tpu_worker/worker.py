@@ -207,8 +207,12 @@ class KaggleIO:
         else:
             self.api.dataset_create_version(folder, note, quiet=True, dir_mode="zip")
 
-    def push(self, folder: str) -> None:
-        self.api.kernels_push(folder)
+    def push(self, folder: str) -> int:
+        """Returns the new version number; raises when Kaggle refuses (e.g. the slug already has a queued run)."""
+        r = self.api.kernels_push(folder)
+        if getattr(r, "error", None) or not getattr(r, "version_number", None):
+            raise RuntimeError(f"kernels push refused: {getattr(r, 'error', None) or 'no version created'}")
+        return int(r.version_number)
 
 
 def _load_credentials() -> None:
@@ -510,23 +514,56 @@ class Worker:
         log(f"exit: {reason}; successor {nxt or '-'} ({why_not or 'queued'})")
 
     def push_successor(self, slug: str) -> None:
-        src = self.tmp / "control" / "worker.py"
-        if not src.exists():
-            src = Path(self.job.get("self_path", __file__))
-        d = self.tmp / "push"
-        shutil.rmtree(d, ignore_errors=True)
-        d.mkdir(parents=True)
-        code = src.read_text()
+        """Kaggle allows one batch TPU session (running + queued), so this session cannot queue the next TPU run
+        itself: it pushes the CPU re-queuer (requeuer.py), which retries the TPU push until this session has ended."""
+        ctl = self.tmp / "control"
+        src = ctl / "worker.py" if (ctl / "worker.py").exists() else Path(self.job.get("self_path", __file__))
         job = {**self.job, "slug": slug}
-        code = set_job(code, job)
-        (d / "worker.py").write_text(code)
         meta = {"id": f"{self.job['owner']}/{slug}", "title": slug, "code_file": "worker.py", "language": "python",
                 "kernel_type": "script", "is_private": True, "enable_gpu": False, "enable_internet": True,
                 "dataset_sources": [], "competition_sources": [], "kernel_sources": [], "model_sources": []}
         if self.job.get("machine_shape"):
             meta.update({"enable_tpu": True, "machine_shape": self.job["machine_shape"]})
-        (d / "kernel-metadata.json").write_text(json.dumps(meta, indent=1))
+        rq = self.job.get("requeuer_slug", "mayaz-tpu-requeuer")
+        rjob = {"owner": self.job["owner"], "worker_code": set_job(src.read_text(), job), "metadata": meta}
+        d = self.tmp / "push"
+        shutil.rmtree(d, ignore_errors=True)
+        d.mkdir(parents=True)
+        (d / "requeuer.py").write_text(set_job((ctl / "requeuer.py").read_text(), rjob))
+        (d / "kernel-metadata.json").write_text(json.dumps(
+            {"id": f"{self.job['owner']}/{rq}", "title": rq, "code_file": "requeuer.py", "language": "python",
+             "kernel_type": "script", "is_private": True, "enable_gpu": False, "enable_tpu": False,
+             "enable_internet": True, "dataset_sources": [], "competition_sources": [], "kernel_sources": [],
+             "model_sources": []}, indent=1))
         retry(self.io.push, str(d), tries=3)
+
+TPU_COUNT_CODE = ("import jax\ntry:\n    print(len(jax.devices('tpu')))\nexcept Exception:\n    print(0)")
+
+
+def tpu_device_count(run=subprocess.run, accel_glob: str = "/dev/accel*") -> tuple[int, str]:
+    """(chips, how). JAX first (jax.devices('tpu')); if JAX cannot answer, count the accelerator device files.
+    Kaggle may silently start a TPU request on a plain CPU machine, which reads 0 here."""
+    import glob as _glob
+    try:
+        r = run([sys.executable, "-c", TPU_COUNT_CODE], capture_output=True, text=True, timeout=180)
+        n = int((r.stdout or "0").strip().splitlines()[-1])
+        if n > 0:
+            return n, "jax"
+    except Exception:
+        pass
+    n = len(_glob.glob(accel_glob))
+    return n, "dev_accel" if n else "none"
+
+
+def tpu_preflight(job: dict, count=tpu_device_count) -> tuple[bool, dict]:
+    """Abort decision taken before anything else runs. Only TPU profiles are checked (the CPU dry run is not)."""
+    if not job.get("require_tpu"):
+        return True, {"checked": False}
+    n, how = count()
+    info = {"checked": True, "tpu_chips": n, "how": how, "expected": job.get("expected_chips", 8)}
+    if n and n < info["expected"]:
+        log(f"warning: {n} TPU chips, expected {info['expected']}")
+    return n > 0, info
 
 
 def bringup(work: Path) -> dict:
@@ -553,7 +590,26 @@ def main() -> None:
     if not JOB:
         sys.exit("JOB is empty: stage with scripts/tpu_router.py queue")
     log(f"start {JOB['slug']}")
-    bringup(Path("/kaggle/working"))
+    ok, info = tpu_preflight(JOB)
+    work = Path("/kaggle/working")
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "tpu_preflight.json").write_text(json.dumps(info))
+    if not ok:
+        # silent CPU fallback: abort at once, no idling, no re-queue (a glitch could otherwise loop the queue)
+        log(f"ABORT: no TPU chips detected ({info}); exiting without work or re-queue")
+        try:
+            io = KaggleIO(JOB["owner"])
+            d = Path("/kaggle/temp/tpu_worker/status_abort")
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "status.json").write_text(json.dumps({"session": f"{JOB['slug']}@{int(time.time())}",
+                                                       "slug": JOB["slug"], "state": "aborted_no_tpu",
+                                                       "heartbeat_unix": time.time(), "preflight": info}))
+            io.publish(str(d), JOB["status"], "aborted: no TPU")  # one try, best effort, so the abort is visible
+        except Exception as e:
+            log(f"abort status not published: {e}")
+        sys.exit(3)
+    log(f"TPU preflight: {info}")
+    bringup(work)
     Worker(KaggleIO(JOB["owner"]), JOB).run()
 
 

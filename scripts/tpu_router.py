@@ -26,9 +26,11 @@ WORKER = ROOT / "kaggle/tpu_worker/worker.py"
 STAGE = ROOT / "data/kaggle/tpu"
 PROFILES = {
     "tpu": {"control": "mayaz-tpu-control", "status": "mayaz-tpu-status",
-            "slugs": ["mayaz-tpu-worker-a", "mayaz-tpu-worker-b"], "machine_shape": "Tpu1VmV38"},
+            "slugs": ["mayaz-tpu-worker-a", "mayaz-tpu-worker-b"], "machine_shape": "TpuV5E8",
+            "requeuer": "mayaz-tpu-requeuer"},
     "dryrun": {"control": "mayaz-tpu-control-dryrun", "status": "mayaz-tpu-status-dryrun",
-               "slugs": ["mayaz-tpu-dryrun-a", "mayaz-tpu-dryrun-b"], "machine_shape": None},
+               "slugs": ["mayaz-tpu-dryrun-a", "mayaz-tpu-dryrun-b"], "machine_shape": None,
+               "requeuer": "mayaz-tpu-dryrun-requeuer"},
 }
 # every protected item file present locally; ids are hashed as "<id>" exactly as items carry them
 PROTECTED_GLOBS = ("data/gate1/suites/*.jsonl", "data/mayaz_v2/calib_dev.jsonl", "data/mayaz_v2/calib_holdout.jsonl",
@@ -66,6 +68,7 @@ def publish(control: Path, extra: list[str], prof: dict, io) -> None:
     d.mkdir(parents=True)
     shutil.copy(control, d / "control.json")
     shutil.copy(WORKER, d / "worker.py")
+    shutil.copy(WORKER.with_name("requeuer.py"), d / "requeuer.py")
     shutil.copy(build_protected(), d / "protected_ids.sha1.txt")
     for f in extra:
         shutil.copy(f, d / Path(f).name)
@@ -77,7 +80,8 @@ def queue(which: str, prof: dict, io) -> None:
     W = _worker_module()
     slug = prof["slugs"]["ab".index(which)]
     job = {"owner": OWNER, "slug": slug, "slugs": prof["slugs"], "control": prof["control"],
-           "status": prof["status"], "machine_shape": prof["machine_shape"], "kaggle_version": "2.2.4"}
+           "status": prof["status"], "machine_shape": prof["machine_shape"], "kaggle_version": "2.2.4",
+           "require_tpu": bool(prof["machine_shape"]), "expected_chips": 8, "requeuer_slug": prof["requeuer"]}
     d = STAGE / f"kernel_{slug}"
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
@@ -88,8 +92,8 @@ def queue(which: str, prof: dict, io) -> None:
     if prof["machine_shape"]:
         meta.update({"enable_tpu": True, "machine_shape": prof["machine_shape"]})
     (d / "kernel-metadata.json").write_text(json.dumps(meta, indent=1))
-    io.push(str(d))
-    print(f"queued {slug}")
+    v = io.push(str(d))
+    print(f"queued {slug} version {v}")
 
 
 def main() -> None:

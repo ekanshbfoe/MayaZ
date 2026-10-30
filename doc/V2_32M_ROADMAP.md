@@ -1,6 +1,12 @@
-# MayaZ V2 32M roadmap, rev. 2 (draft 2026-10-30, pending engineer approval)
+# MayaZ V2 32M roadmap, rev. 3 (draft 2026-10-30, pending engineer approval: nothing is built, queued or dispatched before it)
 
 Rev. 2 (engineer corrections 2026-10-30): Laya is removed as a teacher in favour of 14B–32B+ open LLM teachers (§1.2), and the fixed G1–G7 schedule is replaced by the agile one-generation loop (§4).
+
+Rev. 3 (engineer resolutions 2026-10-30):
+- D1–D6 are resolved (§10).
+- Chat-bias-free logit extraction for the teachers (§1.2).
+- The asynchronous TPU teacher pipeline (§1.4).
+- An execution order for after approval (§11).
 
 Inputs:
 - The 17M post-mortem: `doc/V2_17M_POSTMORTEM.md`.
@@ -103,9 +109,9 @@ Inputs:
 - **Compute the cap.**
   - `budget = 0.8 × limit − server_overhead`. The overhead is measured after a 128-token warm-up: RSS minus the model base.
   - Invert the shipped memory model to get `L_mem`.
-  - `L_cap = min(L_mem, L_quality, L_latency, L_hard)`, rounded down to a multiple of 64.
+  - `L_cap = min(L_mem, L_quality, L_hard)`, rounded down to a multiple of 64.
   - `L_quality` is the longest length validated by the Phase 2 length probe.
-  - `L_latency` comes from an optional `MAYAZ_MAX_LATENCY_S` and a shipped latency model. At 0.1 vCPU the 32M is about 30 s at 1,536 tokens, so this cap is a product decision.
+  - **No latency cap (D3).** Requests are never throttled or shortened for time. Latency (about 30 s estimated at 1,536 tokens on 0.1 vCPU) is measured and reported only.
 - **Admission ladder, after rendering and before ONNX Runtime:**
   1. Serve.
   2. Truncate the state, keeping the head (the proven policy).
@@ -153,7 +159,7 @@ The base is `train_r9_nodrop` (57,388 items, the champion's data). Blocks are ad
 | **Total** | | **≈ 100k** | |
 
 - CondaQA stays out. The 17M result was a −2.3 pt calib-dev cost and +17 pt injection error.
-- **The selection score must be rebuilt for 32M (open decision D1).** Once the mix trains on routing / intent / ordinal blocks, the proxy's selection families stop measuring transfer (Fable B10, `FAMILY_TRAIN_BLOCK`).
+- **The selection score is rebuilt for 32M (D1, approved).** Once the mix trains on routing / intent / ordinal blocks, the proxy's selection families stop measuring transfer (Fable B10, `FAMILY_TRAIN_BLOCK`).
   - Proposal: proxy-dev-32, rebuilt on Kaggle CPU with family items drawn from sources **outside** every training block.
   - The current proxy dev is kept for continuity, reported, and not used to select.
   - Gate: recipe-level split-half reliability ≥ 0.8, as Gate 0.4.
@@ -162,7 +168,9 @@ The base is `train_r9_nodrop` (57,388 items, the champion's data). Blocks are ad
 
 **Engineer decision 2026-10-30: Laya is not a teacher.** Distilling the model we are trying to beat caps the student at Laya's own errors. Laya stays the comparison baseline only. The teachers are general LLMs of 14B–32B+ parameters, scored for **soft targets** (full probability distributions over options, i.e. the "dark knowledge"), on **training items only**.
 
-**Candidates.** All exist on Hugging Face, checked 2026-10-30. GPU fit is for Kaggle 2×T4: 2 × 15 GB, fp16, no bf16.
+**Approved line-up (D5): Qwen, Mistral, Phi.** All exist on Hugging Face (checked 2026-10-30).
+- **On the TPU (§1.4)** each runs in **bf16 at full precision**: Qwen3-32B about 65 GB, Mistral-Small-3.2-24B about 48 GB, Phi-4 about 29 GB, against 128 GB of HBM.
+- **The T4 fallback** runs the 4-bit quantisations listed below (2 × 15 GB, fp16, no bf16).
 
 | Rank | Model | Params | Licence | Kaggle fit | Role |
 |---|---|---|---|---|---|
@@ -170,7 +178,6 @@ The base is `train_r9_nodrop` (57,388 items, the champion's data). Blocks are ad
 | 2 | **Qwen2.5-32B-Instruct-AWQ** | 32.8B dense, 4-bit | Apache-2.0 | same fit; same vLLM + AWQ + T4 stack as the Phase 1b Qwen2.5-14B-AWQ run that worked | Fallback for #1 if Qwen3 AWQ fails on Turing (sm75) |
 | 3 | **Mistral-Small-3.2-24B-Instruct** (AWQ / GPTQ community quant) | 24.0B dense | Apache-2.0 | about 14 GB of 4-bit weights; tensor-parallel 2 for KV headroom | Second family for the ensemble: errors less correlated with Qwen's |
 | 4 | **Phi-4** | 14.7B dense | MIT | one T4 at 4-bit, or both at fp16 | Throughput option; a third ensemble member if the quota allows |
-| 5 | **Qwen3-30B-A3B** (MoE, about 3B active) | 30.5B | Apache-2.0 | about 17 GB at 4-bit; **MoE kernels on T4 unverified** | Speed option: about 5–10× less compute per token than a dense 32B. Used only if the pilot shows it runs and passes the gate. |
 | — | 70B class (Llama-3.3-70B, Qwen2.5-72B) | 70–73B | Llama licence / Qwen licence | **Does not fit 2×T4** (about 40 GB at 4-bit). Possible on a Kaggle TPU v5e-8 (128 GB HBM, 20 TPU-h/week, separate from the GPU quota) at int8, but that needs a JAX / vLLM-TPU port. | Optional spike T-70 after the 32B teachers are measured; not on the critical path |
 | — | The yes/no specialist DeBERTa (Phase 1b, 5-fold OOF) | 0.4B | MIT | existing logits | Kept on WANLI / PAWS / BoolQ, where a task-trained NLI cross-encoder beats prompted LLMs; Kev-4B's yes-bias is the lesson |
 
@@ -180,12 +187,31 @@ The base is `train_r9_nodrop` (57,388 items, the champion's data). Blocks are ad
 - Several providers' terms restrict using outputs to train other models, and outputs from them cannot be reproduced.
 - Use: at most an optional cross-check on a few hundred items, after the provider's terms are read and recorded.
 
-**Scoring method (prefill only, no generation).**
-- **choice / score, K ≤ 26:** the item is rendered with lettered options. The teacher's next-token log-probabilities over the K letter tokens give the soft target.
-- **K > 26:** the item keeps its current targets (V1 KD / gold). There is no multi-token id scoring.
-- **noul:** P(yes) vs P(no) with a standard and a negated prompt, `z = (z_std − z_neg) / 2`, the Phase 1b method that cancels yes-bias.
-- **Position-bias removal.** Each item is scored in its original option order **and** in a cyclic shift of ⌊K/2⌋, and the per-option log-probabilities are averaged. MayaZ is exactly permutation-invariant, so its teacher must not carry an order bias. The flip rate is recorded per family.
-- **Qwen3** runs with `enable_thinking=False` and a direct-answer template.
+**Logit extraction that bypasses chat bias (D5). Every rule is mandatory; prefill only, nothing is generated.**
+1. **No chat persona.**
+   - Items are scored as a **raw completion**: no system prompt and no assistant-turn framing. The prompt is the state, the question and the options, ending in `Answer: (` so that the next token is the option letter.
+   - The chat-template variant (with Qwen3's `enable_thinking=False`) is scored only as a pilot comparison. It is adopted for a teacher only if it passes the gate below **and** beats the raw variant on the fold.
+2. **Restricted readout.**
+   - The soft target is the softmax over the logits of exactly the K option-letter tokens, renormalised; all other vocabulary is ignored.
+   - Each tokenizer is checked so that every letter is a single token in this context: `A` after `(`.
+   - choice / score items use K ≤ 26. Items with K > 26 keep their current targets (V1 KD / gold).
+3. **Content-free calibration** (Zhao et al. 2021, *Calibrate Before Use*).
+   - Per teacher × template × K, the letter prior is measured on content-free inputs: the same template with "N/A" state and options.
+   - That log-prior is subtracted from every item's letter logits. This removes letter and label bias that permutation alone leaves.
+4. **Permutation averaging.**
+   - K ≤ 4: all K cyclic shifts.
+   - K ≥ 5: 4 cyclic shifts at offsets 0, ⌊K/4⌋, ⌊K/2⌋ and ⌊3K/4⌋.
+   - Each shift's letter logits are mapped back to option identities, and the debiased log-probabilities are averaged per option.
+   - Every option therefore sits in several letter positions, cancelling position preference. The flip rate (argmax change across shifts) is recorded per family.
+5. **Yes/no polarity flip.** noul is scored with a standard and a negated question, `z = (z_std − z_neg) / 2`, so a model that likes "yes" cancels itself. Content-free calibration is applied on top.
+6. **Verification on the pilot:**
+   - order-flip rate ≤ 10% after averaging;
+   - |yes-rate − gold| ≤ .05;
+   - letter-prior residual (content-free inputs, after calibration) within ±.02 of uniform.
+
+   A teacher that fails any of these does not feed that family.
+
+**Backend consistency.** One teacher's targets for one family come from **one backend**: TPU bf16 *or* T4 4-bit, never mixed. If a family must be split across backends, a 500-item cross-backend agreement check (argmax ≥ 97%, mean |Δp| ≤ .03) must pass first, and both readings are recorded.
 
 **Teacher gate, per family and pre-registered (the Phase 1 lessons).** Each teacher is scored on a **training-pool held-out fold** with gold labels (never calib-dev, proxy or any protected set). A teacher, or the ensemble, feeds a family only if **all** of these hold:
 1. Its fold accuracy is ≥ the current target's argmax accuracy + 5 pt. The current target is the gold-smoothed / V1-KD blend.
@@ -203,19 +229,61 @@ A family that fails keeps its current targets. Results go in `doc/runs/teachers_
 **Cost.** These are estimates; the pilot replaces them.
 - The workload is the new about 43k items plus the r9 items whose family passes the gate. With two orders, at most about 200k scorings of about 400 prompt tokens, so 40–80M prefill tokens.
 - A dense 32B on 2×T4 is estimated at a few hundred to about 1,000 prefill tokens/s. That makes the full run **about 15–60 GPU-h for the primary teacher alone**, which is 1–2 weeks of quota.
-- Hence the order: **(a)** a pilot of 1,000 fold items × each candidate, to measure tokens/s and run the gate (about 2–3 GPU-h); **(b)** a full run only for families that pass, by the fastest passing teacher, with the 32B dense where it is clearly better; **(c)** resumable shards of no more than 11 h per Kaggle session.
-- Every full-run dispatch is an approval stop (> 3 h). Teacher shards run in weeks or slots not used by generations.
+- Permutation averaging makes it 4 shifts for most items, so the workload is up to 4× the two-order figure above. **This is why teacher extraction moves to the TPU (§1.4).**
+- The order is: **(a)** a pilot of 1,000 fold items × each teacher, measuring tokens/s and running the gate; **(b)** a full run only for families that pass; **(c)** resumable shards.
 
 **Kept as before:**
 - The V1 cross-fit 68M teachers stay on the V1 base (KD +2 pt at 17M).
 - The disclosure note from Phase 1b: teacher LLMs were pretrained on web data that may include public benchmark items. Teachers only ever see training items, and JevBench never selects.
+
+### 1.4 Asynchronous TPU teacher pipeline (D6)
+
+**Why.** On 2×T4 the full teacher extraction is 15–60 GPU-h *before* permutation averaging, which would take generation quota for weeks. A Kaggle TPU v5e-8 (8 chips × 16 GB = 128 GB HBM) holds every approved teacher in bf16, and it has its **own quota** (20 TPU-h per week; account reading 2026-10-30: 2.2 h used, 8.3 h reserved, resetting weekly). The roughly 4× speed-up over 2×T4 is an expectation; the worker's first job measures it.
+
+**Design.**
+1. **Work manifest.**
+   - A private Kaggle dataset `mayaz-teacher32-work` holds `manifest.json`: the ordered jobs (pilot, then the full-run shards), each with its item file, teacher, template, shift set, backend and expected sha.
+   - The engineer-side router (light, local) is the only writer. It publishes a new dataset version whenever work is added or a shard is completed.
+2. **TPU worker kernel (`kaggle/teacher32_tpu`).** A private TPU v5e-8 notebook with internet enabled. It is **queued once, right after approval**, as a "blank slate": no work is baked into it. When it provisions, it runs this sequence:
+   1. **Bring-up:** a TPU self-test (devices, HBM), installs the pinned TPU inference stack, and writes `env.json`.
+      - Extraction needs only one forward pass per prompt, plus the final-position logits over the letter tokens.
+      - The primary path is therefore a plain bf16 forward in PyTorch/XLA or JAX, with a fixed set of padded length buckets so XLA compiles a handful of shapes.
+      - vLLM's TPU backend is optional, kept only if bring-up shows it is faster with exact parity.
+      - **Parity:** 50 items are scored on both TPU and CPU fp32, which must agree on argmax and give |Δp| ≤ .01, before any shard runs.
+   2. **Pull the current manifest at runtime** through the Kaggle API, using a scoped token held in **Kaggle Secrets**. A queued kernel's attached dataset inputs may be fixed when it is pushed, so pulling at runtime removes any dependence on that and makes the routing dynamic.
+   3. **If the manifest has jobs:** run them in order; write each shard's soft targets plus a `.done` record with item count, sha, tokens/s and flip rate to `/kaggle/working`; checkpoint after every shard. A session limit or pre-emption therefore loses at most the shard in flight.
+   4. **If the manifest is empty**, it still does useful work:
+      - cache each teacher's weights into a private dataset, so later sessions skip the download;
+      - run the throughput benchmark on synthetic prompts;
+      - exit after at most 20 minutes, so it never idles away TPU quota.
+   5. **Exit**, writing `report.json`.
+3. **Re-queue.** After each session the router fetches the outputs (crafted page tokens, never the whole tree), marks the done shards and re-queues the worker if work remains. There is always at most **one** TPU worker queued.
+4. **T4 fallback, routed by the same router.**
+   - Fallback triggers: the TPU has not provisioned within 72 h of queueing, the TPU bring-up or self-test fails twice, or the measured TPU throughput is below the T4's.
+   - Pending shards are then dispatched to a 2×T4 kernel (the 4-bit variants) in GPU slots that no generation needs, subject to the backend-consistency rule (§1.2).
+   - Each such dispatch is an approval stop.
+5. **Merge.** Shards are unioned by item id, with no duplicates and no gaps, checked against the manifest. Then they are validated (`mayaz-dataset-validate`) before any target file is built.
+6. **Guards.**
+   - The worker only ever receives **training items**; the manifest builder refuses any id in the protected-set index.
+   - Model weights come from pinned revisions.
+   - No item text leaves Kaggle except into private datasets.
+
+**Approval in this design.**
+- The first queue of the blank-slate worker is part of execution approval.
+- The pilot runs on whatever backend comes up first.
+- The full extraction is approved once, sized by the pilot, as a TPU-hour budget.
+- T4 fallback shards are approved one by one.
+
+**Interaction with the loop.**
+- The first generation trains on r9 targets and does not wait for teachers.
+- Teacher targets become a backlog candidate (§4.3) as soon as the merged, validated targets for at least the families that passed the gate exist.
 
 ### 1.3 Phase 1 gate
 - Data report, contamination scan and licence-provenance table, with the `releasable` flag per block.
 - holdout-32 sealed.
 - proxy-dev-32 reliability.
 - Fable Phase 1 audit.
-- **GPU cost:** teacher pilot about 2–3 GPU-h. The full teacher run is sized by the pilot (estimated 15–60 GPU-h) and dispatched in approved shards. The data builds run on Kaggle CPU.
+- **Compute:** teacher extraction runs on the TPU pipeline (§1.4), with T4 only as a fallback. Data builds run on Kaggle CPU. GPU quota is left for generations.
 - The first generation does **not** wait for teachers. It trains on r9 targets (§4.2), and teacher targets enter later as a candidate change.
 
 ## 4. Phase 2: the agile generation loop (4 seeds each, judged on recipe means)
@@ -269,7 +337,7 @@ Every later turn is designed by §4.1.
 | EMA of weights | seed variance (calib-dev seed SD .015) | 2×2 with the above |
 | Target sharpening / confidence-regularised KD | easy items need confident targets | 1 recipe |
 | Epochs 4 vs 6 | g18: 4 epochs under-trained at 17M (C6); unmeasured at 32M | 1 recipe |
-| Length curriculum (last epoch at 1,024 positions) | 53 of 111 hard items truncated; affordable after Phase 0 | only if the length probe slope is ≥ 0 |
+| Length curriculum (last epoch at 1,024 positions) | 53 of 111 hard items truncated; affordable after Phase 0 | only if the length probe slope is ≥ 0. **D4:** its extra GPU budget is approved only if a 4-seed recipe **demonstrably** improves quality: ≥ 2 SE on the selection score **and** a gain on the long-state families, with no Gate 1 regression, on free Kaggle resources. Otherwise the 512-position recipe stays. |
 | Shared-state attention mask | untested at 17M; enables cached-state serving | 1 recipe |
 | 128-option schema extension / per-K temperature | K = 128 is the weakest wide_k cell | 1 recipe |
 | Listwise loss re-test | failed at 17M (g21); untested at 32M capacity | 1 recipe |
@@ -289,9 +357,12 @@ New candidates enter the backlog from failure analysis (step 3) at any time.
 
 ## 6. Phase 3: freeze and the single target reading
 
-1. **Final candidate, by a rule fixed before the first generation's dispatch:**
-   - the greedy soup of the final recipe's seeds, if the soup's selection score is ≥ the best seed's;
-   - otherwise the seed with the highest calib-dev among those passing every Gate 1 floor, with injection error as the tiebreak (the 17M precedent).
+1. **Crowning rule (D2, engineer 2026-10-30):** the crown goes to the model that has reached the ceiling and has the **highest overall accuracy**.
+   - **"Reached the ceiling":** the phase stopped by the §8 rule, or by victory.
+   - **Candidate pool:** every 4-seed recipe that was ever an incumbent, with each of its seeds and its greedy soup.
+   - **"Overall accuracy":** pooled top-1 accuracy over the selection sets, calib-dev plus proxy-dev-32 (both halves), computed per candidate. Ties are broken by lower injection error (the 17M precedent).
+   - **Interpretation note, for the engineer to confirm:** "overall accuracy" cannot be JevBench accuracy. JevBench never selects, and the single target reading in step 6 would no longer be clean.
+   - Candidates must pass every Gate 1 floor and the Phase 0 memory gate on the replay path.
 2. Refit temperatures on calib-dev ONNX logits (`mayaz-calibration-fit`).
 3. Export: chunked graph, INT8 + embed8, parity gates (`mayaz-onnx-int8-export`).
 4. RSS and latency on the replay path under 512 MB / 0.1 vCPU.
@@ -334,14 +405,27 @@ At that point the 32M is frozen as in §6 and the result is reported. What follo
 | Loop step 4 when progress stalls | `mayaz-autoresearch`, `mayaz-bilevel-autoresearch` |
 | 6.2 | `mayaz-calibration-fit` |
 
-## 10. Open decisions for the engineer
+## 10. Engineer resolutions (2026-10-30)
 
-- **D1:** the selection score for 32M. Proposal: proxy-dev-32, built from sources outside every training block (§1.1).
-- **D2:** the final-candidate rule (§6.1). It must be fixed before the first generation is dispatched.
-- **D3:** the latency cap. At 0.1 vCPU a 1,536-token 32M request is estimated at about 30 s. Should `MAYAZ_MAX_LATENCY_S` be set, and to what value?
-- **D4:** whether training the 32M at 1,024 positions (the length-curriculum candidate) needs its own budget override, since GPU time roughly doubles.
-- **D5:** the teacher line-up (§1.2). Proposal: pilot Qwen3-32B-AWQ, Qwen2.5-32B-AWQ (fallback), Mistral-Small-3.2-24B, Phi-4 and Qwen3-30B-A3B. Each passes the per-family gate, and the full run is sized by the pilot. Optional: the 70B-on-TPU spike.
-- **D6:** the weekly split of GPU quota between teacher shards and generations.
+| ID | Resolution | Where |
+|---|---|---|
+| D1 | Approved: proxy-dev-32, built from non-training sources | §1.1 |
+| D2 | The crown goes to whichever model reaches the ceiling with the highest overall accuracy (interpretation recorded in §6.1, for confirmation) | §6.1 |
+| D3 | No latency cap; time is never throttled | §0.6 |
+| D4 | The budget for 1,024-token training is approved only if it demonstrably improves quality on free resources | §4.3 |
+| D5 | Teacher line-up approved: Qwen, Mistral, Phi; chat-bias-free extraction with permutation averaging | §1.2 |
+| D6 | GPU split approved; teacher extraction offloaded to the asynchronous TPU pipeline, with T4 as fallback | §1.4 |
+
+**One engineer-side setup item, needed before the TPU worker can pull work.** A Kaggle API token with access to the private `mayaz-teacher32-work` dataset must be stored as a Kaggle Secret on the worker notebook. Only the engineer can add it.
+
+## 11. Execution order after approval (nothing before it)
+
+1. **Queue the blank-slate TPU worker** (§1.4) and publish manifest v1, holding the pilot jobs on training-pool fold items.
+2. **Kaggle CPU, in parallel:** build holdout-32 (sealed) and proxy-dev-32 (reliability gate), then the 100k data mix and its scans.
+3. **Phase 0 (CPU only),** in parallel with step 2: chunked attention, INT8 + embed8, allocator A/B, memory model, dynamic token cap and soak. Fable Phase 0 audit at its end.
+4. **First generation (§4.2)** on GPU once holdout-32 and proxy-dev-32 exist. It does not wait for Phase 0 or the TPU.
+5. **Whenever the TPU provisions:** pilot, teacher gate, then the full extraction (one TPU-hour approval). Merged targets join the backlog.
+6. **The agile loop (§4.1),** one approved generation at a time.
 
 ## Appendix A: audit of the research plan
 

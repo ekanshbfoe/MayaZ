@@ -1,4 +1,6 @@
-# MayaZ V2 32M roadmap, rev. 1 (draft 2026-10-30, pending engineer approval)
+# MayaZ V2 32M roadmap, rev. 2 (draft 2026-10-30, pending engineer approval)
+
+Rev. 2 (engineer corrections 2026-10-30): Laya is removed as a teacher in favour of 14B–32B+ open LLM teachers (§1.2), and the fixed G1–G7 schedule is replaced by the agile one-generation loop (§4).
 
 Inputs:
 - The 17M post-mortem: `doc/V2_17M_POSTMORTEM.md`.
@@ -39,7 +41,7 @@ Inputs:
 |---|---|
 | Run unit | Step-0: fresh `ettin-encoder-32m` (revision `1b8ba064`) plus a fresh head. Never fine-tuned from a MayaZ checkpoint. |
 | Judged recipe | 4 seeds (seeds 0–3, `head_seed` 0). Screening arms may use 2 seeds; they are labelled *screen* and can never be promoted. |
-| Baseline | The first 4-seed 32M recipe (G1) becomes `research/v2-32m/best.json`. The 17M champion is a reference row only. |
+| Baseline | The first 4-seed 32M recipe (§4.2) becomes `research/v2-32m/best.json`. The 17M champion is a reference row only. |
 | Promotion | Recipe mean beats the incumbent by ≥ 2 × SE on the selection score (SE = pooled seed SD / √4). Plus no-regression on Gate 1 slices (baseline-only floors) and calib-dev within floor. Plus the injection stability rule `G1_stability`: at most 1 collapse in 4 seeds, and the recipe mean not worse than the baseline-only floor. |
 | Selection sets | calib-dev and proxy dev half A. Half B is read once per generation. JevBench runs each generation as the Gate 2 no-regression anchor only. |
 | Holdout | calib-holdout is **spent**. A new sealed **holdout-32** is built in Phase 1.0 and read once, at freeze. |
@@ -156,48 +158,125 @@ The base is `train_r9_nodrop` (57,388 items, the champion's data). Blocks are ad
   - The current proxy dev is kept for continuity, reported, and not used to select.
   - Gate: recipe-level split-half reliability ≥ 0.8, as Gate 0.4.
 
-### 1.2 Teachers ($0, Kaggle T4)
-1. **Laya as teacher on choice items.**
-   - Laya 0.3.3, revision 7b928d8, with the fair-option adapter (`scripts/laya_predict.py`), run on **training items only**. It never sees protected items for teaching.
-   - Per-family gate: a family takes Laya soft targets only if Laya's out-of-sample accuracy on that family's **training-pool held-out fold** beats the current target blend.
-   - Target: `0.5·gold-anchored + 0.5·softmax(z_Laya / τ)`, with τ ∈ {1, 2} fixed by that same fold.
-   - Estimate: 1–1.5 T4-hours, under one approval.
-2. **Yes/no.**
-   - Re-use the dual-teacher OOF logits (DeBERTa, Qwen2.5-14B-AWQ).
-   - Kev-4B with a per-template logit adjustment that brings its PAWS yes-rate from .635 to .50 (fit on a training-pool fold, not on calib-dev).
-   - Keep soft targets only where the corrected Kev and the DeBERTa OOF agree on the argmax; otherwise smoothed gold.
-3. **The V1 cross-fit 68M teachers stay** on the V1 base (KD +2 pt at 17M). Re-run them only on new base items where they exist.
-4. **Ensemble filter:** drop the KD term where teacher entropy is above the 90th percentile, or where teachers disagree with gold at p > .8.
+### 1.2 Teachers: large open-weight LLMs on Kaggle ($0)
+
+**Engineer decision 2026-10-30: Laya is not a teacher.** Distilling the model we are trying to beat caps the student at Laya's own errors. Laya stays the comparison baseline only. The teachers are general LLMs of 14B–32B+ parameters, scored for **soft targets** (full probability distributions over options, i.e. the "dark knowledge"), on **training items only**.
+
+**Candidates.** All exist on Hugging Face, checked 2026-10-30. GPU fit is for Kaggle 2×T4: 2 × 15 GB, fp16, no bf16.
+
+| Rank | Model | Params | Licence | Kaggle fit | Role |
+|---|---|---|---|---|---|
+| 1 | **Qwen3-32B-AWQ** (`Qwen/Qwen3-32B-AWQ`), non-thinking mode | 32.8B dense, 4-bit | Apache-2.0 | about 19 GB of weights; vLLM tensor-parallel 2 over both T4s | Primary teacher: choice, score, noul |
+| 2 | **Qwen2.5-32B-Instruct-AWQ** | 32.8B dense, 4-bit | Apache-2.0 | same fit; same vLLM + AWQ + T4 stack as the Phase 1b Qwen2.5-14B-AWQ run that worked | Fallback for #1 if Qwen3 AWQ fails on Turing (sm75) |
+| 3 | **Mistral-Small-3.2-24B-Instruct** (AWQ / GPTQ community quant) | 24.0B dense | Apache-2.0 | about 14 GB of 4-bit weights; tensor-parallel 2 for KV headroom | Second family for the ensemble: errors less correlated with Qwen's |
+| 4 | **Phi-4** | 14.7B dense | MIT | one T4 at 4-bit, or both at fp16 | Throughput option; a third ensemble member if the quota allows |
+| 5 | **Qwen3-30B-A3B** (MoE, about 3B active) | 30.5B | Apache-2.0 | about 17 GB at 4-bit; **MoE kernels on T4 unverified** | Speed option: about 5–10× less compute per token than a dense 32B. Used only if the pilot shows it runs and passes the gate. |
+| — | 70B class (Llama-3.3-70B, Qwen2.5-72B) | 70–73B | Llama licence / Qwen licence | **Does not fit 2×T4** (about 40 GB at 4-bit). Possible on a Kaggle TPU v5e-8 (128 GB HBM, 20 TPU-h/week, separate from the GPU quota) at int8, but that needs a JAX / vLLM-TPU port. | Optional spike T-70 after the 32B teachers are measured; not on the critical path |
+| — | The yes/no specialist DeBERTa (Phase 1b, 5-fold OOF) | 0.4B | MIT | existing logits | Kept on WANLI / PAWS / BoolQ, where a task-trained NLI cross-encoder beats prompted LLMs; Kev-4B's yes-bias is the lesson |
+
+**Free APIs are not a primary source.**
+- Soft targets need log-probabilities over the option ids. Free tiers often return none, or only top-k.
+- Their daily request caps sit far below the 100k–200k scorings needed.
+- Several providers' terms restrict using outputs to train other models, and outputs from them cannot be reproduced.
+- Use: at most an optional cross-check on a few hundred items, after the provider's terms are read and recorded.
+
+**Scoring method (prefill only, no generation).**
+- **choice / score, K ≤ 26:** the item is rendered with lettered options. The teacher's next-token log-probabilities over the K letter tokens give the soft target.
+- **K > 26:** the item keeps its current targets (V1 KD / gold). There is no multi-token id scoring.
+- **noul:** P(yes) vs P(no) with a standard and a negated prompt, `z = (z_std − z_neg) / 2`, the Phase 1b method that cancels yes-bias.
+- **Position-bias removal.** Each item is scored in its original option order **and** in a cyclic shift of ⌊K/2⌋, and the per-option log-probabilities are averaged. MayaZ is exactly permutation-invariant, so its teacher must not carry an order bias. The flip rate is recorded per family.
+- **Qwen3** runs with `enable_thinking=False` and a direct-answer template.
+
+**Teacher gate, per family and pre-registered (the Phase 1 lessons).** Each teacher is scored on a **training-pool held-out fold** with gold labels (never calib-dev, proxy or any protected set). A teacher, or the ensemble, feeds a family only if **all** of these hold:
+1. Its fold accuracy is ≥ the current target's argmax accuracy + 5 pt. The current target is the gold-smoothed / V1-KD blend.
+2. ECE ≤ .05 after one temperature τ is fitted on the same fold.
+3. For noul: |yes-rate − gold yes-rate| ≤ .05.
+4. Its order-flip rate is ≤ 10%.
+
+A family that fails keeps its current targets. Results go in `doc/runs/teachers_32m.json`.
+
+**Target.**
+- `t = 0.5 · gold-smoothed + 0.5 · softmax(z_ens / τ)`, with the gold margin kept, as the 17M KD rule.
+- `z_ens` is the mean of the passing teachers' debiased logits.
+- The KD term is dropped where the ensemble disagrees with gold at p > .8 (likely label noise), or where its entropy is above the 90th percentile.
+
+**Cost.** These are estimates; the pilot replaces them.
+- The workload is the new about 43k items plus the r9 items whose family passes the gate. With two orders, at most about 200k scorings of about 400 prompt tokens, so 40–80M prefill tokens.
+- A dense 32B on 2×T4 is estimated at a few hundred to about 1,000 prefill tokens/s. That makes the full run **about 15–60 GPU-h for the primary teacher alone**, which is 1–2 weeks of quota.
+- Hence the order: **(a)** a pilot of 1,000 fold items × each candidate, to measure tokens/s and run the gate (about 2–3 GPU-h); **(b)** a full run only for families that pass, by the fastest passing teacher, with the 32B dense where it is clearly better; **(c)** resumable shards of no more than 11 h per Kaggle session.
+- Every full-run dispatch is an approval stop (> 3 h). Teacher shards run in weeks or slots not used by generations.
+
+**Kept as before:**
+- The V1 cross-fit 68M teachers stay on the V1 base (KD +2 pt at 17M).
+- The disclosure note from Phase 1b: teacher LLMs were pretrained on web data that may include public benchmark items. Teachers only ever see training items, and JevBench never selects.
 
 ### 1.3 Phase 1 gate
 - Data report, contamination scan and licence-provenance table, with the `releasable` flag per block.
 - holdout-32 sealed.
 - proxy-dev-32 reliability.
 - Fable Phase 1 audit.
-- **GPU cost:** about 1.5–3 T4-h for teachers. The data builds run on Kaggle CPU.
+- **GPU cost:** teacher pilot about 2–3 GPU-h. The full teacher run is sized by the pilot (estimated 15–60 GPU-h) and dispatched in approved shards. The data builds run on Kaggle CPU.
+- The first generation does **not** wait for teachers. It trains on r9 targets (§4.2), and teacher targets enter later as a candidate change.
 
-## 4. Phase 2: generations (4 seeds each, judged on recipe means)
+## 4. Phase 2: the agile generation loop (4 seeds each, judged on recipe means)
+
+**Engineer decision 2026-10-30: no pre-written schedule.** This is the loop that ran the 17M phase. Each generation is designed from the previous one's data and its Fable audit. Nothing past the next generation is committed.
 
 **Compute.**
 - Estimate: the 32M runs at about 2.0–2.5× the 17M's per-item wall time. One 4-seed generation at 100k × 6 epochs is about 3–5 h on 2×T4, so every generation hits the "over 3 h" approval stop.
-- Quota: 30 GPU-h per week (17.6 h used this week; reset 2026-10-31), so about 4–6 generations a week at most.
-- Kaggle sessions stop at 12 h; one kernel is one generation.
+- Quota: 30 GPU-h per week, shared with teacher shards. Kaggle sessions stop at 12 h; one kernel is one generation.
 
-**Generation 0: the length probe (0 GPU).** Evaluate each new model at serving lengths 512 / 1,024 / 1,536 on the long-state families. Ettin was mid-trained to 8k with RoPE θ 160k. This sets `L_quality`. It is repeated for every promoted recipe.
+### 4.1 The loop (one turn = one generation)
 
-| Gen | One change | Arms | Aim / pre-registered prediction class |
-|---|---|---|---|
-| **G1** | Transplant the 17M champion recipe (r9, 6 epochs, the 17M's auxiliary terms) to 32M; lr screen | Screen: 2 seeds × lr {5e-5, 8e-5, 1.2e-4}. Then the winner × 4 seeds. | Sets the 32M baseline. Reads the scale step (17M → 32M) on calib-dev, proxy E/O families and the calib-dev ceiling (.76 at 17M). |
-| **G2** | 100k mix (§1.1) vs r9 | 2 recipes × 4 seeds | Data scaling slope at 32M (57k vs 100k). E/O-family proxy gain. |
-| **G3** | KD teachers (§1.2) on the G2 winner | teachers on / off × 4 seeds | Choice-family gain from Laya targets; yes/no calibration (PAWS yes-rate .50 ± .03). |
-| **G4** | Stability: segment embeddings + an auxiliary injection BCE head | 1 recipe × 4 seeds (+ EMA 0.999 as a 2×2 if the quota allows) | F11: 0 of 4 seeds with an injection-AUROC drop > .05; the recipe-mean lift from fewer collapses. |
-| **G5** | Target sharpening (teacher-half T 0.5) + confidence-regularised KD | 1–2 recipes × 4 seeds | E/O families (easy items need confident targets). |
-| **G6** | Epochs 6 vs 4 at 100k | 1 recipe × 4 seeds | Settles the epoch budget at 32M. At 17M, 4 epochs **under-trained** (g18); the research plan's reading of g18 as "fatigue: 4 is enough" is wrong (Appendix A, C6). |
-| **G7** | Length curriculum (last epoch at 1,024 positions), affordable after Phase 0 | 1 recipe × 4 seeds | Hard-file and long-state families; only if the Gen-0 probe slope is ≥ 0. |
-| **G8+** | The ceiling ladder (§8): shared-state mask; 128-option schema extension; per-K temperature; listwise re-test at 32M; data-cap override above 100k (engineer decision); bilevel autoresearch mechanisms | as pre-registered | Run until the stop rule in §8 fires. |
+1. **Read the evidence.**
+   - The generation's judged record (`research/v2-32m/judged_gN.json`).
+   - The per-seed traces.
+   - The Gate 1 slices with their baseline-only floors.
+   - The per-family proxy readings and the target-arithmetic row (§7).
+   - The length probe: each new incumbent is evaluated at 512 / 1,024 / 1,536 serving lengths on CPU, which sets `L_quality`.
+2. **Fable post-generation audit** (`doc/audits/FABLE_AUDIT_G32_N.md`). It covers the verdict's reproduction, the logic, edge cases, memory traps and deviations from this roadmap. The engineer adopts or rejects each finding, and the decision is recorded.
+3. **Failure analysis.**
+   - Update `research/v2-32m/FAILURE_MODES.md`: each new failure gets an id, evidence, a root-cause hypothesis and a test.
+   - Tier-specific: 17M causes are not assumed to hold at 32M (rules v2 §2).
+4. **Design the next generation from the evidence.**
+   - Exactly one change, unless a factorial with its aliasing is stated.
+   - Chosen from the evidence; the backlog in §4.3 is a menu, not an order.
+5. **Pre-register** in `research/v2-32m/generations/gN.amend.json`, committed before dispatch:
+   - the spec;
+   - predictions with numeric ranges;
+   - a refuting pattern;
+   - a next-step partition whose clauses are each resolvable above their family's noise (G19-3 and G21-2 fixed).
+6. **Approval stop**, with the quota shown. Then dispatch, with the heartbeat.
+7. **Judge** with the frozen tools (§5). Then go back to 1.
 
-- **Order rule.** Each generation adds **one** change on top of the incumbent, unless the amendment states a factorial design and its aliasing.
-- **Re-ordering** after a result is allowed only through the pre-registered next-step partition.
+### 4.2 The first turn (the only fixed step, because there is no 32M data yet)
+
+The first generation establishes the 32M baseline. Without a measured 32M, step 4 has no evidence to design from.
+- **Recipe:** the 17M champion's recipe transplanted (r9, 6 epochs, its auxiliary terms).
+- **lr:** a 2-seed screen over lr ∈ {5e-5, 8e-5, 1.2e-4} (labelled screen, never promotable), then the winner × 4 seeds.
+- Its result becomes `research/v2-32m/best.json`.
+- What it reads: the scale step 17M → 32M on calib-dev and the E/O families, and whether the 17M calib-dev ceiling (about .76) holds at 32M.
+
+Every later turn is designed by §4.1.
+
+### 4.3 Candidate backlog (unordered; each entry carries its evidence)
+
+| Candidate | Evidence that motivates it | Cheapest test |
+|---|---|---|
+| 100k mix (§1.1) vs r9 | The E/O gap to Laya (§7); data scaling unmeasured at 32M | 2 recipes × 4 seeds |
+| LLM-teacher soft targets (§1.2) | 17M: KD from 68M gave +2 pt; the families that pass the teacher gate | targets on / off |
+| Segment embeddings + an auxiliary injection head | F11 injection collapses (8 of 48 17M seeds since g10) | 1 recipe |
+| EMA of weights | seed variance (calib-dev seed SD .015) | 2×2 with the above |
+| Target sharpening / confidence-regularised KD | easy items need confident targets | 1 recipe |
+| Epochs 4 vs 6 | g18: 4 epochs under-trained at 17M (C6); unmeasured at 32M | 1 recipe |
+| Length curriculum (last epoch at 1,024 positions) | 53 of 111 hard items truncated; affordable after Phase 0 | only if the length probe slope is ≥ 0 |
+| Shared-state attention mask | untested at 17M; enables cached-state serving | 1 recipe |
+| 128-option schema extension / per-K temperature | K = 128 is the weakest wide_k cell | 1 recipe |
+| Listwise loss re-test | failed at 17M (g21); untested at 32M capacity | 1 recipe |
+| Data-cap step above 100k | only on a measured data-scaling slope; an engineer decision | 1 recipe |
+| Bilevel autoresearch mechanisms | when 2 turns in a row stay inside the noise | `mayaz-bilevel-autoresearch` |
+
+New candidates enter the backlog from failure analysis (step 3) at any time.
 
 ## 5. Evaluation stack per generation (unchanged tools, frozen hashes)
 
@@ -210,7 +289,7 @@ The base is `train_r9_nodrop` (57,388 items, the champion's data). Blocks are ad
 
 ## 6. Phase 3: freeze and the single target reading
 
-1. **Final candidate, by a rule fixed before G1's dispatch:**
+1. **Final candidate, by a rule fixed before the first generation's dispatch:**
    - the greedy soup of the final recipe's seeds, if the soup's selection score is ≥ the best seed's;
    - otherwise the seed with the highest calib-dev among those passing every Gate 1 floor, with injection error as the tiebreak (the 17M precedent).
 2. Refit temperatures on calib-dev ONNX logits (`mayaz-calibration-fit`).
@@ -236,7 +315,7 @@ Reaching .584 takes 135 of 231 correct.
 ## 8. The 32M ceiling (stop rule, fixed now)
 
 The phase ends at victory (§6). Otherwise it ends only when **all** of the following hold:
-1. Every ladder mechanism has been run as a 4-seed recipe: G1–G7, shared-state mask, 128-option schema, per-K temperature, listwise at 32M, length curriculum, and at least one engineer-approved data-cap step above 100k.
+1. Every backlog candidate (§4.3, including those added during the loop) has either been run as a 4-seed recipe, or been retired by a recorded engineer decision citing the evidence, typically a Fable finding. At least one engineer-approved data-cap step above 100k is among those run.
 2. The last **3 consecutive** generations failed to beat the incumbent by ≥ 2 SE on the selection score.
 3. The bilevel outer loop (`mayaz-bilevel-autoresearch`) has had 3 consecutive mechanisms fail to improve search efficiency.
 
@@ -250,17 +329,19 @@ At that point the 32M is frozen as in §6 and the result is reported. What follo
 | 0.1–0.3, 6.3 | `mayaz-onnx-int8-export` |
 | 0.4–0.7, 6.7 | `mayaz-lean-deploy` |
 | 1.0–1.1 | `mayaz-dataset-validate`, `mayaz-contamination-check`, Kaggle CPU kernels |
-| 1.2 | Kaggle T4 kernels, `scripts/laya_predict.py` |
+| 1.2 | Kaggle 2×T4 kernels with vLLM (the Phase 1b `kaggle/dualteacher` stack), a new resumable `teacher32` scorer |
 | Every generation | `kaggle_stage_v2gen.py` / `run_v2gen.py` (with heartbeat), `mayaz-job-monitor`, `mayaz-eval-gate`, `mayaz-experiment-tracker`, the Fable audit gate |
-| G8+ | `mayaz-autoresearch`, `mayaz-bilevel-autoresearch` |
+| Loop step 4 when progress stalls | `mayaz-autoresearch`, `mayaz-bilevel-autoresearch` |
 | 6.2 | `mayaz-calibration-fit` |
 
 ## 10. Open decisions for the engineer
 
 - **D1:** the selection score for 32M. Proposal: proxy-dev-32, built from sources outside every training block (§1.1).
-- **D2:** the final-candidate rule (§6.1). It must be fixed before G1 is dispatched.
+- **D2:** the final-candidate rule (§6.1). It must be fixed before the first generation is dispatched.
 - **D3:** the latency cap. At 0.1 vCPU a 1,536-token 32M request is estimated at about 30 s. Should `MAYAZ_MAX_LATENCY_S` be set, and to what value?
-- **D4:** whether training the 32M at 1,024 positions (G7) needs its own budget override, since GPU time roughly doubles.
+- **D4:** whether training the 32M at 1,024 positions (the length-curriculum candidate) needs its own budget override, since GPU time roughly doubles.
+- **D5:** the teacher line-up (§1.2). Proposal: pilot Qwen3-32B-AWQ, Qwen2.5-32B-AWQ (fallback), Mistral-Small-3.2-24B, Phi-4 and Qwen3-30B-A3B. Each passes the per-family gate, and the full run is sized by the pilot. Optional: the 70B-on-TPU spike.
+- **D6:** the weekly split of GPU quota between teacher shards and generations.
 
 ## Appendix A: audit of the research plan
 
@@ -273,8 +354,8 @@ At that point the 32M is frozen as in §6 and the result is reported. What follo
 | C3 | R4: INT8 embeddings need `GatherBlockQuantized` or a manual Gather + Mul | Already implemented: `quantize_embed8` uses standard ops with per-row scales. V1-32M embed8 read **98.9%** against fp32 on 1,000 items (INT8 alone 99.1%), missing the 99% gate by 1 item. | 0.3 re-gates on the chunked graph, with a fallback ladder. |
 | C4 | Option-tournament chunking as new serving logic | Already in the server: `mayaz.model.tournament` runs for K above the direct maximum (`schemas.py` allows up to 256 options). | 0.6 re-uses it; it adds the canonical order and a test. |
 | C5 | The predicted-RSS table assumes the HF ModernBERT export | MayaZ exports its own encoder (SDPA with boolean masks). The plan's coefficients are anchored on our bench, so they remain usable as predictions. | 0.5 measures the real coefficients. |
-| C6 | "Epochs: 4 instead of 6 … your fatigue result says extra epochs did not help" | **Misread.** g18 falsified fatigue **and** found 4 epochs under-trained: PAWS .254 → .324, calib-dev .748. | 6 epochs stays the default; G6 tests 4 vs 6 at 32M. |
-| C7 | G1 kill gate: "fail → move to 68M" | Removed by the mandate (no pivot). | G1 sets the baseline only. |
+| C6 | "Epochs: 4 instead of 6 … your fatigue result says extra epochs did not help" | **Misread.** g18 falsified fatigue **and** found 4 epochs under-trained: PAWS .254 → .324, calib-dev .748. | 6 epochs stays the default; "4 vs 6 epochs" is a backlog candidate (§4.3). |
+| C7 | G1 kill gate: "fail → move to 68M"; a fixed G1–G5 week plan; Laya as a teacher | Removed by the mandate (no pivot), by the agile-loop decision and by the teacher decision (2026-10-30). | The first generation sets the baseline only (§4.2); teachers are open LLMs (§1.2). |
 | C8 | Uses calib-holdout / sealed sets "only at freeze" | calib-holdout is **spent** (17M close). | A new holdout-32 (1.0). |
 | C9 | The selection score is proxy dev | Proxy selection families become in-distribution once routing / intent / ordinal blocks are trained (Fable B10). | D1: proxy-dev-32. |
 | C10 | Compute "about 10 h/week" | The Kaggle quota is 30 GPU-h per week (`get_accelerator_quota`, 2026-10-30). | §4. |

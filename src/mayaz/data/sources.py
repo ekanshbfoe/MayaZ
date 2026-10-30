@@ -29,7 +29,7 @@ V2_SOURCES: dict[str, tuple[str, str]] = {
     "wanli": ("cc-by-4.0", "train"),
     "helpsteer2": ("cc-by-4.0", "train"),
     "musique": ("cc-by-4.0", "train"),
-    "docnli_squad": ("cc-by-sa-4.0", "train"),  # DocNLI rows of SQuAD origin only (engineer decision 2026-10-15)
+    "docnli_squad": ("cc-by-sa-4.0", "train"),  # DocNLI SQuAD-origin rows (2026-10-15); reserved at 32M, see below
     "anli": ("cc-by-nc-4.0", "eval"),  # non-commercial: never trained on (engineer decision 2026-10-15)
     "docnli": ("mixed", "eval"),  # whole DocNLI: ANLI and CNN/DailyMail origins are not permissive
     "contractnli": ("cc-by-nc-sa-4.0", "eval"),
@@ -47,6 +47,11 @@ TEACHERS: dict[str, dict[str, str]] = {
              "licence": "apache-2.0"},
 }
 TEACHER_TRAIN_LICENCES = ALLOWED_LICENCES | {"mixed-permissive"}
+
+# 32M roadmap D1 / Fable audit G32-1 G2 (engineer, 2026-10-30): proxy-dev-32 draws from these sources (any split), so
+# no MayaZ mix and no teacher may train on them, whatever their licence; DocNLI's SQuAD-origin rows go with SQuAD.
+RESERVED_SOURCES = frozenset({"hwu64", "snips", "api_bank", "squad", "docnli_squad", "strategyqa", "ultrafeedback",
+                              "yelp", "rte", "scitail", "2wiki"})
 
 
 @dataclass
@@ -268,11 +273,14 @@ def typed_decisions_rows(raw: Iterable[dict], split: str) -> Iterator[Row]:
 
 
 def check_trainable(items: Iterable[dict]) -> None:
-    """Raise unless every item's source is registered with a permissive licence and use == "train" (R14)."""
+    """Raise unless every item's source is registered with a permissive licence and use == "train" (R14), and is not
+    reserved for proxy-dev-32 (RESERVED_SOURCES)."""
     bad = {}
     for it in items:
         src = it["source"]
-        if src in SOURCES:
+        if src in RESERVED_SOURCES:
+            ok = False
+        elif src in SOURCES:
             spec = SOURCES[src]
             ok = spec.use == "train" and spec.licence in ALLOWED_LICENCES
         else:
@@ -290,7 +298,9 @@ def check_teacher_trainable(items: Iterable[dict]) -> None:
     bad = {}
     for it in items:
         src = it["source"]
-        if src in SOURCES:
+        if src in RESERVED_SOURCES:
+            ok = False
+        elif src in SOURCES:
             spec = SOURCES[src]
             ok = spec.use == "train" and spec.licence in ALLOWED_LICENCES
         else:

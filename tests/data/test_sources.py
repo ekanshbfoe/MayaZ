@@ -125,3 +125,19 @@ def test_mnli_trains_the_teacher_but_never_mayaz():
             check_teacher_trainable([{"id": "x", "source": bad}])
     assert {t["licence"] for t in TEACHERS.values()} <= {"mit", "apache-2.0"}
     assert all(len(t["revision"]) == 40 for t in TEACHERS.values())
+
+
+def test_proxy_dev_32_sources_are_reserved_from_every_training_path():
+    import json
+    from pathlib import Path
+
+    from mayaz.data.sources import RESERVED_SOURCES, check_teacher_trainable, check_trainable
+    root = Path(__file__).resolve().parents[2]
+    fams = json.loads((root / "research/v2-32m/proxy_dev_32.json").read_text())["families"]
+    used = {src for f in fams.values() for src in f["by_source"]}
+    assert used <= RESERVED_SOURCES and "docnli_squad" in RESERVED_SOURCES
+    for src in sorted(RESERVED_SOURCES):
+        with pytest.raises(ValueError, match=src):
+            check_trainable([{"id": "a", "source": "banking77"}, {"id": "x", "source": src}])
+        with pytest.raises(ValueError, match=src):
+            check_teacher_trainable([{"id": "x", "source": src}])

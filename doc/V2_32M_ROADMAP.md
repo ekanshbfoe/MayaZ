@@ -154,13 +154,13 @@ The base is `train_r9_nodrop` (57,388 items, the champion's data). Blocks are ad
 | Block | Target families | Items (first build) | Sources (train splits) |
 |---|---|---|---|
 | r9 base, incl. PAWS pairs, injection (2 wordings), needle, NOTA .15, noise, applies, OOD | all | 57.4k | as built |
-| Intent / routing expansion | routing, intent, fast-decisions | +12k | Banking77, CLINC150, MASSIVE-en, HWU64, SNIPS, MTOP (ATIS dropped: paid LDC data, Appendix A.2) |
+| Intent / routing expansion | routing, intent, fast-decisions | +12k | Banking77, CLINC150, MASSIVE-en, MTOP (ATIS dropped: paid LDC data, Appendix A.2; ~~HWU64, SNIPS~~ reserved, amendment below) |
 | Yes/no judgement | binary semantics, fast-decisions | +10k | BoolQ, WANLI, MNLI and ANLI binarised (entail vs not), balanced per template |
 | Paraphrase minimal pairs | PAWS-type | +4k pairs | PAWS-Wiki train (the g19 builder), PAWS-X en |
-| Adequacy / ordinal | adequacy, ordinal, policy | +8k | HelpSteer2 attributes, UltraFeedback ratings |
-| Policy / eligibility | policy, eligibility | +4k | templated rule → case items from train-split text, DocNLI (SQuAD origin) |
+| Adequacy / ordinal | adequacy, ordinal, policy | +8k | HelpSteer2 attributes (~~UltraFeedback ratings~~ reserved) |
+| Policy / eligibility | policy, eligibility | +4k | templated rule → case items from train-split text (~~DocNLI SQuAD origin~~ reserved) |
 | Extraction / multi-hop choice | extraction | +3k | MuSiQue answer-choice, TREC question type |
-| Tool selection | routing | +2k | BFCL, API-Bank, ToolBench train subsets |
+| Tool selection | routing | +2k | BFCL, ToolBench train subsets (~~API-Bank~~ reserved) |
 | **Total** | | **≈ 100k** | |
 
 - CondaQA stays out. The 17M result was a −2.3 pt calib-dev cost and +17 pt injection error.
@@ -168,6 +168,8 @@ The base is `train_r9_nodrop` (57,388 items, the champion's data). Blocks are ad
   - Proposal: proxy-dev-32, rebuilt on Kaggle CPU with family items drawn from sources **outside** every training block.
   - The current proxy dev is kept for continuity, reported, and not used to select.
   - Gate: recipe-level split-half reliability ≥ 0.8, as Gate 0.4.
+
+**Amendment 2026-10-30 (engineer adopted Fable audit G32-1 finding G2): reserved sources.** proxy-dev-32 (built, `research/v2-32m/proxy_dev_32.json`) draws from HWU64, SNIPS, API-Bank, SQuAD, StrategyQA, UltraFeedback, Yelp, RTE, SciTail and 2WikiMultihopQA. These sources are reserved for evaluation in **every split**: no 32M mix block and no teacher may train on them. DocNLI's SQuAD-origin rows are struck with SQuAD, so DocNLI leaves the mix entirely. The blocks above are corrected (struck sources marked); the item targets stand and are met from the remaining sources. Enforcement is in code: `mayaz.data.sources.RESERVED_SOURCES`, refused by `check_trainable` (every training path, including `run_v2_candidates.run_one`) and `check_teacher_trainable`, with a test that every proxy-dev-32 source is in the list. Every 32M mix also runs `scan_train_overlap.py --extra data/mayaz_v2_32m/proxy_dev_32_{A,B}.jsonl` on the Kaggle CPU scan, counts in its data report. Yelp (non-commercial), RTE (research use) and SNIPS (unverified) are evaluation-only and never enter `releasable` arithmetic.
 
 ### 1.2 Teachers: large open-weight LLMs on Kaggle ($0)
 
@@ -567,12 +569,12 @@ Verified by an independent audit on 2026-10-30. ONNX Runtime claims were checked
 
 | Licence | Sources |
 |---|---|
-| CC BY 4.0 | Banking77, MASSIVE, HWU64, MuSiQue, HelpSteer2 |
+| CC BY 4.0 | Banking77, MASSIVE, HWU64 (eval only: reserved, §1.1 amendment), MuSiQue, HelpSteer2 |
 | CC BY 3.0 | CLINC150 |
-| CC0 | SNIPS |
-| BSD-3 | DocNLI |
+| CC0 | SNIPS (eval only: reserved) |
+| BSD-3 | DocNLI (out of the mix: SQuAD-origin rows reserved) |
 | Apache-2.0 | ToolBench (repo licence; built from RapidAPI data), BFCL |
-| MIT | API-Bank, UltraFeedback |
+| MIT | API-Bank, UltraFeedback (both eval only: reserved) |
 | ShareAlike | BoolQ (CC BY-SA 3.0), MTOP (CC BY-SA 4.0) |
 | Mixed | MNLI (cc-by-3.0 / cc-by-sa-3.0 / mit / other) |
 | Non-commercial | ANLI (CC BY-NC 4.0) → `releasable: false` |
@@ -615,3 +617,10 @@ Verified by an independent audit on 2026-10-30. ONNX Runtime claims were checked
   - A draining session therefore cannot queue its own successor, so §1.4.4 step 4 is replaced: at the drain, the worker pushes a CPU re-queuer notebook (`kaggle/tpu_worker/requeuer.py`, slug `mayaz-tpu-requeuer`). The re-queuer carries the successor's code and `TpuV5E8` metadata, retries the TPU push every 30 s until the slot frees, and gives up after 45 minutes, leaving the re-queue to the router.
   - Kernel pushes now raise on refusal. Earlier, two re-pushes of worker A were silently refused, so Kaggle still holds its stale version 1 (old code, `Tpu1VmV38`) in the queue. Control v4+ sets `idle_policy: timeout` (90 min), which that old code also obeys. Cancelling the stale run needs the engineer: the API cancel is denied to this session.
   - 18 worker tests.
+- **Generation 1, g32-1 (lr screen; 3 lr × 2 seeds, 2.36 h; d60b891).** calib-dev recipe means: lr 5e-5 .7928, 8e-5 .7890, 1.2e-4 .8061 (17M g20 recipe .7607). Pre-registered rule: the .0133 gap exceeds one seed SE (.011), no arm excluded, so lr 1.2e-4 is chosen; partition (a), confirm with seeds 2–3.
+  - Predictions: calib-dev missed upward (.8061 vs the predicted .765–.785); best lr missed (1.2e-4, not 8e-5); the rest held.
+  - Flag: the chosen lr is the top of the grid.
+- **g32-1c (confirm, lr 1.2e-4 seeds 2–3; b620050).** calib-dev .7966 / .7932, so the 4-seed baseline is **.8005** (seed SD .0071), +4.0 pt over the 17M recipe. The first two seeds read high (.8061 vs .7949): a 2-seed winner's curse. Injection error by seed .047 / .022 / .218 / .297 (none over .40). `research/v2-32m/best.json` = g32-1-lr12e5 (4 seeds), the 32M baseline.
+- **Fable audit G32-1: PASS WITH FIXES** (`doc/audits/FABLE_AUDIT_G32_1.md`, e6bc430). Every judged number reproduces from the raw run files. **The engineer adopted all ten findings G1–G10 (2026-10-30)** and declined the TPU training speed test (Kaggle's TPU queue wait outweighs it).
+  - G1: proxy-dev-32 scoring sweep dispatched on Kaggle CPU (`mayaz-proxy32-sweep-s0/-s1`, 59 models; dataset `mayaz-proxy-dev-32`).
+  - G2: reserved-sources amendment (§1.1) and `RESERVED_SOURCES` enforcement.

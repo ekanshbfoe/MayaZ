@@ -624,3 +624,16 @@ Verified by an independent audit on 2026-10-30. ONNX Runtime claims were checked
 - **Fable audit G32-1: PASS WITH FIXES** (`doc/audits/FABLE_AUDIT_G32_1.md`, e6bc430). Every judged number reproduces from the raw run files. **The engineer adopted all ten findings G1–G10 (2026-10-30)** and declined the TPU training speed test (Kaggle's TPU queue wait outweighs it).
   - G1: proxy-dev-32 scoring sweep dispatched on Kaggle CPU (`mayaz-proxy32-sweep-s0/-s1`, 59 models; dataset `mayaz-proxy-dev-32`).
   - G2: reserved-sources amendment (§1.1) and `RESERVED_SOURCES` enforcement.
+- **Length probe, baseline g32-1-lr12e5 × 4 seeds** (Kaggle CPU `mayaz-v2-cpu-lenprobe`, 45 min; `doc/runs/length_probe_g32-1.json`). Serving length = render `max_positions` (the state's position span; `max_tokens` stays 1,536). Seed means:
+
+  | Set | items cut at 512 | 512 | 1,024 | 1,536 | long-item gain at 1,536 (SE) |
+  |---|---|---|---|---|---|
+  | Gate 1 needle | 240 | .508 | .593 | **.626** | **+.118 (.014)**, every seed +.09 to +.16 |
+  | calib-dev | 16 | .8006 | .8006 | .8006 | 0 |
+  | proxy-dev-32 A | 100 | .584 | .586 | .586 | +.010 (.026) |
+  | proxy-dev-32 B | 115 | .543 | .546 | .545 | +.009 (.008) |
+
+  - Needle by depth (seed s0): the last third goes from .35 at 512 to .59 at 1,536. The needle error is mostly the answer being cut off, not a reading failure.
+  - No set regresses at any length; 1,536 is validated as `L_quality`. Serving at 1,536 positions changes the release's render and waits for the engineer.
+  - proxy-dev-32 here is the version before the routing id fix; routing states are short, so the long-item rows are unaffected.
+- **G6 replay at 1,536 tokens, seeds s0 and s2** (Kaggle CPU `mayaz-v2-cpu-replay`, 21 min; `doc/runs/replay_g32-1.json`; setting C, one uncapped core). **As deployed (`MALLOC_ARENA_MAX=2`) the 400 MB budget fails**: peak VmHWM 439.6 / 434.8 MB, 5 of 8 request orders over budget, a 55 MB spread by order (glibc heap growth after mid-size shapes such as 2,000 chars × K 20). With `MALLOC_MMAP_THRESHOLD_=65536` + `MALLOC_TRIM_THRESHOLD_=0` the peak is flat at 299.3 / 299.4 MB in every order (the load-time high-water mark; RSS back to 246 MB after each request), at about twice the latency (K = 2 p50 0.47 s → 0.90 s; 21+ p50 1.5 s → 3.1 s). The allocator choice is the open Phase 0.4 decision.

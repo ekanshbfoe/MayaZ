@@ -37,6 +37,46 @@ class MemModel:
         return int(room / self.a) if self.a > 0 else 1 << 31
 
 
+@dataclass(frozen=True)
+class MemEnvelope:
+    """Conservative step envelope over measured peaks [(L, bytes)] (the 2026-10-30 bench showed ONNX Runtime's arena
+    growing in steps, so a quadratic fit misstates it by up to 42 MB). peak(L) is the running maximum of the measured
+    peaks at lengths <= the first measured length >= L, times (1 + margin); past the last point it extrapolates with the
+    steepest measured slope."""
+    points: tuple[tuple[int, float], ...]
+    margin: float = 0.10
+
+    def _env(self) -> list[tuple[int, float]]:
+        out, run = [], 0.0
+        for length, b in sorted(self.points):
+            run = max(run, b)
+            out.append((length, run))
+        return out
+
+    def peak(self, length: int) -> float:
+        env = self._env()
+        for pl, b in env:
+            if length <= pl:
+                return b * (1 + self.margin)
+        slope = max(max((b2 - b1) / (l2 - l1) for (l1, b1), (l2, b2) in zip(env, env[1:], strict=False)), 0.0) \
+            if len(env) > 1 else 0.0
+        return (env[-1][1] + slope * (length - env[-1][0])) * (1 + self.margin)
+
+    def max_length(self, budget: float) -> int:
+        env = self._env()
+        best = 0
+        for pl, _ in env:
+            if self.peak(pl) <= budget:
+                best = pl
+        if best == env[-1][0]:
+            lo, hi = best, best + 65_536
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                lo, hi = (mid, hi) if self.peak(mid) <= budget else (lo, mid - 1)
+            best = lo
+        return best
+
+
 def _read(path: Path) -> str | None:
     try:
         return path.read_text().strip()
@@ -71,8 +111,8 @@ def detect_limit(root: str = "/", env: dict | None = None) -> tuple[str, int]:
     return min(cands, key=lambda c: c[1])
 
 
-def token_cap(limit: int, overhead: float, model: MemModel, l_quality: int, l_hard: int, frac: float = 0.8,
-              step: int = 64) -> tuple[int, str]:
+def token_cap(limit: int, overhead: float, model: MemModel | MemEnvelope, l_quality: int, l_hard: int,
+              frac: float = 0.8, step: int = 64) -> tuple[int, str]:
     """(cap, basis): basis names the binding term (memory / quality / hard)."""
     l_mem = model.max_length(frac * limit - overhead)
     cap, basis = min((l_mem, "memory"), (l_quality, "quality"), (l_hard, "hard"), key=lambda c: c[0])

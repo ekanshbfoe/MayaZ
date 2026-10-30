@@ -2,8 +2,7 @@
 from pathlib import Path
 
 import pytest
-
-from app.memcap import MemModel, admit, detect_limit, token_cap, vm_status
+from app.memcap import MemEnvelope, MemModel, admit, detect_limit, token_cap, vm_status
 
 MB = 1 << 20
 
@@ -73,3 +72,17 @@ def test_admission_ladder():
 def test_vm_status(tmp_path):
     root = tree(tmp_path, {"proc/self/status": "Name: x\nVmHWM:\t  204800 kB\nVmRSS:\t  102400 kB\n"})
     assert vm_status(root) == {"VmHWM": 200.0, "VmRSS": 100.0}
+
+
+def test_envelope_from_measured_steps():
+    pts = ((549, 279.5 * MB), (1065, 290.1 * MB), (1213, 319.0 * MB), (1435, 312.9 * MB), (1536, 319.5 * MB))
+    e = MemEnvelope(pts, margin=0.10)
+    assert e.peak(100) == pytest.approx(279.5 * MB * 1.1)
+    assert e.peak(1300) == pytest.approx(319.0 * MB * 1.1)  # running max: the 1,435 dip is not trusted
+    assert e.peak(2000) > e.peak(1536)  # extrapolates upward past the last point
+    assert e.max_length(1.1 * 300 * MB) == 1065
+    assert e.max_length(1.1 * 279 * MB) == 0
+    big = e.max_length(1.1 * 400 * MB)
+    assert big > 1536 and e.peak(big) <= 1.1 * 400 * MB < e.peak(big + 1)
+    cap, basis = token_cap(512 * MB, 30 * MB, e, l_quality=1536, l_hard=7999)
+    assert (cap, basis) == (1536, "quality")

@@ -595,3 +595,18 @@ Verified by an independent audit on 2026-10-30. ONNX Runtime claims were checked
 - **Phase 0 memory bench staged, not dispatched** (76457ea).
 - **Hard 90-minute idle limit** added (engineer fix, 2026-10-30); 13 worker tests. Control v2 carries the fixed worker code, and worker A was re-pushed with it.
 - **Phase 0.1 and 0.6 approved as built** (engineer, 2026-10-30). Memory bench `mayaz-v2mem32` dispatched on the rebuilt code dataset.
+- **Phase 0 memory bench result** (`doc/runs/v2mem32_bench.json`; Kaggle CPU, untrained head, limits not enforced). Peak VmHWM at the 1,536-token cap, with latency on one full core:
+
+  | Variant | Peak | Latency |
+  |---|---|---|
+  | dense fp32 | 495.7 MB | 4.82 s |
+  | **chunked fp32, q_c 128** | **319.5 MB** | 2.35 s |
+  | chunked fp32, q_c 64 | 340.9 MB (358 at 1,435 tokens) | 2.09 s |
+  | chunked fp32, q_c 256 | 515.8 MB | 2.70 s |
+  | chunked 128 + INT8 | 305.4 MB (353 at 1,435 tokens) | 2.45 s |
+  | **chunked 128 + INT8 + embed8** | **243.9 MB** | 2.12 s (load 132 MB, file 36.8 MB) |
+
+  - Chunked vs dense parity: max |Δlogit| 2.5e-6, argmax 5/5 at every q_c.
+  - **q_c = 128 is adopted.** Both 128 artefacts clear 400 MB on this path; the replay path is still to measure (0.4).
+  - The quadratic memory fit is a poor model: arena step growth gives non-physical negative linear terms and residuals up to 42 MB. **memcap therefore inverts a conservative step envelope over the measured peaks** (running maximum + 10% margin, steepest-slope extrapolation; `MemEnvelope`) instead of `base + aL + bL²`.
+  - The INT8 / embed8 agreement gate (0.3) needs a trained checkpoint, so it runs on the first generation's model.

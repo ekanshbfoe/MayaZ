@@ -183,7 +183,7 @@ The base is `train_r9_nodrop` (57,388 items, the champion's data). Blocks are ad
 | 2 | **Qwen2.5-32B-Instruct-AWQ** | 32.8B dense, 4-bit | Apache-2.0 | same fit; same vLLM + AWQ + T4 stack as the Phase 1b Qwen2.5-14B-AWQ run that worked | Fallback for #1 if Qwen3 AWQ fails on Turing (sm75) |
 | 3 | **Mistral-Small-3.2-24B-Instruct** (AWQ / GPTQ community quant) | 24.0B dense | Apache-2.0 | about 14 GB of 4-bit weights; tensor-parallel 2 for KV headroom | Second family for the ensemble: errors less correlated with Qwen's |
 | 4 | **Phi-4** | 14.7B dense | MIT | one T4 at 4-bit, or both at fp16 | Throughput option; a third ensemble member if the quota allows |
-| — | 70B class (Llama-3.3-70B, Qwen2.5-72B) | 70–73B | Llama licence / Qwen licence | **Does not fit 2×T4** (about 40 GB at 4-bit). Possible on a Kaggle TPU v5e-8 (128 GB HBM, 20 TPU-h/week, separate from the GPU quota) at int8, but that needs a JAX / vLLM-TPU port. | Optional spike T-70 after the 32B teachers are measured; not on the critical path |
+| — | 70B class (Llama-3.3-70B, Qwen2.5-72B) | 70–73B | Llama licence / Qwen licence | **Does not fit 2×T4** (about 40 GB at 4-bit). Possible on the Kaggle TPU v3-8 (128 GB HBM, 20 TPU-h/week, separate from the GPU quota) at int8, but that needs a JAX / vLLM-TPU port. | Optional spike T-70 after the 32B teachers are measured; not on the critical path |
 | — | The yes/no specialist DeBERTa (Phase 1b, 5-fold OOF) | 0.4B | MIT | existing logits | Kept on WANLI / PAWS / BoolQ, where a task-trained NLI cross-encoder beats prompted LLMs; Kev-4B's yes-bias is the lesson |
 
 **Free APIs are not a primary source.**
@@ -243,7 +243,7 @@ A family that fails keeps its current targets. Results go in `doc/runs/teachers_
 
 ### 1.4 Asynchronous TPU teacher pipeline: a persistent, remotely controlled worker (D6)
 
-**Why.** On 2×T4 the full teacher extraction is 15–60 GPU-h *before* permutation averaging, which would take generation quota for weeks. A Kaggle TPU v5e-8 (8 chips × 16 GB = 128 GB HBM) holds every approved teacher in bf16, and it has its **own quota** of 20 TPU-h per week. The roughly 4× speed-up over 2×T4 is an expectation; the worker measures it on its first session.
+**Why.** On 2×T4 the full teacher extraction is 15–60 GPU-h *before* permutation averaging, which would take generation quota for weeks. The Kaggle TPU available through the API is **v3-8** (`machine_shape` `Tpu1VmV38`, the only TPU shape the Kaggle client lists; 8 cores × 16 GB = 128 GB HBM). It holds every approved teacher in bf16, **sharded across the 8 cores**, because no single core holds a 32B model, and it has its **own quota** of 20 TPU-h per week. The roughly 4× speed-up over 2×T4 is an expectation; the worker measures it on its first session.
 
 **Engineer requirements (2026-10-30):**
 - the worker is persistent and remotely commandable, and never exits just because it has no work;
@@ -259,8 +259,7 @@ A family that fails keeps its current targets. Results go in `doc/runs/teachers_
 | `mayaz-tpu-control` | private Kaggle dataset | **engineer only** (or the local router acting for the engineer) | `control.json`: the command queue and settings (§1.4.2) |
 | `mayaz-tpu-status` | private Kaggle dataset | the running worker | `status.json` heartbeat, the done-ledger, session log |
 | `mayaz-tpu-results-<project>` | private Kaggle dataset per project | the running worker | job outputs: shards, `.done` records, reports |
-| `mayaz-tpu-cache` | private Kaggle dataset | the worker (on a `cache_model` command) | pre-fetched model weights at pinned revisions, so later sessions skip the download |
-| `kaggle/tpu_worker/worker.py` | **two** private TPU v5e-8 notebook slugs, `mayaz-tpu-worker-a` and `-b`, same code | — | the worker. Two slugs let a session queue its successor without pushing over itself. |
+| `kaggle/tpu_worker/worker.py` | **two** private TPU v3-8 notebook slugs, `mayaz-tpu-worker-a` and `-b`, same code | — | the worker. Two slugs let a session queue its successor without pushing over itself. |
 | `scripts/tpu_router.py` | local, light | engineer | edits `control.json`, publishes a new control version, fetches results (crafted page tokens), merges and validates shards |
 
 **Credentials.** The engineer's Kaggle API token is already available to the notebook environment (engineer, 2026-10-30), so no new Secret is needed. The worker reads it at start-up and fails fast with a clear status if it is missing.
@@ -290,7 +289,7 @@ A family that fails keeps its current targets. Results go in `doc/runs/teachers_
 
 | Type | What it does |
 |---|---|
-| `cache_model` | Fetch weights to the cache dataset. |
+| `cache_model` | Fetch weights to the session's local disk at a pinned revision. Implementation change (2026-10-30): no cache dataset, because re-uploading about 65 GB of bf16 weights would cost a large part of a session, while a Hugging Face download takes minutes. |
 | `teacher_extract` | The §1.2 extraction. Model, revision, dtype, template and shift set are all parameters, so **changing the teacher is a new command**. |
 | `bench` | Throughput / parity benchmark for a model. |
 | `run_script` | A side-project job: code from a pinned dataset, checked by sha256 before it runs. |
@@ -580,3 +579,17 @@ Verified by an independent audit on 2026-10-30. ONNX Runtime claims were checked
 | Unstated | TREC → `releasable: false` |
 
 **ATIS is dropped, for a non-licence reason.** It is distributed only through the paid LDC catalogue (LDC93S5), so it cannot be obtained under the **$0 budget** rule. SNIPS, MTOP and HWU64 cover the same slot-intent family.
+
+## Execution log (after approval 2026-10-30)
+
+- **TPU worker built and tested.** `kaggle/tpu_worker/worker.py`, `scripts/tpu_router.py`; 10 local tests (cbd820b).
+- **Kaggle CPU dry run** (`mayaz-tpu-dryrun-a` → `-b`, 15-minute budget, ledger `doc/runs/tpu_worker_dryrun_ledger.json`). **PASS:**
+  - authenticated with the engineer's existing token;
+  - control v2, published while worker A was running, was picked up within one poll, and the injected job ran first by priority;
+  - A idled while polling instead of exiting, then drained at 0.17 h and queued B on the other slug;
+  - B took the free lease, idled, drained at 0.17 h, and did not re-queue (chain cap);
+  - 3 jobs ran exactly once (12 + 3 + 2 shards), with 0 failures; quota-week hours were tracked.
+- **Production TPU worker queued:** `mayaz-tpu-worker-a`, TPU v3-8. Control v1 holds one command, `mz-probe-1` (devices, HBM, disk, libraries). The teacher extractor and pilot jobs follow by command.
+- **Phase 0.1 chunked attention** (1b0d29c): exact against the dense path; no `[L, L]` tensor in the graph (dense negative control).
+- **Phase 0.6 token-cap logic** (cbbae47).
+- **Phase 0 memory bench staged, not dispatched** (76457ea).

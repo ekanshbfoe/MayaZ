@@ -1,0 +1,63 @@
+{
+ "done": {
+  "dr-shard": {
+   "at": 1793342838.7938888,
+   "session": "mayaz-tpu-dryrun-a@1793342618"
+  },
+  "dr-inject": {
+   "at": 1793342846.3850417,
+   "session": "mayaz-tpu-dryrun-a@1793342618"
+  },
+  "dr-teacher": {
+   "at": 1793342854.1577227,
+   "session": "mayaz-tpu-dryrun-a@1793342618"
+  }
+ },
+ "shards": {
+  "dr-shard": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11
+  ],
+  "dr-inject": [
+   0,
+   1,
+   2
+  ],
+  "dr-teacher": [
+   0,
+   1
+  ]
+ },
+ "failures": {},
+ "cancelled": [],
+ "chain": 1,
+ "tpu_h_by_week": {
+  "2964": 0.342
+ },
+ "sessions": [
+  {
+   "session": "mayaz-tpu-dryrun-a@1793342618",
+   "uptime_h": 0.17,
+   "reason": "drain",
+   "next": "mayaz-tpu-dryrun-b",
+   "no_requeue": null
+  },
+  {
+   "session": "mayaz-tpu-dryrun-b@1793343251",
+   "uptime_h": 0.172,
+   "reason": "drain",
+   "next": null,
+   "no_requeue": "requeue_max_chain reached"
+  }
+ ]
+}

@@ -1,7 +1,8 @@
 """Stage a CPU-only Kaggle job (kaggle/cpujob/run_cpujob.py): data builds, scans and model scoring that the local
 machine must not run (engineer rule 2026-10-19).
 
-Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay|proxy32 [--models g10-m1-s0,...]
+Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay|proxy32|lenprobe
+           [--models g10-m1-s0,...] [--tier mayaz-32m]
 Jobs:
   yesno        build the yes/no dev set (scripts/build_yesno_dev.py), then in parallel the B11/Q8 overlap scan of the
                current train file (scripts/scan_train_overlap.py, the new set included) and the baseline seeds'
@@ -160,8 +161,24 @@ def proxy32_job(models: list[str]) -> tuple[dict, set[str]]:
     return {**job, "v2_files": ["calib_dev.jsonl", "train_r9_nodrop.jsonl"], "models": {}, "steps": steps}, set()
 
 
+def lenprobe_job(models: list[str]) -> tuple[dict, set[str]]:
+    """32M roadmap §4.1 step 1 (Fable G32-1 G9): the incumbent's seeds at serving lengths 512 / 1,024 / 1,536 on
+    calib-dev, the Gate 1 needle suite and proxy-dev-32 (both halves), one process per seed."""
+    job, kernels = yesno_job(models)
+    rels = ",".join(f"{{MODELS}}/{m}/{TIER}" for m in models)
+    sets = ("calib_dev=data/mayaz_v2_17m/calib_dev.jsonl,needle=data/gate1/suites/needle.jsonl,"
+            "proxy32_A=data/mayaz_v2_32m/proxy_dev_32_A.jsonl,proxy32_B=data/mayaz_v2_32m/proxy_dev_32_B.jsonl")
+    steps = [{"name": "length_probe",
+              "cmd": f"{{PY}} scripts/length_probe.py --release {rels} --sets {sets} --lengths 512,1024,1536 "
+                     f"--workers {len(models)} --out {{WORK}}/length_probe.json"}]
+    links = {f"data/mayaz_v2_32m/proxy_dev_32_{h}.jsonl": f"**/proxy/proxy_dev_32_{h}.jsonl" for h in "AB"}
+    return {**job, "v2_files": ["calib_dev.jsonl"], "raw_files": [], "steps": steps, "links": links,
+            "datasets": ["mayaz-proxy-dev-32"]}, kernels
+
+
 JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job, "needle": needle_job,
-        "pawspair": pawspair_job, "nodrop": nodrop_job, "proxy32": proxy32_job}
+        "pawspair": pawspair_job, "nodrop": nodrop_job, "proxy32": proxy32_job,
+        "lenprobe": lenprobe_job}
 
 
 def main() -> None:
@@ -193,7 +210,7 @@ def main() -> None:
         "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": False, "enable_tpu": False,
         "enable_internet": True,
         "dataset_sources": [f"{gate.USER}/{gate.CODE_DS}", f"{gate.USER}/mayaz-v2-17m-data", f"{gate.USER}/mayaz-v1",
-                            f"{gate.USER}/{CPU_INPUT}"],
+                            f"{gate.USER}/{CPU_INPUT}", *(f"{gate.USER}/{d}" for d in job.get("datasets", []))],
         "competition_sources": [], "kernel_sources": sorted(kernels), "model_sources": []}, indent=1))
     print("staged", k, "| models", list(job["models"]), "| kernels", sorted(kernels))
 

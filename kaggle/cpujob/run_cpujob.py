@@ -62,6 +62,8 @@ def setup():
         link(one(f"{INPUT}/**/raw/{f}"), f"{CODE}/data/raw/{f}")
     link(f"{CODE}/gate1/suites", f"{CODE}/data/gate1/suites")
     link(f"{CODE}/proxy", f"{CODE}/data/proxy_dev")
+    for dst, pat in JOB.get("links", {}).items():  # files from JOB["datasets"], e.g. proxy-dev-32 halves
+        link(one(f"{INPUT}/{pat}"), f"{CODE}/{dst}")
     if os.path.isdir(f"{CODE}/yesno"):
         link(f"{CODE}/yesno", f"{CODE}/data/yesno_dev")
     subprocess.run(f"git clone -q https://github.com/fstandhartinger/jevbench.git {JB} && "

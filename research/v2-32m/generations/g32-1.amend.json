@@ -1,0 +1,50 @@
+{
+ "decided": "2026-10-30",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "tier": "mayaz-32m",
+ "backbone": "jhu-clsp/ettin-encoder-32m",
+ "backbone_revision": "1b8ba06455dd44f80fc9c1ca9e22806157a57379",
+ "export_chunk": [
+  128,
+  1536
+ ],
+ "purpose": "establish the 32M baseline (roadmap \u00a74.2); nothing is promoted against 17M; the 17M best.json (g10-m1) travels into the kernel only as a reference row for the in-kernel ratchet report",
+ "selection_rule": {
+  "screen": "the lr whose 2-seed calib-dev mean is highest; if the top two means are within one seed SE (17M calib-dev seed SD .015 / sqrt 2 = .011), the lower lr (stability prior, F12)",
+  "proxy_dev_32": "not yet built at dispatch; the screen releases are scored on it post hoc on Kaggle CPU and reported, not used for this choice (recorded now, before results)",
+  "jevbench": "Gate 2 anchor and report only; never selects",
+  "confirm": "the chosen lr then runs seeds 2-3 (a separate approved dispatch); its 4-seed mean becomes research/v2-32m/best.json"
+ },
+ "predictions": {
+  "calib_dev_best_lr_mean": {
+   "range": [
+    0.765,
+    0.785
+   ],
+   "expected": 0.775,
+   "basis": "17M g20 recipe mean .7607; V1 32M vs 17M scale steps of +0.5 to +1.5 pt"
+  },
+  "calib_dev_any_lr_above_17m_threshold_762": "yes",
+  "best_lr": "8e-5 expected; 1.2e-4 at risk of PAWS hedging seeds (17M F12 at lr >= 2e-4 scaled)",
+  "gate1_injection_collapses_over_40": "at most 1 of the 6 runs",
+  "jevbench_report_only": {
+   "range": [
+    0.43,
+    0.48
+   ]
+  },
+  "rss_jevbench_path_mb": "<= 360 (chunked fp32 export; Phase 0 bench peak 319.5 MB at 1,536 tokens)"
+ },
+ "refuting_pattern": "every lr's calib-dev mean <= .762, i.e. no scale gain over the 17M ceiling: the ceiling is recipe/data-bound, not capacity-bound",
+ "next_step_partition": [
+  "(a) best lr mean >= .765: confirm it with seeds 2-3 (4-seed baseline), then the loop (\u00a74.1) designs Generation 2",
+  "(b) best lr mean in (.762, .765): confirm with seeds 2-3 as well; the 4-seed mean decides between (a) and (c)",
+  "(c) refuting pattern: no confirm run; Fable audit; the loop reads the failing calib-dev families before any data change",
+  "(d) any lr arm with 2 of 2 seeds collapsed on injection or PAWS hedging: that lr is excluded regardless of calib-dev"
+ ],
+ "budget": {
+  "runs": 6,
+  "estimate_session_h": "2.5-3.5 on 2xT4 (32M about 2.0-2.5x the 17M's ~18 min per run, 3 rounds of 2)"
+ }
+}

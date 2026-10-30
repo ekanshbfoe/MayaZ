@@ -1,0 +1,206 @@
+[
+ {
+  "head_seed": 0,
+  "train_file": "train_r9_nodrop.jsonl",
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "targets": [],
+  "judge": true,
+  "cid": "g32-1-lr5e5-s0",
+  "seed": 0,
+  "train": {
+   "lr_encoder": 5e-05,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "recipe": "lr5e5",
+  "arm": {
+   "recipe": "lr5e5",
+   "seed": 0,
+   "screen": true
+  },
+  "note": "32M Generation 1 (engineer approval 2026-10-30; doc/V2_32M_ROADMAP.md \u00a74.2): the 17M champion recipe g20-nodrop transplanted unchanged to ettin-encoder-32m (revision 1b8ba064) - train_r9_nodrop (57,388 items, under the 100k 32M cap), 6 epochs, the g20 auxiliary terms, 512 positions head-only, head_seed 0 - with a 2-seed lr screen (screen arms, never promotable); releases exported with chunked attention (q_chunk 128, l_max 1,536)"
+ },
+ {
+  "head_seed": 0,
+  "train_file": "train_r9_nodrop.jsonl",
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "targets": [],
+  "judge": true,
+  "cid": "g32-1-lr5e5-s1",
+  "seed": 1,
+  "train": {
+   "lr_encoder": 5e-05,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "recipe": "lr5e5",
+  "arm": {
+   "recipe": "lr5e5",
+   "seed": 1,
+   "screen": true
+  },
+  "note": "32M Generation 1 (engineer approval 2026-10-30; doc/V2_32M_ROADMAP.md \u00a74.2): the 17M champion recipe g20-nodrop transplanted unchanged to ettin-encoder-32m (revision 1b8ba064) - train_r9_nodrop (57,388 items, under the 100k 32M cap), 6 epochs, the g20 auxiliary terms, 512 positions head-only, head_seed 0 - with a 2-seed lr screen (screen arms, never promotable); releases exported with chunked attention (q_chunk 128, l_max 1,536)"
+ },
+ {
+  "head_seed": 0,
+  "train_file": "train_r9_nodrop.jsonl",
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "targets": [],
+  "judge": true,
+  "cid": "g32-1-lr8e5-s0",
+  "seed": 0,
+  "train": {
+   "lr_encoder": 8e-05,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "recipe": "lr8e5",
+  "arm": {
+   "recipe": "lr8e5",
+   "seed": 0,
+   "screen": true
+  },
+  "note": "32M Generation 1 (engineer approval 2026-10-30; doc/V2_32M_ROADMAP.md \u00a74.2): the 17M champion recipe g20-nodrop transplanted unchanged to ettin-encoder-32m (revision 1b8ba064) - train_r9_nodrop (57,388 items, under the 100k 32M cap), 6 epochs, the g20 auxiliary terms, 512 positions head-only, head_seed 0 - with a 2-seed lr screen (screen arms, never promotable); releases exported with chunked attention (q_chunk 128, l_max 1,536)"
+ },
+ {
+  "head_seed": 0,
+  "train_file": "train_r9_nodrop.jsonl",
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "targets": [],
+  "judge": true,
+  "cid": "g32-1-lr8e5-s1",
+  "seed": 1,
+  "train": {
+   "lr_encoder": 8e-05,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "recipe": "lr8e5",
+  "arm": {
+   "recipe": "lr8e5",
+   "seed": 1,
+   "screen": true
+  },
+  "note": "32M Generation 1 (engineer approval 2026-10-30; doc/V2_32M_ROADMAP.md \u00a74.2): the 17M champion recipe g20-nodrop transplanted unchanged to ettin-encoder-32m (revision 1b8ba064) - train_r9_nodrop (57,388 items, under the 100k 32M cap), 6 epochs, the g20 auxiliary terms, 512 positions head-only, head_seed 0 - with a 2-seed lr screen (screen arms, never promotable); releases exported with chunked attention (q_chunk 128, l_max 1,536)"
+ },
+ {
+  "head_seed": 0,
+  "train_file": "train_r9_nodrop.jsonl",
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "targets": [],
+  "judge": true,
+  "cid": "g32-1-lr12e5-s0",
+  "seed": 0,
+  "train": {
+   "lr_encoder": 0.00012,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "recipe": "lr12e5",
+  "arm": {
+   "recipe": "lr12e5",
+   "seed": 0,
+   "screen": true
+  },
+  "note": "32M Generation 1 (engineer approval 2026-10-30; doc/V2_32M_ROADMAP.md \u00a74.2): the 17M champion recipe g20-nodrop transplanted unchanged to ettin-encoder-32m (revision 1b8ba064) - train_r9_nodrop (57,388 items, under the 100k 32M cap), 6 epochs, the g20 auxiliary terms, 512 positions head-only, head_seed 0 - with a 2-seed lr screen (screen arms, never promotable); releases exported with chunked attention (q_chunk 128, l_max 1,536)"
+ },
+ {
+  "head_seed": 0,
+  "train_file": "train_r9_nodrop.jsonl",
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "targets": [],
+  "judge": true,
+  "cid": "g32-1-lr12e5-s1",
+  "seed": 1,
+  "train": {
+   "lr_encoder": 0.00012,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "recipe": "lr12e5",
+  "arm": {
+   "recipe": "lr12e5",
+   "seed": 1,
+   "screen": true
+  },
+  "note": "32M Generation 1 (engineer approval 2026-10-30; doc/V2_32M_ROADMAP.md \u00a74.2): the 17M champion recipe g20-nodrop transplanted unchanged to ettin-encoder-32m (revision 1b8ba064) - train_r9_nodrop (57,388 items, under the 100k 32M cap), 6 epochs, the g20 auxiliary terms, 512 positions head-only, head_seed 0 - with a 2-seed lr screen (screen arms, never promotable); releases exported with chunked attention (q_chunk 128, l_max 1,536)"
+ }
+]

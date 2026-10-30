@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import gc
 import json
+import os
 import shutil
 import time
 import traceback
@@ -41,7 +42,10 @@ from mayaz.train.evaluate import evaluate, predict
 from mayaz.train.loop import TrainConfig, save_checkpoint, train
 from mayaz.train.probe import probe_metrics, trace_blocks
 
-TIER = "mayaz-17m"
+TIER = os.environ.get("MAYAZ_TIER", "mayaz-17m")  # the release folder name, e.g. mayaz-32m (32M roadmap)
+# 32M roadmap Phase 0.1: "q_chunk,l_max" exports the chunked-attention graph (equal logits, no [L, L] tensor)
+EXPORT_CHUNK = tuple(int(x) for x in os.environ["MAYAZ_EXPORT_CHUNK"].split(",")) \
+    if os.environ.get("MAYAZ_EXPORT_CHUNK") else None
 PARITY_N = 200
 
 
@@ -58,11 +62,12 @@ def build_model(c: dict, backbone: str):
     return model
 
 
-ITEM_CAP = 50_000  # doc/rules/v2.md §1
+ITEM_CAPS = {"mayaz-17m": 50_000, "mayaz-32m": 100_000, "mayaz-68m": 170_000}  # doc/rules/v2.md §1
+ITEM_CAP = ITEM_CAPS[TIER]
 
 
 def item_cap(c: dict) -> int:
-    """The 17M item cap for one candidate: ITEM_CAP unless the candidate carries a dated engineer override
+    """The tier's item cap for one candidate: ITEM_CAP unless the candidate carries a dated engineer override
     ("cap_override": {"max_items", "decided", "by": "engineer"}; g14, 2026-10-19)."""
     o = c.get("cap_override")
     if not o:
@@ -112,7 +117,7 @@ def run_one(c: dict, train_items: list[dict], dev_items: list[dict], backbone: s
     if c.get("train_file"):  # a data variant inside --data (same cap, same overlap checks)
         train_items = load_items(Path(c["data_dir"]) / c["train_file"])
         if len(train_items) > item_cap(c):
-            raise ValueError(f"{c['train_file']}: {len(train_items)} items exceed the 17M cap ({item_cap(c)})")
+            raise ValueError(f"{c['train_file']}: {len(train_items)} items exceed the {TIER} cap ({item_cap(c)})")
     check_trainable(train_items)  # P10: the licence gate holds for every training path, not only the builder
     fp16 = tcfg.fp16 and device.startswith("cuda")
     log = lambda m: print(f"[{cid}] {m}", flush=True)  # noqa: E731
@@ -140,7 +145,7 @@ def run_one(c: dict, train_items: list[dict], dev_items: list[dict], backbone: s
     rel.mkdir(exist_ok=True)
     sample = next(it for it in dev_items if len(it["options"]) >= 3)
     model = model.cpu().float().eval()
-    export_onnx(model, rel / "mayaz_fp32.onnx", sample)
+    export_onnx(model, rel / "mayaz_fp32.onnx", sample, chunk=EXPORT_CHUNK)
     sess = Session(rel / "mayaz_fp32.onnx", threads=2)
     agree, dmax = 0, 0.0
     with torch.no_grad():
@@ -192,7 +197,7 @@ def main() -> None:
     train_items = load_items(data / "train.jsonl") if any(not c.get("train_file") for c in cands) else []
     dev_items = load_items(data / "calib_dev.jsonl")
     if len(train_items) > ITEM_CAP:
-        raise SystemExit(f"{len(train_items)} train items exceed the 17M cap (doc/rules/v2.md §1)")
+        raise SystemExit(f"{len(train_items)} train items exceed the {TIER} cap (doc/rules/v2.md §1)")
     results = []
     for c in cands[:1] if a.smoke else cands:
         c = {**c, "data_dir": str(data)}

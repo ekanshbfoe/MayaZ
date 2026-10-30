@@ -31,7 +31,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 RSS_MB = 400.0  # deployment memory budget (same value as scripts/ratchet.py)
-R = ROOT / "research/v2-17m"
+R = ROOT / os.environ.get("MAYAZ_RESEARCH", "research/v2-17m")  # research/v2-32m for the 32M phase
+TIER = os.environ.get("MAYAZ_TIER", "mayaz-17m")
 
 
 def ratchet(cid: str, targets: list[str], best: dict, cand_preds: Path, cand_jev: Path, floor: Path | None,
@@ -164,14 +165,14 @@ def archive_failure(cid: str, tr: Path, ts: str, ratchet_json: Path | None = Non
         shutil.copy(src / "ckpt.pt", dst / "ckpt.pt")
     else:
         missing.append("ckpt.pt")
-    if (src / "mayaz-17m").exists():  # release files; the ONNX only when it is a real model
-        shutil.copytree(src / "mayaz-17m", dst / "mayaz-17m", dirs_exist_ok=True,
+    if (src / TIER).exists():  # release files; the ONNX only when it is a real model
+        shutil.copytree(src / TIER, dst / TIER, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("*.onnx"))
-        onnx_src = src / "mayaz-17m/mayaz_fp32.onnx"
+        onnx_src = src / f"{TIER}/mayaz_fp32.onnx"
         if valid_weight(onnx_src):
-            shutil.copy(onnx_src, dst / "mayaz-17m/mayaz_fp32.onnx")
+            shutil.copy(onnx_src, dst / f"{TIER}/mayaz_fp32.onnx")
         else:
-            missing.append("mayaz-17m/mayaz_fp32.onnx")
+            missing.append(f"{TIER}/mayaz_fp32.onnx")
     if missing:
         (dst / "WEIGHTS_PENDING").write_text("\n".join(missing) + "\n")
     r = ratchet_json or ROOT / f"doc/runs/ratchet_{cid}.json"
@@ -769,12 +770,12 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
         rid = rname if rname.startswith(f"{a.gen}-") else f"{a.gen}-{rname}"
         # P11: a run without Gate 1 predictions or a complete JevBench run is dropped from its recipe, not fatal
         dropped = [g["cid"] for g in runs
-                   if not (gr / f"gate1/{g['cid']}/preds_mayaz-17m_s0.jsonl").exists()
-                   or not (gr / f"jevbench/{g['cid']}/mayaz-17m-C/results.jsonl").exists()]
+                   if not (gr / f"gate1/{g['cid']}/preds_{TIER}_s0.jsonl").exists()
+                   or not (gr / f"jevbench/{g['cid']}/{TIER}-C/results.jsonl").exists()]
         runs = [g for g in runs if g["cid"] not in dropped]
         cids = [g["cid"] for g in runs]
-        preds = [gr / f"gate1/{c}/preds_mayaz-17m_s0.jsonl" for c in cids]
-        jevs = [gr / f"jevbench/{c}/mayaz-17m-C" for c in cids]
+        preds = [gr / f"gate1/{c}/preds_{TIER}_s0.jsonl" for c in cids]
+        jevs = [gr / f"jevbench/{c}/{TIER}-C" for c in cids]
         calib = [(g.get("calib_dev") or {}).get("accuracy") for g in runs]
         proxy = [selection_a(gr / f"proxy/{c}.json", pitems, exclude) for c in cids]
         run_correct = [json.loads(p.read_text()).get("correct") if p.exists() else None
@@ -925,8 +926,8 @@ def main() -> None:
     for g in gen:
         cid = g["cid"]
         targets = g.get("cand", {}).get("targets") or []
-        preds = gr / f"gate1/{cid}/preds_mayaz-17m_s0.jsonl"
-        jev = gr / f"jevbench/{cid}/mayaz-17m-C"
+        preds = gr / f"gate1/{cid}/preds_{TIER}_s0.jsonl"
+        jev = gr / f"jevbench/{cid}/{TIER}-C"
         bench = None
         if g.get("status") != "ok" or not preds.exists() or not targets:
             verdict = "NOT_JUDGED" if g.get("status") == "ok" and not targets else "FAIL"
@@ -974,8 +975,8 @@ def main() -> None:
                     "gen": a.gen}
         # baseline for the next generation: every run of the promoted recipe (same data, training, render; any seed)
         rk = {g["cid"]: recipe_key(g.get("cand", {})) for g in gen}
-        seeds = [{"id": g["cid"], "gate1_preds": str(gr / f"gate1/{g['cid']}/preds_mayaz-17m_s0.jsonl"),
-                  "jev_run": str(gr / f"jevbench/{g['cid']}/mayaz-17m-C"),
+        seeds = [{"id": g["cid"], "gate1_preds": str(gr / f"gate1/{g['cid']}/preds_{TIER}_s0.jsonl"),
+                  "jev_run": str(gr / f"jevbench/{g['cid']}/{TIER}-C"),
                   "calib_dev_acc": (g.get("calib_dev") or {}).get("accuracy")}
                  for g in gen if g.get("status") == "ok" and rk[g["cid"]] == rk[promoted["cid"]]]
         new_best["seeds"] = seeds

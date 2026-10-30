@@ -66,6 +66,10 @@ def main() -> None:
     ap.add_argument("--floor", default=str(ROOT / "research/v2-17m/noise_floor.json"))
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--no-jevbench", action="store_true")
+    ap.add_argument("--tier", default="mayaz-17m", help="release folder / evaluator tier, e.g. mayaz-32m")
+    ap.add_argument("--backbone", default=None, help="HF id; default the 17M backbone of scripts/kaggle_stage_train")
+    ap.add_argument("--backbone-revision", default=None)
+    ap.add_argument("--export-chunk", default="", help="q_chunk,l_max: export the chunked-attention graph")
     a = ap.parse_args()
     code = ROOT / "data/kaggle/v2_code"
     gate.build_code(code)
@@ -97,7 +101,9 @@ def main() -> None:
             raise SystemExit(f"recipe {c['recipe']!r} names more than one config")
     if by_recipe and len(best.get("seeds") or []) < 2:
         raise SystemExit("recipe candidates need best.json 'seeds' (>= 2 baseline runs) for the in-kernel ratchet")
-    job = {"backbone": train.BACKBONE, "backbone_revision": train.BACKBONE_REVISION, "by_recipe": by_recipe,
+    job = {"backbone": a.backbone or train.BACKBONE,
+           "backbone_revision": a.backbone_revision if a.backbone else train.BACKBONE_REVISION, "by_recipe": by_recipe,
+           "tier": a.tier, "export_chunk": a.export_chunk,
            "cands": cands, "best_id": best["id"], "pip": gate.PIP, "limit": a.limit,
            "jevbench": not a.no_jevbench, "jevbench_sha": gate.JEVBENCH_SHA}
     k = ROOT / f"data/kaggle/v2gen_{a.gen}"

@@ -65,9 +65,11 @@ def one(pattern):
 src = os.path.dirname(os.path.dirname(one(f"{INPUT}/**/scripts/run_v2_candidates.py")))
 shutil.copytree(src, CODE, dirs_exist_ok=True)
 data = os.path.dirname(one(f"{INPUT}/**/v2_17m_report.json"))
+TIER = JOB.get("tier", "mayaz-17m")  # 32M roadmap: the release folder / evaluator tier of this generation
 gate1 = f"{CODE}/gate1"
 best = f"{CODE}/best"
-env = {**os.environ, "PYTHONPATH": f"{CODE}/src:{CODE}/server:{CODE}", "PYTHONDONTWRITEBYTECODE": "1"}
+env = {**os.environ, "PYTHONPATH": f"{CODE}/src:{CODE}/server:{CODE}", "PYTHONDONTWRITEBYTECODE": "1",
+       "MAYAZ_TIER": TIER, "MAYAZ_EXPORT_CHUNK": JOB.get("export_chunk", "")}
 genv = {**env, "OMP_NUM_THREADS": "1"}  # evaluators: one ONNX Runtime thread per worker, as in the gate kernel
 os.makedirs(WORK, exist_ok=True)
 pre = f"{WORK}/preflight.log"
@@ -125,28 +127,28 @@ def gate(cid, cand, workers):
     lf = f"{WORK}/gate_{cid}.log"
     t = time.time()
     to = f"timeout {JOB.get('eval_timeout_s', 1800)}"  # a hung evaluator must not hold the GPU session open
-    rc = sh(f"{to} {PY} {CODE}/scripts/v2diag_evaluate.py --items {gate1} --release {rel} --tiers mayaz-17m "
+    rc = sh(f"{to} {PY} {CODE}/scripts/v2diag_evaluate.py --items {gate1} --release {rel} --tiers {TIER} "
             f"--workers {workers} --limit {JOB.get('limit', 0)} --out {WORK}/gate1/{cid}", lf, genv, check=False)
     if JOB.get("jevbench") and not rc:
-        rc = sh(f"{to} {PY} {CODE}/scripts/jevbench_run.py --tier mayaz-17m --setting C --release {rel} "
+        rc = sh(f"{to} {PY} {CODE}/scripts/jevbench_run.py --tier {TIER} --setting C --release {rel} "
                 f"--jevbench {JB} --out-root {WORK}/jevbench/{cid}", lf, genv, check=False)
         # thousands of per-item raw files make the output download slow; one archive per candidate instead
         for raw in glob.glob(f"{WORK}/jevbench/{cid}/*/raw"):
             sh(f"tar czf {raw}.tgz -C {os.path.dirname(raw)} raw && rm -rf {raw}", lf, check=False)
     if not rc:  # Fable Q1: proxy dev score (selection = half A); the judge refuses to promote a recipe without it
-        sh(f"{to} {PY} {CODE}/scripts/proxy_eval.py --proxy {CODE}/proxy --release {rel}/mayaz-17m "
+        sh(f"{to} {PY} {CODE}/scripts/proxy_eval.py --proxy {CODE}/proxy --release {rel}/{TIER} "
            f"--out {WORK}/proxy --threads 1 --max-temp 1000", lf, genv, check=False)
         if os.path.exists(f"{CODE}/yesno/yesno_dev_A.jsonl"):  # the yes/no dev set (contrast metric from Gen C)
             sh(f"{to} {PY} {CODE}/scripts/proxy_eval.py --proxy {CODE}/yesno --prefix yesno_dev "
-               f"--release {rel}/mayaz-17m --out {WORK}/yesno --threads 1 --max-temp 1000", lf, genv, check=False)
-    preds = f"{WORK}/gate1/{cid}/preds_mayaz-17m_s0.jsonl"
+               f"--release {rel}/{TIER} --out {WORK}/yesno --threads 1 --max-temp 1000", lf, genv, check=False)
+    preds = f"{WORK}/gate1/{cid}/preds_{TIER}_s0.jsonl"
     if not rc and cand.get("targets") and not JOB.get("by_recipe") and os.path.exists(f"{best}/gate1_preds.jsonl"):
         os.makedirs(f"{WORK}/ratchet", exist_ok=True)
         cmd = (f"cd {CODE} && {to} {PY} scripts/ratchet.py --id {cid} --target {','.join(cand['targets'])} "
                f"--gate1 {gate1} --a-gate1 {best}/gate1_preds.jsonl --b-gate1 {preds} "
                f"--noise-floor {best}/noise_floor.json --out {WORK}/ratchet/{cid}.json")
         if JOB.get("jevbench"):
-            cmd += f" --a-jev {best}/jev --b-jev {WORK}/jevbench/{cid}/mayaz-17m-C"
+            cmd += f" --a-jev {best}/jev --b-jev {WORK}/jevbench/{cid}/{TIER}-C"
         sh(cmd, lf, env, check=False)  # exit 1/2 = FAIL/PENDING verdicts, not errors
         r = f"{WORK}/ratchet/{cid}.json"
         if os.path.exists(r):
@@ -221,7 +223,7 @@ def recipe_ratchets() -> None:
     JevBench anchor (best/anchor/*), same immutable scripts/ratchet.py; ratchet/<recipe>.json carries "against"."""
     groups = {}
     for c in JOB["cands"]:
-        if os.path.exists(f"{WORK}/gate1/{c['cid']}/preds_mayaz-17m_s0.jsonl") and c.get("targets"):
+        if os.path.exists(f"{WORK}/gate1/{c['cid']}/preds_{TIER}_s0.jsonl") and c.get("targets"):
             groups.setdefault(c["recipe"], []).append(c)
     seeds = sorted(glob.glob(f"{best}/seeds/*/"))
     anchor = sorted(glob.glob(f"{best}/anchor/*/jev"))
@@ -232,12 +234,12 @@ def recipe_ratchets() -> None:
             continue
         t = time.time()
         a_preds = ",".join(f"{sd}gate1_preds.jsonl" for sd in seeds)
-        b_preds = ",".join(f"{WORK}/gate1/{c['cid']}/preds_mayaz-17m_s0.jsonl" for c in cs)
+        b_preds = ",".join(f"{WORK}/gate1/{c['cid']}/preds_{TIER}_s0.jsonl" for c in cs)
         cmd = (f"cd {CODE} && {to} {PY} scripts/ratchet.py --id {name} --target {','.join(cs[0]['targets'])} "
                f"--gate1 {gate1} --a-gate1 {a_preds} --b-gate1 {b_preds} --out {WORK}/ratchet/{name}.json")
         if JOB.get("jevbench"):
             a_jev = ",".join(f"{sd}jev" for sd in seeds)
-            b_jev = ",".join(f"{WORK}/jevbench/{c['cid']}/mayaz-17m-C" for c in cs)
+            b_jev = ",".join(f"{WORK}/jevbench/{c['cid']}/{TIER}-C" for c in cs)
             cmd += f" --a-jev {a_jev} --b-jev {b_jev}"
             if anchor:
                 cmd += f" --jev-anchor {','.join(anchor)}"

@@ -35,6 +35,7 @@ PROFILES = {
 # every protected item file present locally; ids are hashed as "<id>" exactly as items carry them
 PROTECTED_GLOBS = ("data/gate1/suites/*.jsonl", "data/mayaz_v2/calib_dev.jsonl", "data/mayaz_v2/calib_holdout.jsonl",
                    "data/mayaz_v1/calib_holdout.jsonl", "data/mayaz_v2_17m/calib_*.jsonl", "data/proxy_dev/*.jsonl",
+                   "data/mayaz_v1/test.jsonl", "data/mayaz_v2/test.jsonl",
                    "data/yesno_dev/*.jsonl", "data/mayaz_v2_32m/holdout_32*.jsonl",
                    "data/mayaz_v2_32m/proxy_dev_32*.jsonl")
 

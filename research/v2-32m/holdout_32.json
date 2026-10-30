@@ -1,0 +1,22 @@
+{
+ "id": "holdout-32",
+ "decided": "2026-10-30",
+ "by": "engineer",
+ "source": "data/mayaz_v2/test.jsonl (the V1 internal test split; byte copy)",
+ "sha256": "354d47cb4fea2060974c4ab819327fc8a1fcf824df0ba3fbfd1838645bea98ac",
+ "n": 2485,
+ "types": {
+  "noul": 466,
+  "score": 308,
+  "choice": 1711
+ },
+ "buckets": {
+  "2": 948,
+  "3-5": 883,
+  "6-20": 400,
+  "21+": 254
+ },
+ "history": "read once per tier at V1 (K3, 2026-10-12); never scored by any V2 model; excluded from every V2 training build",
+ "rule": "sealed: read exactly once, at the 32M freeze (roadmap \u00a76.5); never used for selection",
+ "copy_in_gitignored_data": "data/mayaz_v2_32m/holdout_32.jsonl"
+}

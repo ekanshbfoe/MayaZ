@@ -118,7 +118,8 @@ def successor(slug: str, slugs: list[str]) -> str:
 
 def lease_free(status: dict | None, now: float, me: str, lease_s: float) -> bool:
     """Another session holds the lease while its heartbeat is younger than lease_s and it has not drained."""
-    if not status or status.get("session") == me or status.get("state") in ("drained", "stopped", "failed"):
+    if not status or status.get("session") == me or status.get("state") in ("drained", "stopped", "failed",
+                                                                                     "aborted_no_tpu"):
         return True
     return now - float(status.get("heartbeat_unix", 0)) > lease_s
 

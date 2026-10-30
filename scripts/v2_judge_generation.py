@@ -19,6 +19,7 @@ results.tsv rows; the caller commits (PASS rows, FAIL rows with the "FAIL:" pref
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import shutil
@@ -31,8 +32,12 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 RSS_MB = 400.0  # deployment memory budget (same value as scripts/ratchet.py)
-R = ROOT / os.environ.get("MAYAZ_RESEARCH", "research/v2-17m")  # research/v2-32m for the 32M phase
 TIER = os.environ.get("MAYAZ_TIER", "mayaz-17m")
+_tspec = importlib.util.spec_from_file_location("mayaz_tiers", ROOT / "src/mayaz/tiers.py")
+tiers = importlib.util.module_from_spec(_tspec)
+_tspec.loader.exec_module(tiers)
+R = ROOT / os.environ.get("MAYAZ_RESEARCH", tiers.research_dir(TIER))  # Fable G32-1 G7: follows the tier
+DATA_DIR = ROOT / os.environ.get("MAYAZ_DATA_DIR", tiers.DATA_DIR)
 
 
 def ratchet(cid: str, targets: list[str], best: dict, cand_preds: Path, cand_jev: Path, floor: Path | None,
@@ -331,7 +336,9 @@ BASE_SOURCES = ("massive", "clinc150", "boolq", "amazon_reviews")
 
 def train_report(train_file: str) -> dict:
     """The data report of a training file (data/mayaz_v2_17m/report_<stem>.json): blocks and sha256 (Fable B12)."""
-    p = ROOT / "data/mayaz_v2_17m" / f"report_{Path(train_file).stem}.json"
+    p = DATA_DIR / f"report_{Path(train_file).stem}.json"
+    if train_file and not p.exists() and TIER != "mayaz-17m":  # Fable G32-1 G7: no silent null sha at 32M
+        raise SystemExit(f"no data report {p}")
     d = json.loads(p.read_text()) if p.exists() else {}
     sha = d.get("sha256")
     return {"file": train_file, "blocks": sorted(d.get("by_block") or {}),
@@ -913,6 +920,7 @@ def main() -> None:
     a = ap.parse_args()
     tr, gr = Path(a.train_run), Path(a.gate_run)
     best = json.loads(Path(a.best).read_text())
+    tiers.check_best_tier(best, TIER)
     gen = json.loads((tr / "gen/generation.json").read_text())
     ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     a.amendment = json.loads(Path(a.amend).read_text()) if a.amend else None

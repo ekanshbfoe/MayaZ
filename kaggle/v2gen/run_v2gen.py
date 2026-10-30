@@ -64,7 +64,7 @@ def one(pattern):
 
 src = os.path.dirname(os.path.dirname(one(f"{INPUT}/**/scripts/run_v2_candidates.py")))
 shutil.copytree(src, CODE, dirs_exist_ok=True)
-data = os.path.dirname(one(f"{INPUT}/**/v2_17m_report.json"))
+data = os.path.dirname(one(f"{INPUT}/**/{JOB.get('data_marker', 'v2_17m_report.json')}"))
 TIER = JOB.get("tier", "mayaz-17m")  # 32M roadmap: the release folder / evaluator tier of this generation
 gate1 = f"{CODE}/gate1"
 best = f"{CODE}/best"

@@ -47,6 +47,7 @@ gen = _load("kaggle_stage_v2gen")
 gate = gen.gate
 CPU_INPUT = "mayaz-v2-cpu-input"
 TRAIN = "train_r6_kd.jsonl"  # what g14 and Gen C train on
+TIER = "mayaz-17m"  # set from --tier in main()
 
 
 def build_cpu_input(out: Path) -> None:
@@ -63,18 +64,28 @@ def build_cpu_input(out: Path) -> None:
          "isPrivate": True}))
 
 
+def model_kernel(m: str) -> tuple[str, str]:
+    """'<gen>/<cid>' names the generation kernel explicitly (g32-1c/g32-1-lr12e5-s2); a bare 17M cid implies it."""
+    if "/" in m:
+        g, cid = m.split("/", 1)
+        return cid, f"{gate.USER}/mayaz-v2-gen-{g}"
+    g = re.fullmatch(r"(g\d+)-.+", m)
+    if not g or TIER != "mayaz-17m":
+        raise SystemExit(f"model id {m!r}: use <gen>/<cid> (required above 17M)")
+    return m, f"{gate.USER}/mayaz-v2-gen-{g[1]}"
+
+
 def yesno_job(models: list[str]) -> tuple[dict, set[str]]:
     kernels, pats = set(), {}
-    for m in models:
-        g = re.fullmatch(r"(g\d+)-.+", m)
-        if not g:
-            raise SystemExit(f"model id {m!r} is not <gen>-<recipe>-s<seed>")
-        kernels.add(f"{gate.USER}/mayaz-v2-gen-{g[1]}")
-        pats[m] = f"**/gen/cands/{m}/mayaz-17m/mayaz_fp32.onnx"
+    for i, m in enumerate(models):
+        m, kid = model_kernel(m)
+        models[i] = m
+        kernels.add(kid)
+        pats[m] = f"**/gen/cands/{m}/{TIER}/mayaz_fp32.onnx"
     workers = [models[i::3] for i in range(3)]
     score = [{"name": f"yesno_score_w{i}",
               "cmd": "{PY} scripts/proxy_eval.py --proxy {WORK}/yesno_dev --prefix yesno_dev --release "
-                     + ",".join(f"{{MODELS}}/{m}/mayaz-17m" for m in part)
+                     + ",".join(f"{{MODELS}}/{m}/{TIER}" for m in part)
                      + " --out {WORK}/yesno_scores --threads 1 --max-temp 1000"}
              for i, part in enumerate(workers) if part]
     steps = [{"name": "build_yesno_dev",
@@ -99,7 +110,7 @@ def score_job(models: list[str]) -> tuple[dict, set[str]]:
 
 def replay_job(models: list[str]) -> tuple[dict, set[str]]:
     job, kernels = yesno_job(models)
-    rels = ",".join(f"{{MODELS}}/{m}/mayaz-17m" for m in models)
+    rels = ",".join(f"{{MODELS}}/{m}/{TIER}" for m in models)
     steps = [{"name": "replay_server",
               "cmd": f"{{PY}} scripts/replay_server.py --release {rels} --pool data/mayaz_v2_17m/{TRAIN} "
                      "--out {WORK}/replay/replay.json"}]
@@ -157,13 +168,17 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--job", choices=sorted(JOBS), required=True)
     ap.add_argument("--models", default="g10-m1-s0,g10-m1-s1,g10-m1-s2,g10-m1-s3")
+    ap.add_argument("--tier", default="mayaz-17m", help="release folder of --models, e.g. mayaz-32m (Fable G32-1 G6)")
     a = ap.parse_args()
+    global TIER
+    TIER = a.tier
     code = ROOT / "data/kaggle/v2_code"
     gate.build_code(code)
-    gen.stage_best(code, json.loads((ROOT / "research/v2-17m/best.json").read_text()),
-                   ROOT / "research/v2-17m/noise_floor.json")
+    res = ROOT / gen.tiers.research_dir(a.tier)
+    gen.stage_best(code, json.loads((res / "best.json").read_text()), res / "noise_floor.json", a.tier)
     build_cpu_input(ROOT / "data/kaggle/v2_cpu_input")
     job, kernels = JOBS[a.job](a.models.split(","))
+    job["tier"] = a.tier  # run_cpujob.py links <cid>/<tier>/ release folders
     k = ROOT / f"data/kaggle/cpujob_{a.job}"
     if k.exists():
         shutil.rmtree(k)

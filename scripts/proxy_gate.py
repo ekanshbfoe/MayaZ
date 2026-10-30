@@ -2,6 +2,10 @@
 JevBench (reported, not gated).
 
 Usage: python scripts/proxy_gate.py [--scores runs/proxy_scores] [--proxy data/proxy_dev] [--out doc/runs/gate_0.4.json]
+           [--prefix proxy_dev] [--candidates 'research/v2-32m/generations/g32-*.json']
+proxy-dev-32 (32M roadmap D1): --proxy data/mayaz_v2_32m --prefix proxy_dev_32 --candidates as above; the 32M
+generation files (candidate lists, no local generation.json) add their runs, keyed with tier 32m so a 32M recipe never
+pools with a 17M one; JevBench results are read from the run's own tier folder (mayaz-<tier>-C).
 Recipes = runs/v2*_g*/gen/generation.json candidates with an identical (train_file, train, render) config; only
 recipes with >= 2 proxy-scored runs count. Scores are the proxy selection score (mayaz.proxy: yes/no families by
 balanced accuracy, Fable Q2) of the recipe's mean item correctness over its seed runs. Reliability: 200 random item
@@ -28,9 +32,11 @@ V1_JEV = {f"v1-{t}": f"runs/jevbench_kaggle/jevbench/mayaz-{t}-C/results.jsonl" 
 GATE = 0.8
 
 
-def recipe_key(cand: dict) -> str:
-    return json.dumps({"tf": cand.get("train_file"), "tr": cand.get("train", {}), "r": cand.get("render", {})},
-                      sort_keys=True)
+def recipe_key(cand: dict, tier: str | None = None) -> str:
+    key = {"tf": cand.get("train_file"), "tr": cand.get("train", {}), "r": cand.get("render", {})}
+    if tier:
+        key["tier"] = tier
+    return json.dumps(key, sort_keys=True)
 
 
 class Scorer:
@@ -159,8 +165,11 @@ def main() -> None:
     ap.add_argument("--proxy", default="data/proxy_dev")
     ap.add_argument("--out", default="doc/runs/gate_0.4.json")
     ap.add_argument("--n-boot", type=int, default=1000)
+    ap.add_argument("--prefix", default="proxy_dev")
+    ap.add_argument("--candidates", default="", help="glob of 32M generation candidate files (tier 32m)")
     a = ap.parse_args()
-    meta = {it["id"]: it for h in ("A", "B") for it in map(json.loads, open(Path(a.proxy) / f"proxy_dev_{h}.jsonl"))}
+    meta = {it["id"]: it for h in ("A", "B")
+            for it in map(json.loads, open(Path(a.proxy) / f"{a.prefix}_{h}.jsonl"))}
     scores = {p.stem: json.loads(p.read_text()) for p in Path(a.scores).glob("*.json")}
     for name, s in scores.items():
         if set(s["correct"]) != set(meta):
@@ -172,6 +181,14 @@ def main() -> None:
             if g["cid"] in scores:
                 jev = _jev(run / f"jevbench/{g['cid']}/mayaz-17m-C/results.jsonl")
                 recipes.setdefault(recipe_key(g.get("cand", {})), []).append((g["cid"], scores[g["cid"]], jev))
+    for cf in sorted(glob.glob(str(ROOT / a.candidates))) if a.candidates else []:
+        if cf.endswith(".amend.json"):
+            continue
+        for c in json.load(open(cf)):
+            if c["cid"] in scores:
+                jevs = glob.glob(str(ROOT / f"runs/v2gen_*/jevbench/{c['cid']}/mayaz-32m-C/results.jsonl"))
+                jev = _jev(Path(jevs[0])) if jevs else None
+                recipes.setdefault(recipe_key(c, "32m"), []).append((c["cid"], scores[c["cid"]], jev))
     multi = {k: v for k, v in recipes.items() if len(v) >= 2}
     if len(multi) < 3:
         raise SystemExit(f"only {len(multi)} recipes with >= 2 proxy-scored runs; need >= 3 for a correlation")

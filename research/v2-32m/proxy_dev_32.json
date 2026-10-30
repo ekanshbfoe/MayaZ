@@ -1,0 +1,235 @@
+{
+ "label": "MayaZ V2 proxy-dev-32 (aggregates only)",
+ "salt": "mayaz-v2-proxy32-2026-10",
+ "seed": 0,
+ "licences": {
+  "hwu64": "cc-by-4.0 (original release; mirror card has none)",
+  "snips": "unverified (mirror card has none)",
+  "api_bank": "mit",
+  "squad": "cc-by-sa-4.0",
+  "strategyqa": "mit",
+  "ultrafeedback": "mit",
+  "yelp": "Yelp dataset terms (non-commercial; evaluation only)",
+  "rte": "GLUE RTE (research use)",
+  "scitail": "apache-2.0",
+  "2wiki": "apache-2.0"
+ },
+ "revisions": {
+  "hwu64": "0dd289ccdeb185ec065d1ebcf5de1c443cd1620f",
+  "snips": "45f42ebd9641832fd31137317ca5fc5885c86094",
+  "api_bank": "12e8158b7628c168f07e8f31fbbe3445e99f44cf",
+  "squad": "7b6d24c440a36b6815f21b70d25016731768db1f",
+  "strategyqa": "705562638fe1d8ca6bb98c66fc8f94d45fda8c83",
+  "ultrafeedback": "40b436560ca83a8dba36114c22ab3c66e43f6d5e",
+  "yelp": "c1f9ee939b7d05667af864ee1cb066393154bf85",
+  "rte": "bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c",
+  "scitail": "0cc4353235b289165dfde1c7c5d1be983f99ce44",
+  "2wiki": "fe713bfbd1afbca1a65246741a75890405d56a3a"
+ },
+ "families": {
+  "intent": {
+   "jev_family": "intent",
+   "pool": 2476,
+   "kept": 250,
+   "dropped": {
+    "exact_overlap": 22,
+    "near_duplicate": 6
+   },
+   "by_source": {
+    "hwu64": 94,
+    "snips": 156
+   },
+   "gold": null
+  },
+  "routing": {
+   "jev_family": "routing/tool_selection",
+   "pool": 399,
+   "kept": 150,
+   "dropped": {
+    "duplicate_state": 1
+   },
+   "by_source": {
+    "api_bank": 150
+   },
+   "gold": null
+  },
+  "extraction": {
+   "jev_family": "extraction",
+   "pool": 9869,
+   "kept": 200,
+   "dropped": {
+    "exact_overlap": 31,
+    "duplicate_state": 15
+   },
+   "by_source": {
+    "squad": 200
+   },
+   "gold": null
+  },
+  "fact": {
+   "jev_family": "fact",
+   "pool": 687,
+   "kept": 150,
+   "dropped": {},
+   "by_source": {
+    "strategyqa": 150
+   },
+   "gold": {
+    "true": 82,
+    "false": 68
+   }
+  },
+  "adequacy": {
+   "jev_family": "adequacy/judge_hard",
+   "pool": 41782,
+   "kept": 200,
+   "dropped": {},
+   "by_source": {
+    "ultrafeedback": 200
+   },
+   "gold": {
+    "true": 122,
+    "false": 78
+   }
+  },
+  "ordinal": {
+   "jev_family": "ordinal",
+   "pool": 50000,
+   "kept": 150,
+   "dropped": {},
+   "by_source": {
+    "yelp": 150
+   },
+   "gold": null
+  },
+  "nli": {
+   "jev_family": "policy",
+   "pool": 2403,
+   "kept": 250,
+   "dropped": {},
+   "by_source": {
+    "scitail": 226,
+    "rte": 24
+   },
+   "gold": {
+    "not_entailment": 150,
+    "entailment": 100
+   }
+  },
+  "multi_hop_long": {
+   "jev_family": "multi_hop/long_policy",
+   "pool": 6775,
+   "kept": 150,
+   "dropped": {},
+   "by_source": {
+    "2wiki": 150
+   },
+   "gold": null
+  }
+ },
+ "protected": {
+  "exact_files": [
+   "data/gate1/suites/applies.jsonl",
+   "data/gate1/suites/condaqa.jsonl",
+   "data/gate1/suites/injection.jsonl",
+   "data/gate1/suites/needle.jsonl",
+   "data/gate1/suites/noise.jsonl",
+   "data/gate1/suites/ood.jsonl",
+   "data/gate1/suites/order.jsonl",
+   "data/gate1/suites/paws.jsonl",
+   "data/gate1/suites/wide_k.jsonl",
+   "data/mayaz_v1/calib.jsonl",
+   "data/mayaz_v1/calib_dev.jsonl",
+   "data/mayaz_v1/calib_holdout.jsonl",
+   "data/mayaz_v1/eval/aegis.jsonl",
+   "data/mayaz_v1/eval/ag_news.jsonl",
+   "data/mayaz_v1/eval/amazon_reviews.jsonl",
+   "data/mayaz_v1/eval/banking77.jsonl",
+   "data/mayaz_v1/eval/boolq.jsonl",
+   "data/mayaz_v1/eval/clinc150.jsonl",
+   "data/mayaz_v1/eval/dair_emotion.jsonl",
+   "data/mayaz_v1/eval/dbpedia14.jsonl",
+   "data/mayaz_v1/eval/go_emotions.jsonl",
+   "data/mayaz_v1/eval/jailbreak.jsonl",
+   "data/mayaz_v1/eval/massive.jsonl",
+   "data/mayaz_v1/eval/prompt_injections.jsonl",
+   "data/mayaz_v1/eval/snli.jsonl",
+   "data/mayaz_v1/eval/sst5.jsonl",
+   "data/mayaz_v1/eval/typed_decisions.jsonl",
+   "data/mayaz_v1/test.jsonl",
+   "data/mayaz_v1/train.jsonl",
+   "data/mayaz_v2_17m/calib_dev.jsonl",
+   "data/mayaz_v2_17m/train_r9_nodrop.jsonl",
+   "data/proxy_dev/proxy_dev_A.jsonl",
+   "data/proxy_dev/proxy_dev_B.jsonl",
+   "data/yesno_dev/yesno_dev_A.jsonl",
+   "data/yesno_dev/yesno_dev_B.jsonl"
+  ],
+  "near_files": [
+   "data/gate1/suites/applies.jsonl",
+   "data/gate1/suites/condaqa.jsonl",
+   "data/gate1/suites/injection.jsonl",
+   "data/gate1/suites/needle.jsonl",
+   "data/gate1/suites/noise.jsonl",
+   "data/gate1/suites/ood.jsonl",
+   "data/gate1/suites/order.jsonl",
+   "data/gate1/suites/paws.jsonl",
+   "data/gate1/suites/wide_k.jsonl",
+   "data/mayaz_v1/calib.jsonl",
+   "data/mayaz_v1/calib_dev.jsonl",
+   "data/mayaz_v1/calib_holdout.jsonl",
+   "data/mayaz_v1/test.jsonl",
+   "data/mayaz_v2_17m/calib_dev.jsonl",
+   "data/mayaz_v2_17m/train_r9_nodrop.jsonl",
+   "jevbench public"
+  ],
+  "exact_keys": 74240,
+  "near_texts": 76902
+ },
+ "half_A": {
+  "n": 738,
+  "sha256": "8dea178fe84f6449b851bdac55f65700316770ab9e7ab1dfd66f1bec0600601c",
+  "by_family": {
+   "intent": 132,
+   "routing": 82,
+   "extraction": 89,
+   "fact": 68,
+   "adequacy": 98,
+   "ordinal": 74,
+   "nli": 122,
+   "multi_hop_long": 73
+  },
+  "by_type": {
+   "choice": 498,
+   "noul": 166,
+   "score": 74
+  }
+ },
+ "half_B": {
+  "n": 762,
+  "sha256": "6ddc8abf11726a587165709abeb29cba57c2befe89ff772e15d0317310fa3715",
+  "by_family": {
+   "intent": 118,
+   "routing": 68,
+   "extraction": 111,
+   "fact": 82,
+   "adequacy": 102,
+   "ordinal": 76,
+   "nli": 128,
+   "multi_hop_long": 77
+  },
+  "by_type": {
+   "choice": 502,
+   "noul": 184,
+   "score": 76
+  }
+ },
+ "n": 1500,
+ "gaps": [
+  "temporal_numeric",
+  "probability",
+  "tradeoff",
+  "ambiguous",
+  "trap/adversarial"
+ ]
+}

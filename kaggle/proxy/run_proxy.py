@@ -34,7 +34,8 @@ def one(pattern):
 
 
 code = os.path.dirname(os.path.dirname(one("/kaggle/input/**/code/scripts/proxy_eval.py")))
-proxy = os.path.dirname(one("/kaggle/input/**/proxy/proxy_dev_A.jsonl"))
+PREFIX = JOB.get("prefix", "proxy_dev")  # proxy_dev_32: proxy-dev-32 (32M roadmap D1)
+proxy = os.path.dirname(one(f"/kaggle/input/**/proxy/{PREFIX}_A.jsonl"))
 env = {**os.environ, "PYTHONPATH": f"{code}/src", "PYTHONDONTWRITEBYTECODE": "1", "OMP_NUM_THREADS": "1"}
 log("code", code, "| proxy", proxy, "| cpus", os.cpu_count(), "| models", len(JOB["models"]))
 subprocess.run(f"{sys.executable} -m pip install -q " + " ".join(JOB["pip"]), shell=True, check=True, env=env)
@@ -61,7 +62,8 @@ for w in range(JOB["workers"]):
     part = ready[w::JOB["workers"]]
     if part:
         procs.append(subprocess.Popen(
-            [sys.executable, f"{code}/scripts/proxy_eval.py", "--proxy", proxy, "--release", ",".join(part),
+            [sys.executable, f"{code}/scripts/proxy_eval.py", "--proxy", proxy, "--prefix", PREFIX,
+             "--release", ",".join(part),
              "--out", f"{WORK}/proxy_scores", "--threads", "1", "--max-temp", "1000"],
             env=env, stdout=open(f"{WORK}/worker{w}.log", "w"), stderr=subprocess.STDOUT))
 codes = [p.wait() for p in procs]

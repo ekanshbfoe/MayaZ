@@ -25,17 +25,22 @@ DYNAMIC = {"input_ids": {0: "b", 1: "seq"}, "position_ids": {0: "b", 1: "seq"}, 
            "opt_mask": {0: "b", 1: "k"}, "logits": {0: "b", 1: "k"}}
 
 
-def export_onnx(model, path: str | Path, sample_item: dict) -> None:
-    """sample_item: a real item with >= 3 options, so no shape is traced as a constant."""
+def export_onnx(model, path: str | Path, sample_item: dict, chunk: tuple[int, int] | None = None) -> None:
+    """sample_item: a real item with >= 3 options, so no shape is traced as a constant.
+    chunk = (q_chunk, l_max): export the chunked-attention graph (32M roadmap Phase 0.1) instead of dense masks."""
     if len(sample_item["options"]) < 3:
         raise ValueError("trace with at least 3 options")
     model = model.eval().float()
     b = collate([render_item(sample_item, TextEncoder())])
     args = tuple(torch.from_numpy(b[k]) for k in INPUT_NAMES)
-    with torch.no_grad():
-        torch.onnx.export(model, args, str(path), opset_version=OPSET, dynamo=False, input_names=list(INPUT_NAMES),
-                          output_names=["logits"], dynamic_axes=DYNAMIC, do_constant_folding=True,
-                          external_data=False)
+    before, model.attn_chunk = getattr(model, "attn_chunk", None), chunk
+    try:
+        with torch.no_grad():
+            torch.onnx.export(model, args, str(path), opset_version=OPSET, dynamo=False,
+                              input_names=list(INPUT_NAMES), output_names=["logits"], dynamic_axes=DYNAMIC,
+                              do_constant_folding=True, external_data=False)
+    finally:
+        model.attn_chunk = before
     onnx.checker.check_model(onnx.load(str(path)))
 
 

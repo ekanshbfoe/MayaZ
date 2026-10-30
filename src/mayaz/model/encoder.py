@@ -7,8 +7,10 @@ passes both masks: that is what keeps the parallel option layout order-free past
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 import torch
 import torch.nn.functional as F
@@ -72,6 +74,35 @@ def attention_masks(segment_ids: torch.Tensor, position_ids: torch.Tensor, half_
     return allowed[:, None], (allowed & (near | eye))[:, None]
 
 
+class ChunkedMask(NamedTuple):
+    """Export-time stand-in for a dense [B, 1, L, L] mask (32M roadmap Phase 0.1): the attention runs by query
+    chunks and builds each chunk's mask rows from the ids, so no [L, L] tensor exists in the graph."""
+    segment_ids: torch.Tensor
+    position_ids: torch.Tensor
+    half_window: int | None  # None: global layer (segment rule only)
+    q_chunk: int
+    l_max: int  # chunk starts are fixed up to here (constant Slices); the last chunk runs to the end of the row
+
+
+def chunked_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, m: ChunkedMask) -> torch.Tensor:
+    """Exactly softmax(QK^T / sqrt(d) masked as attention_masks) V, for q, k, v [B, H, L, d] (inference only)."""
+    seg, pos = m.segment_ids, m.position_ids
+    sj = seg[:, None, :]
+    idx = torch.arange(seg.shape[1], device=seg.device)
+    starts = list(range(0, m.l_max, m.q_chunk))
+    kt, scale, outs = k.transpose(-1, -2), 1.0 / math.sqrt(q.shape[-1]), []
+    for n, s in enumerate(starts):
+        e = starts[n + 1] if n + 1 < len(starts) else None
+        si = seg[:, s:e, None]
+        eye = idx[s:e, None] == idx[None, :]
+        allowed = ((si >= 0) & (sj >= 0) & ((si == 0) | (sj == 0) | (si == sj))) | eye
+        if m.half_window is not None:
+            allowed = allowed & (((pos[:, s:e, None] - pos[:, None, :]).abs() <= m.half_window) | eye)
+        scores = torch.matmul(q[:, :, s:e], kt) * scale
+        outs.append(torch.matmul(torch.softmax(scores.masked_fill(~allowed[:, None], float("-inf")), -1), v))
+    return torch.cat(outs, dim=2)
+
+
 def rotary(position_ids: torch.Tensor, head_dim: int, theta: float, dtype: torch.dtype
            ) -> tuple[torch.Tensor, torch.Tensor]:
     inv_freq = 1.0 / (theta ** (torch.arange(0, head_dim, 2, device=position_ids.device).float() / head_dim))
@@ -109,8 +140,11 @@ class Attention(nn.Module):
         q, k, v = self.Wqkv(x).view(b, L, 3, self.num_heads, self.head_dim).unbind(dim=2)
         q, k, v = q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2)
         q, k = q * cos + _rotate_half(q) * sin, k * cos + _rotate_half(k) * sin
-        out = F.scaled_dot_product_attention(q, k, v, attn_mask=mask,
-                                             dropout_p=self.dropout if self.training else 0.0)
+        if isinstance(mask, ChunkedMask):
+            out = chunked_attention(q, k, v, mask)
+        else:
+            out = F.scaled_dot_product_attention(q, k, v, attn_mask=mask,
+                                                 dropout_p=self.dropout if self.training else 0.0)
         return self.Wo(out.transpose(1, 2).reshape(b, L, -1))
 
 

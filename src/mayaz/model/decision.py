@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import torch
 from torch import nn
 
-from mayaz.model.encoder import Encoder, EncoderConfig, Layer, attention_masks, rotary
+from mayaz.model.encoder import ChunkedMask, Encoder, EncoderConfig, Layer, attention_masks, rotary
 
 NEG = -1e4
 
@@ -46,13 +46,22 @@ class MayaZ(nn.Module):
         self.proj_q = nn.Linear(2 * d, d)
         self.norm_q = nn.LayerNorm(d, eps=enc_cfg.norm_eps)
         self.bilinear = nn.Parameter(torch.randn(d, d) / math.sqrt(d))
+        self.attn_chunk: tuple[int, int] | None = None  # (q_chunk, l_max): chunked attention, set for export only
         for m in (self.head_layer, self.proj_v, self.proj_q):
             m.apply(Encoder._init)
         nn.init.zeros_(self.proj_v.bias)
         nn.init.zeros_(self.proj_q.bias)
 
     def readout(self, input_ids, position_ids, segment_ids, q_mask, opt_start, opt_end, opt_mask) -> dict:
-        g_mask, l_mask = attention_masks(segment_ids, position_ids, self.enc_cfg.local_window // 2)
+        half = self.enc_cfg.local_window // 2
+        if self.attn_chunk is not None:
+            if self.training:
+                raise RuntimeError("chunked attention is an inference / export path")
+            qc, l_max = self.attn_chunk
+            g_mask = ChunkedMask(segment_ids, position_ids, None, qc, l_max)
+            l_mask = ChunkedMask(segment_ids, position_ids, half, qc, l_max)
+        else:
+            g_mask, l_mask = attention_masks(segment_ids, position_ids, half)
         h = self.encoder(input_ids, position_ids, g_mask, l_mask)
         hd = self.enc_cfg.hidden_size // self.enc_cfg.num_heads
         h = self.head_norm(self.head_layer(h, *rotary(position_ids, hd, self.enc_cfg.global_theta, h.dtype), g_mask))

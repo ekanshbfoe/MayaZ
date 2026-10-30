@@ -1,4 +1,4 @@
-# MayaZ V2 32M roadmap, rev. 3 (draft 2026-10-30, pending engineer approval: nothing is built, queued or dispatched before it)
+# MayaZ V2 32M roadmap, rev. 4 (draft 2026-10-30, pending engineer approval: nothing is built, queued or dispatched before it)
 
 Rev. 2 (engineer corrections 2026-10-30): Laya is removed as a teacher in favour of 14B–32B+ open LLM teachers (§1.2), and the fixed G1–G7 schedule is replaced by the agile one-generation loop (§4).
 
@@ -7,6 +7,11 @@ Rev. 3 (engineer resolutions 2026-10-30):
 - Chat-bias-free logit extraction for the teachers (§1.2).
 - The asynchronous TPU teacher pipeline (§1.4).
 - An execution order for after approval (§11).
+
+Rev. 4 (engineer requirements 2026-10-30):
+- The TPU worker is persistent and remotely commandable: version-gated polling of a private control dataset; teachers, tasks and side-project jobs are commands.
+- It handles the 9-hour session limit itself: per-shard uploads, a self-timed drain at 8.0 h, a backstop at 8.75 h, and two-slug re-queueing.
+- D2 is confirmed; the token is already in place; other projects' reservations do not block.
 
 Inputs:
 - The 17M post-mortem: `doc/V2_17M_POSTMORTEM.md`.
@@ -236,43 +241,141 @@ A family that fails keeps its current targets. Results go in `doc/runs/teachers_
 - The V1 cross-fit 68M teachers stay on the V1 base (KD +2 pt at 17M).
 - The disclosure note from Phase 1b: teacher LLMs were pretrained on web data that may include public benchmark items. Teachers only ever see training items, and JevBench never selects.
 
-### 1.4 Asynchronous TPU teacher pipeline (D6)
+### 1.4 Asynchronous TPU teacher pipeline: a persistent, remotely controlled worker (D6)
 
-**Why.** On 2×T4 the full teacher extraction is 15–60 GPU-h *before* permutation averaging, which would take generation quota for weeks. A Kaggle TPU v5e-8 (8 chips × 16 GB = 128 GB HBM) holds every approved teacher in bf16, and it has its **own quota** (20 TPU-h per week; account reading 2026-10-30: 2.2 h used, 8.3 h reserved, resetting weekly). The roughly 4× speed-up over 2×T4 is an expectation; the worker's first job measures it.
+**Why.** On 2×T4 the full teacher extraction is 15–60 GPU-h *before* permutation averaging, which would take generation quota for weeks. A Kaggle TPU v5e-8 (8 chips × 16 GB = 128 GB HBM) holds every approved teacher in bf16, and it has its **own quota** of 20 TPU-h per week. The roughly 4× speed-up over 2×T4 is an expectation; the worker measures it on its first session.
 
-**Design.**
-1. **Work manifest.**
-   - A private Kaggle dataset `mayaz-teacher32-work` holds `manifest.json`: the ordered jobs (pilot, then the full-run shards), each with its item file, teacher, template, shift set, backend and expected sha.
-   - The engineer-side router (light, local) is the only writer. It publishes a new dataset version whenever work is added or a shard is completed.
-2. **TPU worker kernel (`kaggle/teacher32_tpu`).** A private TPU v5e-8 notebook with internet enabled. It is **queued once, right after approval**, as a "blank slate": no work is baked into it. When it provisions, it runs this sequence:
-   1. **Bring-up:** a TPU self-test (devices, HBM), installs the pinned TPU inference stack, and writes `env.json`.
-      - Extraction needs only one forward pass per prompt, plus the final-position logits over the letter tokens.
-      - The primary path is therefore a plain bf16 forward in PyTorch/XLA or JAX, with a fixed set of padded length buckets so XLA compiles a handful of shapes.
-      - vLLM's TPU backend is optional, kept only if bring-up shows it is faster with exact parity.
-      - **Parity:** 50 items are scored on both TPU and CPU fp32, which must agree on argmax and give |Δp| ≤ .01, before any shard runs.
-   2. **Pull the current manifest at runtime** through the Kaggle API, using a scoped token held in **Kaggle Secrets**. A queued kernel's attached dataset inputs may be fixed when it is pushed, so pulling at runtime removes any dependence on that and makes the routing dynamic.
-   3. **If the manifest has jobs:** run them in order; write each shard's soft targets plus a `.done` record with item count, sha, tokens/s and flip rate to `/kaggle/working`; checkpoint after every shard. A session limit or pre-emption therefore loses at most the shard in flight.
-   4. **If the manifest is empty**, it still does useful work:
-      - cache each teacher's weights into a private dataset, so later sessions skip the download;
-      - run the throughput benchmark on synthetic prompts;
-      - exit after at most 20 minutes, so it never idles away TPU quota.
-   5. **Exit**, writing `report.json`.
-3. **Re-queue.** After each session the router fetches the outputs (crafted page tokens, never the whole tree), marks the done shards and re-queues the worker if work remains. There is always at most **one** TPU worker queued.
-4. **T4 fallback, routed by the same router.**
-   - Fallback triggers: the TPU has not provisioned within 72 h of queueing, the TPU bring-up or self-test fails twice, or the measured TPU throughput is below the T4's.
-   - Pending shards are then dispatched to a 2×T4 kernel (the 4-bit variants) in GPU slots that no generation needs, subject to the backend-consistency rule (§1.2).
-   - Each such dispatch is an approval stop.
-5. **Merge.** Shards are unioned by item id, with no duplicates and no gaps, checked against the manifest. Then they are validated (`mayaz-dataset-validate`) before any target file is built.
-6. **Guards.**
-   - The worker only ever receives **training items**; the manifest builder refuses any id in the protected-set index.
-   - Model weights come from pinned revisions.
-   - No item text leaves Kaggle except into private datasets.
+**Engineer requirements (2026-10-30):**
+- the worker is persistent and remotely commandable, and never exits just because it has no work;
+- it handles Kaggle's hard 9-hour TPU session limit itself (save, exit cleanly, re-queue);
+- a new teacher model, or a different task, is a *command*, not a code change or a queue restart;
+- side projects may be routed to the same TPU session;
+- the other projects' TPU reservations do not block this pipeline.
 
-**Approval in this design.**
-- The first queue of the blank-slate worker is part of execution approval.
-- The pilot runs on whatever backend comes up first.
-- The full extraction is approved once, sized by the pilot, as a TPU-hour budget.
-- T4 fallback shards are approved one by one.
+#### 1.4.1 Components
+
+| Component | Kind | Writer | Content |
+|---|---|---|---|
+| `mayaz-tpu-control` | private Kaggle dataset | **engineer only** (or the local router acting for the engineer) | `control.json`: the command queue and settings (§1.4.2) |
+| `mayaz-tpu-status` | private Kaggle dataset | the running worker | `status.json` heartbeat, the done-ledger, session log |
+| `mayaz-tpu-results-<project>` | private Kaggle dataset per project | the running worker | job outputs: shards, `.done` records, reports |
+| `mayaz-tpu-cache` | private Kaggle dataset | the worker (on a `cache_model` command) | pre-fetched model weights at pinned revisions, so later sessions skip the download |
+| `kaggle/tpu_worker/worker.py` | **two** private TPU v5e-8 notebook slugs, `mayaz-tpu-worker-a` and `-b`, same code | — | the worker. Two slugs let a session queue its successor without pushing over itself. |
+| `scripts/tpu_router.py` | local, light | engineer | edits `control.json`, publishes a new control version, fetches results (crafted page tokens), merges and validates shards |
+
+**Credentials.** The engineer's Kaggle API token is already available to the notebook environment (engineer, 2026-10-30), so no new Secret is needed. The worker reads it at start-up and fails fast with a clear status if it is missing.
+
+#### 1.4.2 Remote command interface (`control.json`)
+
+```json
+{"control_version": 7,
+ "settings": {"poll_s": 60, "status_every_s": 300, "session_budget_h": 8.5, "drain_margin_min": 30,
+              "idle_policy": "persist", "idle_timeout_min": null, "requeue": "always",
+              "max_tpu_h_per_week": null},
+ "commands": [
+  {"id": "mz-cache-qwen3-32b", "project": "mayaz", "type": "cache_model",
+   "model": "Qwen/Qwen3-32B", "revision": "<sha>", "dtype": "bf16"},
+  {"id": "mz-pilot-qwen3", "project": "mayaz", "type": "teacher_extract",
+   "model": "Qwen/Qwen3-32B", "revision": "<sha>", "dtype": "bf16", "template": "raw_v1",
+   "shifts": "cyclic4", "content_free_calibration": true, "items": "mayaz-teacher32-work/pilot.jsonl",
+   "items_sha256": "<sha>", "shard_items": 2000, "priority": 10},
+  {"id": "side-jumbo-render-03", "project": "jumbo", "type": "run_script",
+   "code_dataset": "oceanhave/<side-project-code>", "code_sha256": "<sha>", "entrypoint": "run.py",
+   "max_minutes": 120, "priority": 5},
+  {"id": "ctl-stop-1", "type": "stop", "after": "current_job"}
+ ]}
+```
+
+**Command types:**
+
+| Type | What it does |
+|---|---|
+| `cache_model` | Fetch weights to the cache dataset. |
+| `teacher_extract` | The §1.2 extraction. Model, revision, dtype, template and shift set are all parameters, so **changing the teacher is a new command**. |
+| `bench` | Throughput / parity benchmark for a model. |
+| `run_script` | A side-project job: code from a pinned dataset, checked by sha256 before it runs. |
+| `set` | Change settings live. |
+| `cancel <id>` | Cancel a pending or running job. |
+| `stop` | End the session cleanly, now or after the current job; no re-queue unless stated. |
+
+**Semantics:**
+- **Version-gated polling.** Every `poll_s` the worker reads only the control dataset's version metadata through the API. It downloads `control.json` only when the version changes, with exponential back-off on API errors (60 s → 10 min).
+- A new version is applied at the next **job boundary**. `cancel`, `stop` and `set` also apply at the next **shard boundary**.
+- **Remote changes reach a running session within about `poll_s` plus Kaggle's dataset-publish delay**, typically minutes. This is a command channel, not an interactive shell.
+- **Exactly-once per command id.** The done-ledger in `mayaz-tpu-status` lists finished ids and per-shard progress. Any worker session, including a re-queued one, skips done ids and resumes partial jobs at the last shard.
+- **Priority order.** Jobs run by `priority`, then by `id`. One job runs at a time, because the 128 GB of HBM holds one 32B teacher plus activations.
+
+**Isolation and guards:**
+- Each project runs in its own subprocess, with its own working directory (`/kaggle/temp/<project>`) and its own results dataset.
+- `run_script` jobs receive no MayaZ paths or data.
+- MayaZ `teacher_extract` jobs refuse any item id found in the protected-set index (JevBench, the sealed / diagnose halves, the Gate 1 suites, calib-dev / holdouts, proxy dev, yes/no dev, pressure).
+- Code and item files run only if their sha256 matches the command.
+- The control dataset is private and writable only by the engineer's account, so a command's authenticity rests on Kaggle's ACL.
+
+#### 1.4.3 Persistent loop and idle behaviour
+
+```
+start -> bring-up (TPU self-test, stack install, 50-item TPU vs CPU-fp32 parity) -> lease check
+loop:
+    poll control (version-gated); apply settings
+    if a runnable job exists: run it shard by shard (save after every shard, upload after every shard)
+    else: idle (sleep poll_s); idle_policy "persist" never exits for lack of work
+    every status_every_s: publish status.json (uptime, job, shard, items/s, HBM, last poll, next drain time)
+    if uptime >= session_budget_h - drain_margin_min: drain (1.4.4)
+```
+
+- **Lease.** On start, the worker reads `status.json`. If another worker's heartbeat is younger than 10 minutes, it waits until the lease is stale, so two sessions never run jobs at once.
+- **Idle cost, stated plainly.** A persistent worker with no work still uses TPU quota: a full idle session is about 8.5 of the 20 weekly TPU-h. `idle_timeout_min` (default null, meaning persist until the drain) and `max_tpu_h_per_week` (default null, no cap) are there so the engineer can trade responsiveness against quota remotely with a `set` command, without restarting anything.
+- **Other projects' reservations** (8.3 TPU-h reserved on 2026-10-30) do not gate queueing or polling. If the account's TPU quota runs out mid-session, Kaggle ends the session. Per-shard uploads (§1.4.4) bound the loss to the shard in flight, and the next session resumes from the ledger.
+
+#### 1.4.4 9-hour session limit: self-timed drain and re-queue
+
+- **Uptime clock.** Started at the worker's first line, from `time.monotonic()`. The wall-clock start is recorded in `status.json`. Kaggle may count container start-up before the script runs, so the budget is 8.5 h, not 9.
+- **Drain, at `session_budget_h − drain_margin_min` (default 8.0 h):**
+  1. Stop starting new jobs or shards.
+  2. Let the shard in flight finish if its measured time fits before 8.5 h. Otherwise checkpoint it at item granularity (the items scored so far are written; the rest return to pending).
+  3. Upload outputs and the ledger: a new version of the results and status datasets.
+  4. **Queue the successor:** `kaggle kernels push` of the *other* worker slug (a → b → a …). The two-slug scheme keeps a running session from pushing a new version of itself.
+     - Re-queue happens when `requeue` is `always`, or when it is `if_work` and work remains.
+     - It is skipped after a `stop` command, or if `max_tpu_h_per_week` would be exceeded.
+  5. Write the final `status.json` (`state: drained`, next slug, reason) and exit 0, so Kaggle saves `/kaggle/working` as normal.
+- **Hard backstop.** A watchdog thread forces steps 3–5 at 8.75 h even if a job is stuck. Ordinary progress never relies on the session's final output save, because every shard is uploaded as it finishes. A forced termination or quota cut therefore loses at most one shard, and nothing that is in the ledger.
+- **Shard sizing.** Shards are sized from measured throughput so that one takes ≤ 20 minutes. The drain margin (30 min) therefore always covers one shard plus uploads. The router re-checks this after the first session's measurements.
+- **Queue wait.** The successor is pushed about an hour before the current session ends. Kaggle runs one TPU session at a time per account, so it waits in the queue and starts after this one, and the lease rule stops it running jobs while the predecessor's heartbeat is fresh. A queue wait of 1–2 days is expected. The T4 fallback (1.4.5) covers long gaps for MayaZ work.
+
+#### 1.4.5 T4 fallback (MayaZ jobs only)
+
+- **Triggers:**
+  - no TPU session has started within 72 h of a queue;
+  - bring-up or parity fails twice;
+  - measured TPU throughput is below the T4's.
+- The router then dispatches the pending MayaZ shards to a 2×T4 kernel (4-bit variants) in GPU slots no generation needs. The backend-consistency rule (§1.2) applies, and each fallback dispatch is an approval stop.
+- Side-project jobs are never moved to the GPU automatically.
+
+#### 1.4.6 Merge, validation and tests
+
+- **Merge.** Shards are unioned by item id with no duplicates or gaps, checked against the job's item file and sha. They are then validated (`mayaz-dataset-validate`) before any target file is built.
+- **Local tests, light, with no TPU** (`tests/tpu_worker/`):
+  - control parsing and schema;
+  - version-gated polling with a fake API;
+  - priority and exactly-once ledger semantics;
+  - resume from a partial shard;
+  - drain timing with a fake clock (budget, margin, backstop);
+  - the two-slug successor choice;
+  - the lease rule;
+  - protected-id refusal;
+  - sha mismatch refusal;
+  - side-project isolation (no MayaZ paths in its env).
+- **One Kaggle CPU dry run** of the whole loop with a stub model, with session_budget compressed to 15 minutes, before the first TPU queue.
+
+#### 1.4.7 Approval in this design
+
+- The first queue of the worker, and its re-queue policy, is part of execution approval.
+- **MayaZ jobs:**
+  - the pilot runs on whatever backend comes up first;
+  - the full extraction is approved once, sized by the pilot, as a TPU-hour budget;
+  - T4 fallback shards are approved one by one.
+- **Side-project jobs** are the engineer's own commands in `control.json`. They are outside MayaZ's approval stops and never touch MayaZ data.
 
 **Interaction with the loop.**
 - The first generation trains on r9 targets and does not wait for teachers.
@@ -361,7 +464,7 @@ New candidates enter the backlog from failure analysis (step 3) at any time.
    - **"Reached the ceiling":** the phase stopped by the §8 rule, or by victory.
    - **Candidate pool:** every 4-seed recipe that was ever an incumbent, with each of its seeds and its greedy soup.
    - **"Overall accuracy":** pooled top-1 accuracy over the selection sets, calib-dev plus proxy-dev-32 (both halves), computed per candidate. Ties are broken by lower injection error (the 17M precedent).
-   - **Interpretation note, for the engineer to confirm:** "overall accuracy" cannot be JevBench accuracy. JevBench never selects, and the single target reading in step 6 would no longer be clean.
+   - **Confirmed by the engineer (2026-10-30):** overall accuracy means accuracy on the internal selection sets (calib-dev + proxy-dev-32), never JevBench. That keeps the single target reading in step 6 clean.
    - Candidates must pass every Gate 1 floor and the Phase 0 memory gate on the replay path.
 2. Refit temperatures on calib-dev ONNX logits (`mayaz-calibration-fit`).
 3. Export: chunked graph, INT8 + embed8, parity gates (`mayaz-onnx-int8-export`).
@@ -410,17 +513,17 @@ At that point the 32M is frozen as in §6 and the result is reported. What follo
 | ID | Resolution | Where |
 |---|---|---|
 | D1 | Approved: proxy-dev-32, built from non-training sources | §1.1 |
-| D2 | The crown goes to whichever model reaches the ceiling with the highest overall accuracy (interpretation recorded in §6.1, for confirmation) | §6.1 |
+| D2 | The crown goes to whichever model reaches the ceiling with the highest accuracy on the internal selection sets (calib-dev + proxy-dev-32); confirmed | §6.1 |
 | D3 | No latency cap; time is never throttled | §0.6 |
 | D4 | The budget for 1,024-token training is approved only if it demonstrably improves quality on free resources | §4.3 |
 | D5 | Teacher line-up approved: Qwen, Mistral, Phi; chat-bias-free extraction with permutation averaging | §1.2 |
 | D6 | GPU split approved; teacher extraction offloaded to the asynchronous TPU pipeline, with T4 as fallback | §1.4 |
 
-**One engineer-side setup item, needed before the TPU worker can pull work.** A Kaggle API token with access to the private `mayaz-teacher32-work` dataset must be stored as a Kaggle Secret on the worker notebook. Only the engineer can add it.
+**TPU access.** The engineer's Kaggle API token is already set up in the environment (2026-10-30), so no new Secret is needed. The 8.3 TPU-h reserved for other projects do not block this pipeline (§1.4.3).
 
 ## 11. Execution order after approval (nothing before it)
 
-1. **Queue the blank-slate TPU worker** (§1.4) and publish manifest v1, holding the pilot jobs on training-pool fold items.
+1. **Build and test the TPU worker** (§1.4.6): local unit tests, then the Kaggle CPU dry run. Then **queue `mayaz-tpu-worker-a`** with `control.json` v1 (cache the three teachers, then the pilot jobs on training-pool fold items). It persists, self-drains before 9 h and re-queues per §1.4.4.
 2. **Kaggle CPU, in parallel:** build holdout-32 (sealed) and proxy-dev-32 (reliability gate), then the 100k data mix and its scans.
 3. **Phase 0 (CPU only),** in parallel with step 2: chunked attention, INT8 + embed8, allocator A/B, memory model, dynamic token cap and soak. Fable Phase 0 audit at its end.
 4. **First generation (§4.2)** on GPU once holdout-32 and proxy-dev-32 exist. It does not wait for Phase 0 or the TPU.

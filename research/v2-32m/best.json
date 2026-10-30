@@ -50,5 +50,7 @@
  "previous": null,
  "gen": "g32-1",
  "note": "32M baseline (roadmap \u00a74.2): the 17M champion recipe g20-nodrop on ettin-encoder-32m at lr 1.2e-4, 4-seed recipe mean; the 17M champion g20-nodrop-s4 is a reference row only. Recipe promotion by seed means, as 17M.",
- "bench_note": "latency PENDING (no latency cap, D3); peak RSS on the JevBench path 328-339 MB with the chunked fp32 export"
+ "bench_note": "latency PENDING (no latency cap, D3); peak RSS on the JevBench path 328-339 MB with the chunked fp32 export",
+ "releasable": true,
+ "yesno_bal_acc": 0.6487
 }

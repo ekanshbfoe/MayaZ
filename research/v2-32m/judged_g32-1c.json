@@ -55,11 +55,10 @@
   "calib_dev_se": 0.0035,
   "jevbench": 0.4794,
   "proxy_A": 0.6779,
-  "yesno": 0.6592,
   "gate1_error": {
    "applies": 0.094,
    "condaqa": 0.5313,
-   "injection": 0.1459,
+   "injection": 0.1458,
    "needle": 0.4917,
    "noise": 0.1087,
    "ood": 0.1056,
@@ -71,6 +70,14 @@
   "rss_jevbench_peak_mb": [
    328.5,
    338.9
+  ],
+  "yesno_accuracy": 0.6592,
+  "yesno_bal_acc": 0.6487,
+  "yesno_bal_acc_seeds": [
+   0.6516,
+   0.6491,
+   0.6508,
+   0.6431
   ]
  },
  "decision": {
@@ -83,5 +90,63 @@
    "lr 1.2e-4 is the top of the screened grid (carried from g32-1)",
    "CondaQA error .531 and needle error .492 remain the largest Gate 1 errors"
   ]
- }
+ },
+ "target_arithmetic": {
+  "label": "roadmap \u00a77 row; Self-run on JevBench public items, unofficial; tracked, never selects",
+  "correct_by_seed_easy_original_hard": {
+   "g32-1-lr12e5-s0": [
+    39,
+    32,
+    37
+   ],
+   "g32-1-lr12e5-s1": [
+    43,
+    36,
+    32
+   ],
+   "g32-1-lr12e5-s2": [
+    44,
+    33,
+    36
+   ],
+   "g32-1-lr12e5-s3": [
+    45,
+    28,
+    38
+   ]
+  },
+  "easy": 0.891,
+  "original": 0.448,
+  "hard": 0.322,
+  "easy_plus_original_of_120": 75.0,
+  "hard_of_111": 35.75,
+  "total_of_231": 110.75,
+  "target_total": 135,
+  "gap": 24.25,
+  "vs_17m_g20": {
+   "easy": 0.729,
+   "original": 0.417,
+   "hard": 0.261
+  }
+ },
+ "paws_hedging_F12": {
+  "definition": "share of PAWS items with P(yes) in [.2, .8] (17M FAILURE_MODES F12: learned .16-.18, failed .48-.57)",
+  "share_by_seed": [
+   0.122,
+   0.0873,
+   0.0973,
+   0.172
+  ],
+  "yes_rate_by_seed": [
+   0.506,
+   0.5047,
+   0.5093,
+   0.488
+  ],
+  "verdict": "no hedging: every seed at or below the learned-run band; exclusion (d) holds"
+ },
+ "releasable": true,
+ "releasable_reason": "train_r9_nodrop: every source passes check_trainable (licence-gated); no reserved source",
+ "provenance": "hand-assembled from the raw run files (no generation.json in the g32-1 download), reproduced field by field by the Fable audit G32-1; Gate 1 and yes/no means recomputed from full-precision per-run values (G8)",
+ "yesno_note": "yesno_bal_acc is balanced accuracy (score_all), the 17M records' and the contrast metric's reading; yesno_accuracy is raw accuracy (the earlier 'yesno' field)"
 }

@@ -2,7 +2,7 @@
  "gen": "g32-1",
  "tier": "mayaz-32m",
  "kernel": "oceanhave/mayaz-v2-gen-g32-1 v1 (output 363779186)",
- "wall_s": 8501,
+ "wall_s": 8498.7,
  "jevbench_label": "Self-run on JevBench public items, unofficial; never used for selection",
  "runs": {
   "g32-1-lr5e5-s0": {
@@ -129,19 +129,20 @@
    "calib_dev": 0.7928,
    "jevbench": 0.4416,
    "proxy_A": 0.67,
-   "yesno": 0.6655,
    "gate1_error": {
-    "applies": 0.1227,
-    "condaqa": 0.616,
+    "applies": 0.1226,
+    "condaqa": 0.6161,
     "injection": 0.2867,
-    "needle": 0.4812,
+    "needle": 0.4813,
     "noise": 0.1289,
-    "ood": 0.0832,
+    "ood": 0.0831,
     "order": 0.0,
     "paws": 0.119,
     "wide_k": 0.1101
    },
-   "injection_collapses_over_40": 0
+   "injection_collapses_over_40": 0,
+   "yesno_accuracy": 0.6655,
+   "yesno_bal_acc": 0.668
   },
   "lr8e5": {
    "seeds": [
@@ -151,19 +152,20 @@
    "calib_dev": 0.789,
    "jevbench": 0.4654,
    "proxy_A": 0.6743,
-   "yesno": 0.6659,
    "gate1_error": {
     "applies": 0.1091,
     "condaqa": 0.5404,
     "injection": 0.16,
     "needle": 0.5125,
-    "noise": 0.1134,
+    "noise": 0.1133,
     "ood": 0.1056,
     "order": 0.0,
     "paws": 0.1177,
     "wide_k": 0.0936
    },
-   "injection_collapses_over_40": 0
+   "injection_collapses_over_40": 0,
+   "yesno_accuracy": 0.6659,
+   "yesno_bal_acc": 0.6505
   },
   "lr12e5": {
    "seeds": [
@@ -173,9 +175,8 @@
    "calib_dev": 0.8061,
    "jevbench": 0.474,
    "proxy_A": 0.6857,
-   "yesno": 0.6558,
    "gate1_error": {
-    "applies": 0.0975,
+    "applies": 0.0976,
     "condaqa": 0.5348,
     "injection": 0.0342,
     "needle": 0.4938,
@@ -185,7 +186,9 @@
     "paws": 0.134,
     "wide_k": 0.0955
    },
-   "injection_collapses_over_40": 0
+   "injection_collapses_over_40": 0,
+   "yesno_accuracy": 0.6558,
+   "yesno_bal_acc": 0.6504
   }
  },
  "decision": {
@@ -208,5 +211,7 @@
   "g20_nodrop_recipe_calib_dev": 0.7607,
   "g20_nodrop_s4_injection": 0.08,
   "g20_nodrop_s4_jevbench": 0.407
- }
+ },
+ "provenance": "hand-assembled from the raw run files (no generation.json in the g32-1 download), reproduced field by field by the Fable audit G32-1; Gate 1 and yes/no means recomputed from full-precision per-run values (G8)",
+ "yesno_note": "yesno_bal_acc is balanced accuracy (score_all), the 17M records' and the contrast metric's reading; yesno_accuracy is raw accuracy (the earlier 'yesno' field)"
 }

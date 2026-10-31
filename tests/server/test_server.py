@@ -190,6 +190,11 @@ def test_v2_releases_serve_at_1536_positions_and_v1_artifacts_stay_at_512(artifa
     assert m.render_for(65).max_positions == 512  # the tournament path keeps its 512 positions
     monkeypatch.setenv("MAYAZ_MAX_POSITIONS", "512")
     assert Model(tmp_path / "model.onnx", TOKENIZER_PATH, artifacts / "temperatures.json").render.max_positions == 512
+    # above the shipped total the static path widens max_tokens as the probe's render family does (positions + the
+    # option room), or the release's 1,536 total would cap a 4,096-position request at 1,536 (jevlen 2026-10-31)
+    monkeypatch.setenv("MAYAZ_MAX_POSITIONS", "4096")
+    r = Model(tmp_path / "model.onnx", TOKENIZER_PATH, artifacts / "temperatures.json").render
+    assert (r.max_positions, r.max_tokens) == (4096, 5120)
 
 
 def test_server_defaults_to_arena_policy_p1(client):

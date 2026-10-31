@@ -55,9 +55,12 @@ class Model:
 
     def _static(self, env, reason: str) -> None:
         """The fixed lengths (no memory curve for this graph, or MAYAZ_MEMCAP=off): V2 1,536 positions
-        (MAYAZ_MAX_POSITIONS overrides), V1 the 512 it was measured at; max_tokens as shipped."""
+        (MAYAZ_MAX_POSITIONS overrides), V1 the 512 it was measured at; max_tokens as shipped, widened to positions +
+        the option room above it."""
         L = int(env.get("MAYAZ_MAX_POSITIONS", SERVE_MAX_POSITIONS)) if self.v2 else self.release_render.max_positions
-        self.render = dataclasses.replace(self.release_render, max_positions=L)
+        T = self.release_render.max_tokens
+        T = T if L <= T else L + memcap.OPTION_ROOM  # the probe's render family above the shipped total
+        self.render = dataclasses.replace(self.release_render, max_positions=L, max_tokens=T)
         self.cap = {"mode": "static", "reason": reason, "max_positions": L, "max_tokens": self.render.max_tokens}
 
     def configure_cap(self, env=None, root: str = "/", rss_mb: float | None = None) -> dict:

@@ -1,0 +1,46 @@
+{
+ "label": "Self-run on JevBench public items, unofficial; report only, never selects",
+ "question": "engineer 2026-10-31: what the 32M baseline scores on JevBench at full context",
+ "setting": "C (1 core), served via MAYAZ_MAX_POSITIONS with MAYAZ_MEMCAP=off; max_tokens = positions + 1,024 above 1,536",
+ "models": "g32-1-lr12e5 s0-s3 (research/v2-32m/best.json)",
+ "accuracy_by_seed": {
+  "g32-1-lr12e5-s0": {
+   "512": 0.4675324675324675,
+   "1536": 0.45021645021645024,
+   "4096": 0.46320346320346323
+  },
+  "g32-1-lr12e5-s1": {
+   "512": 0.4805194805194805,
+   "1536": 0.47619047619047616,
+   "4096": 0.4805194805194805
+  },
+  "g32-1-lr12e5-s2": {
+   "512": 0.48917748917748916,
+   "1536": 0.48917748917748916,
+   "4096": 0.5064935064935064
+  },
+  "g32-1-lr12e5-s3": {
+   "512": 0.4805194805194805,
+   "1536": 0.47619047619047616,
+   "4096": 0.48917748917748916
+  }
+ },
+ "recipe_mean": {
+  "512": 0.47943722943722944,
+  "1536": 0.4729437229437229,
+  "4096": 0.4848484848484848
+ },
+ "correct_of_924": {
+  "512": 443,
+  "1536": 437,
+  "4096": 448
+ },
+ "anchor_check": "512 reproduces the in-kernel anchors item for item in count (108 / 111 / 113 / 111)",
+ "served_past_1536": "s2 at 4,096: 37 requests above 1,536 tokens, longest 3,722",
+ "first_4096_run_void": "kernel v1 served 4,096 positions capped at 1,536 tokens (server static max_tokens bug, fixed); its 4,096 readings equalled 1,536 and are discarded",
+ "kernels": [
+  "oceanhave/mayaz-v2-cpu-jevlen v1 (512, 1,536)",
+  "v2 (4,096)"
+ ],
+ "reading": "context is not the JevBench bottleneck at 32M: 1,536 is -0.65 pt, 4,096 +0.54 pt vs 512, both inside seed noise (seed SD about 1 pt); the gap to Laya's .584 is reasoning, not truncation"
+}

@@ -10,12 +10,13 @@ The r9 file (57,388 items) is kept byte-identical; six blocks from train splits 
   adequacy32   4,000  HelpSteer2 helpfulness yes/no on prompts r9 does not hold
   ordinal32    4,000  HelpSteer2 helpfulness 0-4 as score items, level-balanced, on prompts no other block holds
   musique32    3,000  MuSiQue-Ans answer choice over the 20 paragraphs
-The roadmap's policy (+4k) and tool-selection (+2k) blocks have no builder yet; their 6k go to intent (+2k) and
-yes/no (+4k). Targets are smoothed gold (teacher targets are a later candidate). Each block draws 30% spare candidates
-and drops any item whose state matches a protected set (scripts/scan_train_overlap.py index: exact, a >= 20-char line
-segment, MinHash >= .6; the proxy-dev-32 halves and the yes/no dev set added with --extra) or any r9 state exactly,
-then takes its size. Sources need check_trainable with the 32M mandate's allow-list (ANLI, MNLI): the file is
-releasable: false. Writes OUT/train_r10_mix100k.jsonl, OUT/report_train_r10_mix100k.json (aggregates only).
+The roadmap's policy (+4k) and tool-selection (+2k) blocks have no builder yet; their 6k go to intent (+2k) and yes/no
+(+4k). Targets are smoothed gold (teacher targets are a later candidate). Each block draws spare candidates (2-4x, or
+the whole pool for row sources; yes/no sources keep exactly 50 / 50 after drops) and drops any item whose
+state matches a protected set (scripts/scan_train_overlap.py index: exact, a >= 20-char line segment, MinHash >= .6; the
+proxy-dev-32 halves and the yes/no dev set added with --extra) or any r9 state exactly, then takes its size. Sources
+need check_trainable with the 32M mandate's allow-list (ANLI, MNLI): the file is releasable: false. Writes
+OUT/train_r10_mix100k.jsonl, OUT/report_train_r10_mix100k.json (aggregates only).
 """
 from __future__ import annotations
 
@@ -46,7 +47,6 @@ def _load(name: str):
 
 
 SALT = "mayaz-v2-mix32-2026-10"
-SPARE = 1.3
 SIZES = {"intent32": {"banking77": 3500, "clinc150": 3500, "massive": 3500, "mtop": 3500},
          "yesno32": {"boolq": 3500, "wanli": 3500, "mnli": 3500, "anli": 3500},
          "paws32": {"paws": 4000}, "adequacy32": {"helpsteer2": 4000}, "ordinal32": {"helpsteer2": 4000},
@@ -110,6 +110,13 @@ def take(cands: list[dict], n: int, prot: Protected, block: str, seen: set[str],
     return out
 
 
+def take_balanced(cands: list[dict], n: int, prot: Protected, block: str, seen: set[str], drops: Counter
+                  ) -> list[dict]:
+    """take() per gold for yes/no candidates: exactly n // 2 true and n - n // 2 false after every drop."""
+    return [it for g, k in (("true", n // 2), ("false", n - n // 2))
+            for it in take([c for c in cands if c["gold"] == g], k, prot, block, seen, drops)]
+
+
 def _jsonl(p: Path) -> list[dict]:
     return [json.loads(x) for x in open(p) if x.strip()]
 
@@ -146,14 +153,16 @@ def build(base: list[dict], raw: dict, prot: Protected) -> tuple[list[dict], dic
     blocks: dict[str, list[dict]] = defaultdict(list)
 
     def add(block: str, src: str, cands: list[dict]) -> None:
-        blocks[block] += take(cands, SIZES[block][src], prot, block, seen, drops[f"{block}/{src}"])
+        pick = take_balanced if cands and cands[0]["type"] == "noul" else take  # yes/no stays exactly 50 / 50
+        blocks[block] += pick(cands, SIZES[block][src], prot, block, seen, drops[f"{block}/{src}"])
 
     for src in ("banking77", "clinc150", "massive", "mtop"):
         rows = (list(mtop_rows(raw["mtop"], "train", sorted({r["label_text"] for r in raw["mtop"]})))
                 if src == "mtop" else list(convert(src, raw[src], "train")))
-        add("intent32", src, M.rows_block(rows, int(SIZES["intent32"][src] * SPARE), SALT, "intent32", used_rows))
-    add("yesno32", "boolq", M.rows_block(list(convert("boolq", raw["boolq"], "train")),
-                                         int(SIZES["yesno32"]["boolq"] * SPARE), SALT, "yesno32", used_rows))
+        # the whole pool: MASSIVE shares utterances with the reserved HWU64 (near-duplicate drops)
+        add("intent32", src, M.rows_block(rows, len(rows), SALT, "intent32", used_rows))
+    boolq = list(convert("boolq", raw["boolq"], "train"))  # one passage serves several questions: the whole pool
+    add("yesno32", "boolq", M.rows_block(boolq, len(boolq), SALT, "yesno32", used_rows))
     r9_wanli = {it["id"].removeprefix("v2/wanli/") for it in base if it["source"] == "wanli"}
     nli = {"wanli": [{"id": r["id"], "premise": r["premise"], "hypothesis": r["hypothesis"], "gold": r["gold"],
                       "group": r.get("pairID", r["id"])} for r in raw["wanli"] if str(r["id"]) not in r9_wanli],
@@ -162,7 +171,7 @@ def build(base: list[dict], raw: dict, prot: Protected) -> tuple[list[dict], dic
            "anli": [{"id": r["uid"], "premise": r["premise"], "hypothesis": r["hypothesis"],
                      "gold": NLI_LABELS[r["label"]]} for r in raw["anli"] if r["label"] in NLI_LABELS]}
     for src, rows in nli.items():
-        add("yesno32", src, M.nli_yesno_block(rows, src, int(SIZES["yesno32"][src] * SPARE), SALT))
+        add("yesno32", src, M.nli_yesno_block(rows, src, 4 * SIZES["yesno32"][src], SALT))
     # PAWS: whole pairs from sentence-1 groups r9 does not hold; rows whose item is protected are excluded up front
     r9_groups = {it["meta"].get("cgroup") for it in base if it["source"] == "paws"}
     excl = {r["id"] for r in raw["paws"] if pp.cgroup_of(r) in r9_groups or prot.reason(pp.paws_item(r))}
@@ -172,12 +181,12 @@ def build(base: list[dict], raw: dict, prot: Protected) -> tuple[list[dict], dic
     held = {r["prompt"] for r in raw["helpsteer2_val"]}
     r9_prompts = {_prompt(it) for it in base if it["source"] == "helpsteer2"}
     add("adequacy32", "helpsteer2", M.helpsteer2_block(
-        raw["helpsteer2"], int(SIZES["adequacy32"]["helpsteer2"] * SPARE), held | r9_prompts, seed=f"{SALT}|adequacy"))
+        raw["helpsteer2"], 3 * SIZES["adequacy32"]["helpsteer2"], held | r9_prompts, seed=f"{SALT}|adequacy"))
     taken = {_prompt(it) for it in blocks["adequacy32"]}
     add("ordinal32", "helpsteer2", M.helpsteer2_ordinal_block(
-        raw["helpsteer2"], int(SIZES["ordinal32"]["helpsteer2"] * SPARE), held | r9_prompts | taken,
+        raw["helpsteer2"], 2 * SIZES["ordinal32"]["helpsteer2"], held | r9_prompts | taken,
         seed=f"{SALT}|ordinal"))
-    add("musique32", "musique", M.musique_block(raw["musique"], int(SIZES["musique32"]["musique"] * SPARE),
+    add("musique32", "musique", M.musique_block(raw["musique"], 2 * SIZES["musique32"]["musique"],
                                                 seed=f"{SALT}|musique"))
     new = [it for b in SIZES for it in blocks[b]]
     check_trainable(new, allow=MANDATE_32M_ALLOW)

@@ -61,6 +61,15 @@ NLI_LABELS = {0: "entailment", 1: "neutral", 2: "contradiction"}
 OUT_NAME = "train_r10_mix100k"
 
 
+V1_EVAL_FILES = ("calib.jsonl", "calib_dev.jsonl", "calib_holdout.jsonl", "test.jsonl")
+
+
+def eval_row_ids(v1: Path = ROOT / "data/mayaz_v1") -> set[str]:
+    """Source rows behind every V1 evaluation item (Fable Phase 1 audit P1-1: 158 mix items were calib-holdout rows
+    under new renderings); no block takes them, whatever the state text."""
+    return {json.loads(x)["meta"]["row_id"] for f in V1_EVAL_FILES for x in open(v1 / f) if x.strip()}
+
+
 class Protected:
     """The B11 scan's protected-set index (exact / segment / near) plus r9's exact state keys."""
 
@@ -150,7 +159,7 @@ def _prompt(it: dict) -> str:
 
 def build(base: list[dict], raw: dict, prot: Protected) -> tuple[list[dict], dict]:
     pp = _load("build_paws_pairs")
-    used_rows = {it["meta"].get("row_id") for it in base if it["meta"].get("row_id")}
+    used_rows = {it["meta"].get("row_id") for it in base if it["meta"].get("row_id")} | eval_row_ids()
     seen = {it["id"] for it in base}
     drops: dict[str, Counter] = defaultdict(Counter)
     blocks: dict[str, list[dict]] = defaultdict(list)

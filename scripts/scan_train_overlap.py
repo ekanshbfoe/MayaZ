@@ -43,6 +43,8 @@ def protected(jevbench: Path, extra: dict[str, Path]) -> dict[str, list[Path]]:
             "proxy_dev": sorted((ROOT / "data/proxy_dev").glob("proxy_dev_*.jsonl")),
             "v1_calib_dev": [v1 / "calib_dev.jsonl"], "v2_calib_dev": [ROOT / "data/mayaz_v2_17m/calib_dev.jsonl"],
             "v1_test": [v1 / "test.jsonl"], "v1_eval": sorted((v1 / "eval").glob("*.jsonl")),
+            # Fable Phase 1 audit P1-1: the 17M calib-holdout and the pre-split calib it came from
+            "v1_calib_holdout": [v1 / "calib_holdout.jsonl"], "v1_calib": [v1 / "calib.jsonl"],
             "jevbench_public": sorted((jevbench / "datasets/public").glob("*.jsonl"))}
     for name, p in extra.items():
         sets[name] = sorted(p.glob("*.jsonl")) if p.is_dir() else [p]

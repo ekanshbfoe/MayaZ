@@ -26,3 +26,11 @@ def test_scan_counts_exact_segment_and_near_per_block(tmp_path):
     assert g["by_block"]["ood"]["segment"] == 1 and g["by_block"]["ood"]["exact"] == 0
     assert g["share_by_block"]["ood"]["segment"] == 0.5
     assert res["train_by_block"] == {"base": 1, "ood": 2}
+
+
+def test_protected_index_holds_every_v1_eval_file(tmp_path):
+    # Fable Phase 1 audit P1-1: calib-holdout (and the pre-split calib) were missing; 158 mix32 items were its rows
+    sets = sto.protected(tmp_path, {})
+    v1 = ROOT / "data/mayaz_v1"
+    for name, f in (("v1_calib_holdout", "calib_holdout.jsonl"), ("v1_calib", "calib.jsonl")):
+        assert sets[name] == [v1 / f]

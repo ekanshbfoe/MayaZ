@@ -42,3 +42,12 @@ def test_take_balanced_keeps_yes_no_even_after_drops():
     cands = [_it(i, "a secret state" if i == 0 else f"state {i}", "true" if i < 4 else "false") for i in range(6)]
     out = BM.take_balanced(cands, 4, _Prot(), "yesno32", set(), Counter())
     assert sorted(it["gold"] for it in out) == ["false", "false", "true", "true"]
+
+
+def test_eval_row_ids_cover_every_v1_eval_file(tmp_path):
+    # Fable Phase 1 audit P1-1: a source row held out in any V1 eval file never enters a block, whatever its state text
+    import json
+    for i, f in enumerate(BM.V1_EVAL_FILES):
+        (tmp_path / f).write_text(json.dumps({"id": f"i{i}", "meta": {"row_id": f"banking77/train/{i}"}}) + "\n")
+    assert BM.eval_row_ids(tmp_path) == {f"banking77/train/{i}" for i in range(len(BM.V1_EVAL_FILES))}
+    assert "calib_holdout.jsonl" in BM.V1_EVAL_FILES

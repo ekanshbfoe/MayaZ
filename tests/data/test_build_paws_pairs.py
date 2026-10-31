@@ -76,3 +76,33 @@ def test_excluded_rows_are_never_taken():
     ex = {r["id"] for r in rows if r["sentence1"].startswith("Sentence number 0 ")}
     items, info = P.pick_pairs(rows, set(), 12, exclude=ex)
     assert not ex & {r["id"] for r in items} and info["excluded_rows"] == len(ex)
+
+
+def _skewed_rows():
+    """2 groups with all four cells, 10 with (yes same-bag, no same-bag | yes different-bag), 10 with only a
+    different-bag pair: the (yes same-bag, no different-bag) cell has 2 groups."""
+    rows, rid = [], 0
+    for g in range(22):
+        s1 = f"Sentence number {g} about a town ."
+        same = f"about a town Sentence number {g} ."
+        kinds = (((1, same), (1, None), (0, same), (0, None)) if g < 2 else
+                 ((1, same), (1, None), (0, same)) if g < 12 else ((1, None), (0, None)))
+        for lab, s2 in kinds:
+            rows.append({"id": rid, "sentence1": s1, "sentence2": s2 or f"variant {rid} of sentence {g} .",
+                         "label": lab})
+            rid += 1
+    return rows
+
+
+def test_fill_keeps_both_golds_same_bag_rates_equal_where_half_is_impossible():
+    rows = _skewed_rows()
+    with pytest.raises(ValueError, match="eligible"):
+        P.pick_pairs(rows, set(), 16)
+    items, info = P.pick_pairs(rows, set(), 16, fill=True)
+    assert info["items"] == 32 and len({P.cgroup_of(r) for r in items}) == 16
+    sb = info["same_bag_of_words"]
+    assert sb["true|True"] == sb["false|True"] and sb["true|False"] == sb["false|False"]
+    cells = info["pairs_per_cell"]
+    assert cells["yes_sb=True|no_sb=False"] == cells["yes_sb=False|no_sb=True"] == 2
+    with pytest.raises(ValueError, match="eligible"):
+        P.pick_pairs(rows, set(), 40, fill=True)

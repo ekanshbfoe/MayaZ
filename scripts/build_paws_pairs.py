@@ -55,12 +55,16 @@ def same_bag(r: dict) -> bool:
 
 
 def pick_pairs(rows: list[dict], keep: set[str], n_pairs: int, salt: str = SALT,
-               exclude: set | None = None) -> tuple[list[dict], dict]:
+               exclude: set | None = None, fill: bool = False) -> tuple[list[dict], dict]:
     """n_pairs minimal pairs (one gold-yes, one gold-no row of the same sentence 1), as rows, balanced on
     same-bag-of-words: a quarter of the pairs of each (yes same-bag, no same-bag) cell, so each gold is half
     same-bag as in Gate 1's PAWS suite (Fable post-g18 G18-3; engineer decision 2026-10-24). Scarcest cells are
     filled first. keep: item ids to keep where their group and cell allow (a missing half is drawn by salted hash).
-    exclude: row ids never taken (overlap with Gate 1)."""
+    exclude: row ids never taken (overlap with Gate 1).
+    fill: where the groups cannot make each gold half same-bag, keep the two golds' same-bag rates equal instead (so
+    same-bag still says nothing about gold): the two mixed cells take equal counts, as many as both can, and the two
+    matched cells take the rest (build_mix32: the PAWS train groups r9 does not hold have 297 with a same-bag yes
+    and any no, for 2,000 pairs)."""
     groups: dict[str, dict[int, list[dict]]] = defaultdict(lambda: {0: [], 1: []})
     for r in rows:
         if exclude and r["id"] in exclude:
@@ -81,28 +85,52 @@ def pick_pairs(rows: list[dict], keep: set[str], n_pairs: int, salt: str = SALT,
     quota = {c: n_pairs // 4 + (i < n_pairs % 4) for i, c in enumerate(sorted(cells, key=lambda c: supply[c]))}
     used: set[str] = set()
     out, kept_n = [], 0
-    for c in sorted(cells, key=lambda c: supply[c]):
-        got = 0
+
+    def take(c, n):
+        nonlocal kept_n
+        pairs = []
         for g in order:
-            if got == quota[c]:
+            if len(pairs) == n:
                 break
             v = eligible[g]
             if g in used or not (rows_of(v, 1, c[0]) and rows_of(v, 0, c[1])):
                 continue
             used.add(g)
-            got += 1
             k = kept(v)
             pair = {}
             for lab, sb in ((1, c[0]), (0, c[1])):  # an r7 item of this gold and cell where there is one
                 mine = [r for r in k if int(r["label"]) == lab and same_bag(r) == sb]
                 pair[lab] = mine[0] if mine else min(rows_of(v, lab, sb), key=lambda r: _rank(str(r["id"]), salt))
                 kept_n += bool(mine)
-            out += [pair[1], pair[0]]
-        if got < quota[c]:
-            raise ValueError(f"cell {c}: {got} eligible PAWS groups < {quota[c]} pairs")
+            pairs.append((pair[1], pair[0]))
+        return pairs
+
+    got = {}
+    for c in sorted(cells, key=lambda c: supply[c]):
+        n = quota[c]
+        if fill and c[0] != c[1] and (c[1], c[0]) in got:  # the mixed cells take equal counts
+            n = min(n, len(got[(c[1], c[0])]))
+        got[c] = take(c, n)
+        if not fill and len(got[c]) < quota[c]:
+            raise ValueError(f"cell {c}: {len(got[c])} eligible PAWS groups < {quota[c]} pairs")
+    if fill:
+        mixed = [(True, False), (False, True)]
+        m = min(len(got[c]) for c in mixed)
+        for c in mixed:  # pairs past the mirror's count go back unused
+            for y, _ in got[c][m:]:
+                used.discard(cgroup_of(y))
+            got[c] = got[c][:m]
+        for c in sorted([(True, True), (False, False)], key=lambda c: supply[c]):
+            got[c] += take(c, n_pairs - sum(map(len, got.values())))
+        if sum(map(len, got.values())) < n_pairs:
+            raise ValueError(f"{sum(map(len, got.values()))} eligible PAWS groups < {n_pairs} pairs")
+    for c in sorted(cells, key=lambda c: supply[c]):
+        for y, n in got[c]:
+            out += [y, n]
     info = {"pairs": n_pairs, "items": len(out), "eligible_groups": len(eligible), "groups": len(groups),
             "kept_items": kept_n, "excluded_rows": len(exclude or ()),
             "cell_supply": {f"yes_sb={c[0]}|no_sb={c[1]}": supply[c] for c in cells},
+            "pairs_per_cell": {f"yes_sb={c[0]}|no_sb={c[1]}": len(got[c]) for c in cells},
             "same_bag_of_words": dict(Counter(f"{'true' if int(r['label']) else 'false'}|{same_bag(r)}"
                                               for r in out))}
     return out, info

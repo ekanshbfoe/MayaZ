@@ -7,7 +7,8 @@ The r9 file (57,388 items) is kept byte-identical; six blocks from train splits 
   yesno32     14,000  BoolQ rows r9 does not hold (3,000: its clean no-answers run out at about 1,670); WANLI
                       (4,000), MNLI and ANLI r1-r3 binarised, entailment vs not
                       (3,500 each); every source 50 / 50
-  paws32       4,000  2,000 PAWS-Wiki minimal pairs from sentence-1 groups r9 does not hold (the g19 pair format)
+  paws32       4,000  2,000 PAWS-Wiki minimal pairs from sentence-1 groups r9 does not hold (the g19 pair format;
+                     both golds at the same same-bag rate, since half same-bag is not reachable: pick_pairs fill)
   adequacy32   4,000  HelpSteer2 helpfulness yes/no on prompts r9 does not hold
   ordinal32    4,000  HelpSteer2 helpfulness 0-4 as score items, level-balanced, on prompts no other block holds
   musique32    3,000  MuSiQue-Ans answer choice over the 20 paragraphs
@@ -176,7 +177,7 @@ def build(base: list[dict], raw: dict, prot: Protected) -> tuple[list[dict], dic
     # PAWS: whole pairs from sentence-1 groups r9 does not hold; rows whose item is protected are excluded up front
     r9_groups = {it["meta"].get("cgroup") for it in base if it["source"] == "paws"}
     excl = {r["id"] for r in raw["paws"] if pp.cgroup_of(r) in r9_groups or prot.reason(pp.paws_item(r))}
-    picked, pinfo = pp.pick_pairs(raw["paws"], set(), SIZES["paws32"]["paws"] // 2, SALT, excl)
+    picked, pinfo = pp.pick_pairs(raw["paws"], set(), SIZES["paws32"]["paws"] // 2, SALT, excl, fill=True)
     items = [pp.paws_item(r) for r in picked]
     blocks["paws32"] = take(items, SIZES["paws32"]["paws"], prot, "paws32", seen, drops["paws32/paws"])
     held = {r["prompt"] for r in raw["helpsteer2_val"]}

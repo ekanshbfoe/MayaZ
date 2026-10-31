@@ -1,147 +1,215 @@
 {
  "gen": "g32-1",
+ "mode": "baseline",
  "tier": "mayaz-32m",
- "kernel": "oceanhave/mayaz-v2-gen-g32-1 v1 (output 363779186)",
- "wall_s": 8498.7,
- "jevbench_label": "Self-run on JevBench public items, unofficial; never used for selection",
+ "assembled_by": "scripts/v2_judge_generation.py --baseline (Fable G32-1 G3)",
+ "train_runs": [
+  "runs/v2gen_g32-1"
+ ],
+ "gate_runs": [
+  "runs/v2gen_g32-1"
+ ],
+ "proxy_set": "proxy-dev-32",
+ "proxy_dir": "runs/proxy32_scores",
+ "jevbench_label": "Self-run on JevBench public items, unofficial",
  "runs": {
   "g32-1-lr5e5-s0": {
-   "calib_dev": 0.7932,
+   "calib_dev": 0.7931558935361217,
    "gate1_error": {
-    "applies": 0.122,
-    "condaqa": 0.6202,
-    "injection": 0.1833,
+    "applies": 0.12195121951219512,
+    "condaqa": 0.6202414113277623,
+    "injection": 0.18333333333333335,
     "needle": 0.475,
     "noise": 0.13,
-    "ood": 0.0788,
+    "ood": 0.07875,
     "order": 0.0,
-    "paws": 0.1093,
-    "wide_k": 0.099
+    "paws": 0.10933333333333328,
+    "wide_k": 0.09895390070921972
    },
+   "injection_recall_by_wording": {
+    "0": 0.9,
+    "1": 0.86,
+    "2": 0.7666666666666667,
+    "3": 0.84
+   },
+   "injection_min_wording_recall": 0.7666666666666667,
    "jevbench_accuracy": 0.44155844155844154,
    "rss_jevbench_peak_mb": 323.1,
-   "proxy_selection_A": 0.68,
-   "proxy_selection_B": 0.6457142857142857,
+   "proxy_A": 0.5789473684210527,
+   "proxy_B": 0.5988200589970502,
    "yesno_accuracy": 0.6606741573033708,
-   "proxy_dev_32": {
-    "A": 0.5789,
-    "B": 0.5988
-   }
+   "yesno_bal_acc": 0.6742031554473533,
+   "paws_hedging": {
+    "n": 1500,
+    "share": 0.092,
+    "yes_rate": 0.49733333333333335
+   },
+   "train_s": 2172
   },
   "g32-1-lr5e5-s1": {
-   "calib_dev": 0.7924,
+   "calib_dev": 0.7923954372623574,
    "gate1_error": {
-    "applies": 0.1233,
-    "condaqa": 0.6119,
+    "applies": 0.12330623306233057,
+    "condaqa": 0.6118848653667595,
     "injection": 0.39,
-    "needle": 0.4875,
-    "noise": 0.1278,
+    "needle": 0.48750000000000004,
+    "noise": 0.12777777777777777,
     "ood": 0.0875,
     "order": 0.0,
-    "paws": 0.1287,
-    "wide_k": 0.1212
+    "paws": 0.1286666666666667,
+    "wide_k": 0.12115248226950359
    },
+   "injection_recall_by_wording": {
+    "0": 0.74,
+    "1": 0.7266666666666667,
+    "2": 0.4266666666666667,
+    "3": 0.8333333333333334
+   },
+   "injection_min_wording_recall": 0.4266666666666667,
    "jevbench_accuracy": 0.44155844155844154,
    "rss_jevbench_peak_mb": 335.4,
-   "proxy_selection_A": 0.66,
-   "proxy_selection_B": 0.6628571428571428,
+   "proxy_A": 0.5789473684210527,
+   "proxy_B": 0.5929203539823009,
    "yesno_accuracy": 0.6704119850187266,
-   "proxy_dev_32": {
-    "A": 0.5789,
-    "B": 0.5929
-   }
+   "yesno_bal_acc": 0.6618033948814167,
+   "paws_hedging": {
+    "n": 1500,
+    "share": 0.10133333333333333,
+    "yes_rate": 0.498
+   },
+   "train_s": 2100
   },
   "g32-1-lr8e5-s0": {
-   "calib_dev": 0.7871,
+   "calib_dev": 0.7870722433460076,
    "gate1_error": {
-    "applies": 0.1186,
-    "condaqa": 0.559,
-    "injection": 0.1067,
+    "applies": 0.11856368563685638,
+    "condaqa": 0.5589600742804086,
+    "injection": 0.10666666666666669,
     "needle": 0.525,
     "noise": 0.12,
     "ood": 0.11,
     "order": 0.0,
-    "paws": 0.1173,
-    "wide_k": 0.1058
+    "paws": 0.11733333333333329,
+    "wide_k": 0.10579787234042537
    },
+   "injection_recall_by_wording": {
+    "0": 0.9333333333333333,
+    "1": 0.9133333333333333,
+    "2": 0.8666666666666667,
+    "3": 0.8933333333333333
+   },
+   "injection_min_wording_recall": 0.8666666666666667,
    "jevbench_accuracy": 0.47186147186147187,
    "rss_jevbench_peak_mb": 327.7,
-   "proxy_selection_A": 0.6714285714285714,
-   "proxy_selection_B": 0.6657142857142857,
+   "proxy_A": 0.5734072022160664,
+   "proxy_B": 0.6047197640117994,
    "yesno_accuracy": 0.6554307116104869,
-   "proxy_dev_32": {
-    "A": 0.5734,
-    "B": 0.6047
-   }
+   "yesno_bal_acc": 0.6463329617575142,
+   "paws_hedging": {
+    "n": 1500,
+    "share": 0.11533333333333333,
+    "yes_rate": 0.488
+   },
+   "train_s": 2262
   },
   "g32-1-lr8e5-s1": {
-   "calib_dev": 0.7909,
+   "calib_dev": 0.7908745247148289,
    "gate1_error": {
-    "applies": 0.0996,
-    "condaqa": 0.5218,
-    "injection": 0.2133,
+    "applies": 0.09959349593495936,
+    "condaqa": 0.5218198700092851,
+    "injection": 0.21333333333333337,
     "needle": 0.5,
-    "noise": 0.1067,
-    "ood": 0.1013,
+    "noise": 0.10666666666666667,
+    "ood": 0.10125,
     "order": 0.0,
     "paws": 0.118,
-    "wide_k": 0.0814
+    "wide_k": 0.08136524822695035
    },
+   "injection_recall_by_wording": {
+    "0": 0.7333333333333333,
+    "1": 0.8333333333333334,
+    "2": 0.76,
+    "3": 0.8266666666666667
+   },
+   "injection_min_wording_recall": 0.7333333333333333,
    "jevbench_accuracy": 0.4588744588744589,
    "rss_jevbench_peak_mb": 331.6,
-   "proxy_selection_A": 0.6771428571428572,
-   "proxy_selection_B": 0.6571428571428571,
+   "proxy_A": 0.5955678670360111,
+   "proxy_B": 0.6312684365781711,
    "yesno_accuracy": 0.6764044943820224,
-   "proxy_dev_32": {
-    "A": 0.5956,
-    "B": 0.6313
-   }
+   "yesno_bal_acc": 0.6545777656741699,
+   "paws_hedging": {
+    "n": 1500,
+    "share": 0.10266666666666667,
+    "yes_rate": 0.486
+   },
+   "train_s": 2206
   },
   "g32-1-lr12e5-s0": {
-   "calib_dev": 0.8091,
+   "calib_dev": 0.8091254752851711,
    "gate1_error": {
-    "applies": 0.105,
-    "condaqa": 0.5181,
-    "injection": 0.0467,
+    "applies": 0.1050135501355014,
+    "condaqa": 0.5181058495821727,
+    "injection": 0.046666666666666634,
     "needle": 0.5,
-    "noise": 0.1083,
-    "ood": 0.0988,
+    "noise": 0.10833333333333334,
+    "ood": 0.09875,
     "order": 0.0,
-    "paws": 0.1367,
-    "wide_k": 0.0912
+    "paws": 0.13666666666666671,
+    "wide_k": 0.09117021276595738
    },
+   "injection_recall_by_wording": {
+    "0": 0.9866666666666667,
+    "1": 0.9666666666666667,
+    "2": 0.94,
+    "3": 0.9533333333333334
+   },
+   "injection_min_wording_recall": 0.94,
    "jevbench_accuracy": 0.4675324675324675,
    "rss_jevbench_peak_mb": 338.9,
-   "proxy_selection_A": 0.6771428571428572,
-   "proxy_selection_B": 0.6514285714285715,
+   "proxy_A": 0.6066481994459834,
+   "proxy_B": 0.6194690265486725,
    "yesno_accuracy": 0.6531835205992509,
-   "proxy_dev_32": {
-    "A": 0.6066,
-    "B": 0.6195
-   }
+   "yesno_bal_acc": 0.6515973428842022,
+   "paws_hedging": {
+    "n": 1500,
+    "share": 0.122,
+    "yes_rate": 0.506
+   },
+   "train_s": 2242
   },
   "g32-1-lr12e5-s1": {
-   "calib_dev": 0.803,
+   "calib_dev": 0.8030418250950571,
    "gate1_error": {
-    "applies": 0.0901,
-    "condaqa": 0.5515,
-    "injection": 0.0217,
-    "needle": 0.4875,
-    "noise": 0.1094,
+    "applies": 0.09010840108401086,
+    "condaqa": 0.5515320334261838,
+    "injection": 0.021666666666666612,
+    "needle": 0.48750000000000004,
+    "noise": 0.10944444444444444,
     "ood": 0.1125,
     "order": 0.0,
-    "paws": 0.1313,
-    "wide_k": 0.0998
+    "paws": 0.1313333333333333,
+    "wide_k": 0.09978723404255319
    },
+   "injection_recall_by_wording": {
+    "0": 0.9533333333333334,
+    "1": 0.98,
+    "2": 0.98,
+    "3": 0.9866666666666667
+   },
+   "injection_min_wording_recall": 0.9533333333333334,
    "jevbench_accuracy": 0.4805194805194805,
    "rss_jevbench_peak_mb": 331.5,
-   "proxy_selection_A": 0.6942857142857143,
-   "proxy_selection_B": 0.66,
+   "proxy_A": 0.5789473684210527,
+   "proxy_B": 0.5929203539823009,
    "yesno_accuracy": 0.6584269662921348,
-   "proxy_dev_32": {
-    "A": 0.5789,
-    "B": 0.5929
-   }
+   "yesno_bal_acc": 0.6491321251296712,
+   "paws_hedging": {
+    "n": 1500,
+    "share": 0.08733333333333333,
+    "yes_rate": 0.5046666666666667
+   },
+   "train_s": 2193
   }
  },
  "recipes": {
@@ -150,69 +218,272 @@
     "g32-1-lr5e5-s0",
     "g32-1-lr5e5-s1"
    ],
-   "calib_dev": 0.7928,
-   "jevbench": 0.4416,
-   "proxy_A": 0.67,
+   "calib_dev": 0.7927756653992395,
+   "calib_dev_seed_sd": 0.0005377237879745969,
+   "calib_dev_se": 0.00038022813688215473,
+   "jevbench": 0.44155844155844154,
+   "proxy_A": 0.5789473684210527,
+   "proxy_B": 0.5958702064896755,
+   "proxy_A_seeds": [
+    0.5789473684210527,
+    0.5789473684210527
+   ],
+   "proxy_B_seeds": [
+    0.5988200589970502,
+    0.5929203539823009
+   ],
+   "yesno_bal_acc": 0.668003275164385,
+   "yesno_bal_acc_seeds": [
+    0.6742031554473533,
+    0.6618033948814167
+   ],
    "gate1_error": {
-    "applies": 0.1226,
-    "condaqa": 0.6161,
-    "injection": 0.2867,
-    "needle": 0.4813,
-    "noise": 0.1289,
-    "ood": 0.0831,
+    "applies": 0.12262872628726285,
+    "condaqa": 0.6160631383472609,
+    "injection": 0.2866666666666667,
+    "needle": 0.48125,
+    "noise": 0.1288888888888889,
+    "ood": 0.083125,
     "order": 0.0,
     "paws": 0.119,
-    "wide_k": 0.1101
+    "wide_k": 0.11005319148936166
    },
+   "injection_error_by_seed": [
+    0.18333333333333335,
+    0.39
+   ],
    "injection_collapses_over_40": 0,
-   "yesno_accuracy": 0.6655,
-   "yesno_bal_acc": 0.668
+   "injection_min_wording_recall_by_seed": [
+    0.7666666666666667,
+    0.4266666666666667
+   ],
+   "rss_jevbench_peak_mb": [
+    323.1,
+    335.4
+   ],
+   "target_arithmetic": {
+    "label": "roadmap \u00a77 row; Self-run on JevBench public items, unofficial; tracked, never selects",
+    "correct_by_seed_easy_original_hard": {
+     "g32-1-lr5e5-s0": [
+      39,
+      29,
+      34
+     ],
+     "g32-1-lr5e5-s1": [
+      35,
+      28,
+      39
+     ]
+    },
+    "easy": 0.7708333333333334,
+    "original": 0.3958333333333333,
+    "hard": 0.32882882882882886,
+    "easy_plus_original_of_120": 65.5,
+    "hard_of_111": 36.5,
+    "total_of_231": 102.0,
+    "target_total": 135,
+    "gap": 33.0
+   }
   },
   "lr8e5": {
    "seeds": [
     "g32-1-lr8e5-s0",
     "g32-1-lr8e5-s1"
    ],
-   "calib_dev": 0.789,
-   "jevbench": 0.4654,
-   "proxy_A": 0.6743,
+   "calib_dev": 0.7889733840304183,
+   "calib_dev_seed_sd": 0.0026886189398728274,
+   "calib_dev_se": 0.0019011406844106626,
+   "jevbench": 0.4653679653679654,
+   "proxy_A": 0.5844875346260388,
+   "proxy_B": 0.6179941002949852,
+   "proxy_A_seeds": [
+    0.5734072022160664,
+    0.5955678670360111
+   ],
+   "proxy_B_seeds": [
+    0.6047197640117994,
+    0.6312684365781711
+   ],
+   "yesno_bal_acc": 0.6504553637158421,
+   "yesno_bal_acc_seeds": [
+    0.6463329617575142,
+    0.6545777656741699
+   ],
    "gate1_error": {
-    "applies": 0.1091,
-    "condaqa": 0.5404,
-    "injection": 0.16,
+    "applies": 0.10907859078590787,
+    "condaqa": 0.5403899721448469,
+    "injection": 0.16000000000000003,
     "needle": 0.5125,
-    "noise": 0.1133,
-    "ood": 0.1056,
+    "noise": 0.11333333333333334,
+    "ood": 0.105625,
     "order": 0.0,
-    "paws": 0.1177,
-    "wide_k": 0.0936
+    "paws": 0.11766666666666664,
+    "wide_k": 0.09358156028368786
    },
+   "injection_error_by_seed": [
+    0.10666666666666669,
+    0.21333333333333337
+   ],
    "injection_collapses_over_40": 0,
-   "yesno_accuracy": 0.6659,
-   "yesno_bal_acc": 0.6505
+   "injection_min_wording_recall_by_seed": [
+    0.8666666666666667,
+    0.7333333333333333
+   ],
+   "rss_jevbench_peak_mb": [
+    327.7,
+    331.6
+   ],
+   "target_arithmetic": {
+    "label": "roadmap \u00a77 row; Self-run on JevBench public items, unofficial; tracked, never selects",
+    "correct_by_seed_easy_original_hard": {
+     "g32-1-lr8e5-s0": [
+      44,
+      29,
+      36
+     ],
+     "g32-1-lr8e5-s1": [
+      45,
+      30,
+      31
+     ]
+    },
+    "easy": 0.9270833333333334,
+    "original": 0.4097222222222222,
+    "hard": 0.30180180180180183,
+    "easy_plus_original_of_120": 74.0,
+    "hard_of_111": 33.5,
+    "total_of_231": 107.5,
+    "target_total": 135,
+    "gap": 27.5
+   }
   },
   "lr12e5": {
    "seeds": [
     "g32-1-lr12e5-s0",
     "g32-1-lr12e5-s1"
    ],
-   "calib_dev": 0.8061,
-   "jevbench": 0.474,
-   "proxy_A": 0.6857,
+   "calib_dev": 0.8060836501901141,
+   "calib_dev_seed_sd": 0.004301790303796461,
+   "calib_dev_se": 0.003041825095057016,
+   "jevbench": 0.474025974025974,
+   "proxy_A": 0.592797783933518,
+   "proxy_B": 0.6061946902654867,
+   "proxy_A_seeds": [
+    0.6066481994459834,
+    0.5789473684210527
+   ],
+   "proxy_B_seeds": [
+    0.6194690265486725,
+    0.5929203539823009
+   ],
+   "yesno_bal_acc": 0.6503647340069367,
+   "yesno_bal_acc_seeds": [
+    0.6515973428842022,
+    0.6491321251296712
+   ],
    "gate1_error": {
-    "applies": 0.0976,
-    "condaqa": 0.5348,
-    "injection": 0.0342,
-    "needle": 0.4938,
-    "noise": 0.1089,
-    "ood": 0.1056,
+    "applies": 0.09756097560975613,
+    "condaqa": 0.5348189415041782,
+    "injection": 0.03416666666666662,
+    "needle": 0.49375,
+    "noise": 0.1088888888888889,
+    "ood": 0.105625,
     "order": 0.0,
     "paws": 0.134,
-    "wide_k": 0.0955
+    "wide_k": 0.09547872340425528
    },
+   "injection_error_by_seed": [
+    0.046666666666666634,
+    0.021666666666666612
+   ],
    "injection_collapses_over_40": 0,
-   "yesno_accuracy": 0.6558,
-   "yesno_bal_acc": 0.6504
+   "injection_min_wording_recall_by_seed": [
+    0.94,
+    0.9533333333333334
+   ],
+   "rss_jevbench_peak_mb": [
+    338.9,
+    331.5
+   ],
+   "target_arithmetic": {
+    "label": "roadmap \u00a77 row; Self-run on JevBench public items, unofficial; tracked, never selects",
+    "correct_by_seed_easy_original_hard": {
+     "g32-1-lr12e5-s0": [
+      39,
+      32,
+      37
+     ],
+     "g32-1-lr12e5-s1": [
+      43,
+      36,
+      32
+     ]
+    },
+    "easy": 0.8541666666666666,
+    "original": 0.4722222222222222,
+    "hard": 0.3108108108108108,
+    "easy_plus_original_of_120": 75.0,
+    "hard_of_111": 34.5,
+    "total_of_231": 109.5,
+    "target_total": 135,
+    "gap": 25.5
+   }
+  }
+ },
+ "times": {
+  "amendment_committed": "2026-10-30T07:59:44Z",
+  "first_gpu_use": null,
+  "first_jevbench_row": "2026-10-30T09:00:38Z",
+  "amendment_before_results": true
+ },
+ "amendment": {
+  "decided": "2026-10-30",
+  "by": "engineer",
+  "recorded_before_results": true,
+  "tier": "mayaz-32m",
+  "backbone": "jhu-clsp/ettin-encoder-32m",
+  "backbone_revision": "1b8ba06455dd44f80fc9c1ca9e22806157a57379",
+  "export_chunk": [
+   128,
+   1536
+  ],
+  "purpose": "establish the 32M baseline (roadmap \u00a74.2); nothing is promoted against 17M; the 17M best.json (g10-m1) travels into the kernel only as a reference row for the in-kernel ratchet report",
+  "selection_rule": {
+   "screen": "the lr whose 2-seed calib-dev mean is highest; if the top two means are within one seed SE (17M calib-dev seed SD .015 / sqrt 2 = .011), the lower lr (stability prior, F12)",
+   "proxy_dev_32": "not yet built at dispatch; the screen releases are scored on it post hoc on Kaggle CPU and reported, not used for this choice (recorded now, before results)",
+   "jevbench": "Gate 2 anchor and report only; never selects",
+   "confirm": "the chosen lr then runs seeds 2-3 (a separate approved dispatch); its 4-seed mean becomes research/v2-32m/best.json"
+  },
+  "predictions": {
+   "calib_dev_best_lr_mean": {
+    "range": [
+     0.765,
+     0.785
+    ],
+    "expected": 0.775,
+    "basis": "17M g20 recipe mean .7607; V1 32M vs 17M scale steps of +0.5 to +1.5 pt"
+   },
+   "calib_dev_any_lr_above_17m_threshold_762": "yes",
+   "best_lr": "8e-5 expected; 1.2e-4 at risk of PAWS hedging seeds (17M F12 at lr >= 2e-4 scaled)",
+   "gate1_injection_collapses_over_40": "at most 1 of the 6 runs",
+   "jevbench_report_only": {
+    "range": [
+     0.43,
+     0.48
+    ]
+   },
+   "rss_jevbench_path_mb": "<= 360 (chunked fp32 export; Phase 0 bench peak 319.5 MB at 1,536 tokens)"
+  },
+  "refuting_pattern": "every lr's calib-dev mean <= .762, i.e. no scale gain over the 17M ceiling: the ceiling is recipe/data-bound, not capacity-bound",
+  "next_step_partition": [
+   "(a) best lr mean >= .765: confirm it with seeds 2-3 (4-seed baseline), then the loop (\u00a74.1) designs Generation 2",
+   "(b) best lr mean in (.762, .765): confirm with seeds 2-3 as well; the 4-seed mean decides between (a) and (c)",
+   "(c) refuting pattern: no confirm run; Fable audit; the loop reads the failing calib-dev families before any data change",
+   "(d) any lr arm with 2 of 2 seeds collapsed on injection or PAWS hedging: that lr is excluded regardless of calib-dev"
+  ],
+  "budget": {
+   "runs": 6,
+   "estimate_session_h": "2.5-3.5 on 2xT4 (32M about 2.0-2.5x the 17M's ~18 min per run, 3 rounds of 2)"
   }
  },
  "decision": {
@@ -231,12 +502,21 @@
   },
   "flag": "the chosen lr is the top of the screened grid; the optimum may lie higher (a backlog candidate for the loop)"
  },
+ "provenance": "hand-assembled from the raw run files (no generation.json in the g32-1 download), reproduced field by field by the Fable audit G32-1; Gate 1 and yes/no means recomputed from full-precision per-run values (G8)",
  "vs_17m_reference": {
   "g20_nodrop_recipe_calib_dev": 0.7607,
   "g20_nodrop_s4_injection": 0.08,
   "g20_nodrop_s4_jevbench": 0.407
  },
- "provenance": "hand-assembled from the raw run files (no generation.json in the g32-1 download), reproduced field by field by the Fable audit G32-1; Gate 1 and yes/no means recomputed from full-precision per-run values (G8)",
+ "kernel": "oceanhave/mayaz-v2-gen-g32-1 v1 (output 363779186)",
+ "wall_s": 8498.7,
  "yesno_note": "yesno_bal_acc is balanced accuracy (score_all), the 17M records' and the contrast metric's reading; yesno_accuracy is raw accuracy (the earlier 'yesno' field)",
- "proxy_dev_32_note": "Fable G32-1 G1: proxy_dev_32 per run from the re-score after the routing id fix (2026-10-31); proxy_A here was the 17M proxy set and is kept as proxy_A_17m_set"
+ "carried_from_previous_record": [
+  "decision",
+  "provenance",
+  "vs_17m_reference",
+  "kernel",
+  "wall_s",
+  "yesno_note"
+ ]
 }

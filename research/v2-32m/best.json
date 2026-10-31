@@ -73,5 +73,31 @@
  "bench_note": "latency PENDING (no latency cap, D3); peak RSS on the JevBench path 328-339 MB with the chunked fp32 export",
  "releasable": true,
  "yesno_bal_acc": 0.6487,
- "proxy_dev_32_note": "Fable G32-1 G1: seeds[].proxy is the proxy-dev-32 score (re-score after the routing id fix, Kaggle sweep 2026-10-31; selection families, by half); proxy_17m_set keeps the 17M-set score the gen kernel wrote, never used to select a 32M recipe"
+ "proxy_dev_32_note": "Fable G32-1 G1: seeds[].proxy is the proxy-dev-32 score (re-score after the routing id fix, Kaggle sweep 2026-10-31; selection families, by half); proxy_17m_set keeps the 17M-set score the gen kernel wrote, never used to select a 32M recipe",
+ "calib_dev_confirm_pair": {
+  "value": 0.7948669201520913,
+  "seeds": [
+   "g32-1-lr12e5-s2",
+   "g32-1-lr12e5-s3"
+  ],
+  "note": "Fable G32-1 G4: the 4-seed mean .8005 re-uses the screen seeds that won the lr selection (winner's curse, about 0.2-0.4 pt high); the confirm pair alone is the unbiased reading of the recipe"
+ },
+ "rss_replay_peak_mb": {
+  "note": "Fable G32-1 G6: the 400 MB rule is judged on the server replay path from Gen 2 on (doc/runs)",
+  "arena_off_max_positions_512": {
+   "s0": 439.6,
+   "s2": 434.8,
+   "source": "doc/runs/replay_g32-1.json"
+  },
+  "p1_max_positions_1536": {
+   "s0": 314.6,
+   "s2": 310.1,
+   "source": "doc/runs/replay_p1_g32-1.json"
+  },
+  "p1_drift_2000_requests": {
+   "s0": 304.2,
+   "s2": 309.5,
+   "source": "doc/runs/drift_p1_g32-1.json"
+  }
+ }
 }

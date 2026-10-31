@@ -702,3 +702,21 @@ Verified by an independent audit on 2026-10-30. ONNX Runtime claims were checked
     | 4 GB | 4,096 / 5,120 | quality | 2,248.2 | 3,200 | 35 MB |
 
   - **Not yet live on Render:** the configured mayaz-32m tier is the V1-family asset. Its graph size differs from the curve, so the server runs static. The cap goes live when a V2 32M release ships with memcurve.json beside the model.
+- **2026-10-31, Generation 1 closed: Fable G32-1 G3, G4, G5 and G10 done; all ten findings now closed.**
+  - **G3, records:**
+    - `scripts/v2_judge_generation.py --baseline` writes a tier's first-baseline record from the raw kernel files. It takes several kernels, can be restricted to named recipes with `--recipes`, and reads tier-set proxy scores from `--proxy-dir`.
+    - `judged_g32-1.json` / `judged_g32-1c.json` are now judge-written, and reproduce every hand number: calib-dev .7928 / .7890 / .8061 and the 4-seed .8005 (SD .0071, SE .0035), JevBench, proxy-dev-32 A / B, yes/no balanced accuracy, every Gate 1 slice, the §7 row (110.75 of 231, gap 24.25) and the F12 PAWS shares. The only difference is noise .1088 vs the hand .1087, the hand's rounding (G8a).
+    - The narrative "decision" blocks carry over, labelled. `times` shows the amendment committed before the first GPU use and before the first result.
+  - **G3, rule:** the judge now applies the §1 promotion rule for 32M (`promotion_2se`): recipe-mean selection score ≥ baseline + 2 × SE, SE = pooled seed SD / √4. The 17M judging stays as locked.
+  - **G4:**
+    - `best.json` carries the unbiased confirm-pair reading .7949 beside the biased .8005.
+    - It also carries `rss_replay_peak_mb`: arena off at 512 positions 439.6 / 434.8; P1 at 1,536 positions 314.6 / 310.1; P1 drift 304.2 / 309.5.
+    - The Gen 2 amendment states 4 seeds per decided arm and the threshold in points.
+  - **G5:**
+    - "No seed over .40" is the existing `seed_max_error` criterion.
+    - The new `mean_max_delta` criterion holds the recipe-mean injection error to the baseline + an absolute margin (the audit proposes .146 + .02, not the .149 MAD floor). The Gen 2 amendment sets the numbers.
+    - Each seed's minimum wording recall is now reported in judged records (baseline: .94 / .95 / .67 / .36).
+  - **G10:**
+    - Downloaded `generation.json` and `train_summary.json` (lr5e5-s1, lr8e5-s0, lr8e5-s1), plus the full s2 and s3 releases and s3's checkpoint. All four baseline seeds now load, at the same graph size and tokenizer.
+    - The unchosen lr8e5 arms carry `PARTIAL.json`, since their weights are not used.
+    - `tests/data/test_dev_locks_32m.py` checks proxy-dev-32 A / B and holdout-32 against their manifests.

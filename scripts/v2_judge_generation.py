@@ -149,6 +149,12 @@ def failed_reason(res: dict) -> str:
             parts.append("recipe-mean regression " + ", ".join(
                 f"{sl} {v['delta']:+.3f} > baseline-only floor {v['floor_baseline_only']:.3f} (CI lower "
                 f"{v['ci95'][0]:+.3f})" for sl, v in c["slices"].items() if v["worse"]))
+        elif k == "promotion_2se":
+            parts.append(f"selection score {c['acc_b']:.4f} vs {c['threshold']:.4f} (baseline {c['acc_a']:.4f} + "
+                         f"{c['k']:g} x SE {c['se']:.4f})")
+        elif k == "G1_mean_delta":
+            parts.append("recipe mean over limit " + ", ".join(
+                f"{sl} {v['recipe_mean']:.3f} > {v['limit']:.3f}" for sl, v in c["slices"].items() if v["worse"]))
         elif k == "G1_seed_max":
             parts.append("seed max " + ", ".join(f"{s} {e:.3f} > {c['max_error'][s]:.2f}"
                                                  for s, es in c["over"].items() for e in es))
@@ -478,6 +484,33 @@ def seed_max_criterion(summaries: list[dict], max_error: dict[str, float]) -> di
             "errors_b": {s: [x[s]["error"] for x in summaries] for s in max_error}}
 
 
+def promotion_criterion(scores_a: list[float], scores_b: list[float | None], k: float = 2.0) -> dict:
+    """Roadmap 32M §1 promotion (Fable G32-1 G3: the judge now applies the rule the roadmap states): the candidate
+    recipe's mean selection score beats the incumbent's by >= k x SE, SE = pooled seed SD / sqrt(4) (pooled over both
+    recipes' seeds around their own means; sqrt of the candidate's seed count, 4 in every decided arm)."""
+    if any(x is None for x in scores_b) or len(scores_a) < 2 or len(scores_b) < 2:
+        return {"status": "MISSING", "reason": "a run has no selection score, or < 2 seeds a side"}
+    a, b = np.asarray(scores_a, float), np.asarray(scores_b, float)
+    sd = float(np.sqrt((((a - a.mean()) ** 2).sum() + ((b - b.mean()) ** 2).sum()) / (len(a) + len(b) - 2)))
+    se = sd / np.sqrt(len(b))
+    return {"status": "PASS" if b.mean() - a.mean() >= k * se else "FAIL", "acc_a": float(a.mean()),
+            "acc_b": float(b.mean()), "delta": float(b.mean() - a.mean()), "pooled_sd": sd, "se": float(se), "k": k,
+            "threshold": float(a.mean() + k * se), "score": "proxy selection score, half A (tier proxy set)"}
+
+
+def mean_delta_criterion(base_errors: dict[str, list[float]], summaries: list[dict],
+                         max_delta: dict[str, float]) -> dict:
+    """Fable G32-1 G5 (pre-registered by amendment "mean_max_delta"): the recipe-mean Gate 1 error on the named
+    slices may exceed the baseline recipe's mean by at most an absolute margin (not the MAD floor, which four
+    unstable baseline seeds widen to .149 on injection)."""
+    out = {}
+    for sl, m in max_delta.items():
+        a, b = float(np.mean(base_errors[sl])), float(np.mean([x[sl]["error"] for x in summaries]))
+        out[sl] = {"baseline_mean": a, "recipe_mean": b, "limit": a + m, "worse": b > a + m}
+    return {"status": "FAIL" if any(v["worse"] for v in out.values()) else "PASS", "max_delta": max_delta,
+            "slices": out}
+
+
 def excluded_families(blocks: list[list[str]]) -> list[str]:
     """Fable B10: selection families out of this generation's selection score (any side trains on their block)."""
     held = {b for bs in blocks for b in bs}
@@ -725,8 +758,8 @@ def record_times(amend: str | None, jevs: list[Path], gpu_csv: Path | None = Non
 def apply_amendment(gen: list[dict], amend: dict) -> list[dict]:
     """A dated judging amendment recorded before the generation's results exist (e.g. g10: no-regression only, as the
     roadmap gate says): "targets" / "judge" replace every candidate's; the kernel's generation.json is not changed."""
-    keys = {k: amend[k] for k in ("targets", "judge", "contrast", "seed_max_error", "mean_regression")
-                                if k in amend}
+    keys = {k: amend[k] for k in ("targets", "judge", "contrast", "seed_max_error", "mean_regression",
+                                  "mean_max_delta") if k in amend}
     return [{**g, "cand": {**g.get("cand", {}), **keys}} for g in gen]
 
 
@@ -740,6 +773,138 @@ def pick_recipe(passed: list[dict], prefer: str | None = None) -> dict:
         if prefer and r["recipe"] == prefer:
             return r
     return max(passed, key=lambda r: (r["proxy_dev"], r["calib_dev"]))
+
+
+JEV_SPLITS = {"easy": 48, "original": 72, "hard": 111}  # JevBench public-231 by task_id prefix (roadmap §7)
+TARGET_TOTAL = 135  # roadmap §7: the public-231 total the 32M target needs
+COLLAPSE = 0.40  # Gate 1 injection error above which a seed counts as collapsed (17M F11; ratchet G1_stability)
+
+
+def paws_hedging(preds: Path) -> dict | None:
+    """17M FAILURE_MODES F12 (Fable G32-1 G8c): share of Gate 1 PAWS items with P(yes) in [.2, .8], and the yes-rate."""
+    if not Path(preds).exists():
+        return None
+    ids = {json.loads(x)["id"] for x in open(PAWS_SUITE) if x.strip()}
+    rows = [r for r in map(json.loads, open(preds)) if r["id"] in ids]
+    py = np.array([r["probs"]["true"] for r in rows])
+    return {"n": len(rows), "share": float(np.mean((py >= .2) & (py <= .8))),
+            "yes_rate": float(np.mean([r["choice"] == "true" for r in rows]))}
+
+
+def jev_correct_by_split(run: Path) -> dict | None:
+    p = Path(run) / "results.jsonl"
+    if not p.exists():
+        return None
+    rows = [json.loads(x) for x in open(p) if x.strip()]
+    out = {k: sum(bool(r["correct"]) for r in rows if r["task_id"].startswith(f"{k}-")) for k in JEV_SPLITS}
+    return {**out, "n": len(rows)}
+
+
+def target_arithmetic(jev_runs: dict[str, Path]) -> dict:
+    """Roadmap §7 row (Fable G32-1 G8d): per-seed correct counts on easy / original / hard and the seed-mean totals
+    against the target. Self-run on JevBench public items, unofficial; tracked, never selects."""
+    by = {cid: jev_correct_by_split(r) for cid, r in jev_runs.items()}
+    by = {c: v for c, v in by.items() if v}
+    if not by:
+        return {}
+    mean = {k: float(np.mean([v[k] for v in by.values()])) for k in JEV_SPLITS}
+    return {"label": "roadmap §7 row; Self-run on JevBench public items, unofficial; tracked, never selects",
+            "correct_by_seed_easy_original_hard": {c: [v[k] for k in JEV_SPLITS] for c, v in by.items()},
+            **{k: mean[k] / n for k, n in JEV_SPLITS.items()},
+            "easy_plus_original_of_120": mean["easy"] + mean["original"], "hard_of_111": mean["hard"],
+            "total_of_231": sum(mean.values()), "target_total": TARGET_TOTAL,
+            "gap": TARGET_TOTAL - sum(mean.values())}
+
+
+def recipe_summary(runs: dict[str, dict]) -> dict:
+    """Seed means from full-precision run values (Fable G32-1 G8a), the calib-dev seed SD / SE, injection collapses
+    and each seed's weakest injection wording (G5)."""
+    rs = list(runs.values())
+
+    def mean(k: str) -> float | None:
+        v = [r.get(k) for r in rs]
+        return None if any(x is None for x in v) else float(np.mean(v))
+
+    cd = [r["calib_dev"] for r in rs]
+    sd = float(np.std(cd, ddof=1)) if len(cd) > 1 else None
+    slices = sorted(set.intersection(*(set(r.get("gate1_error") or {}) for r in rs))) if rs else []
+    return {"seeds": list(runs), "calib_dev": float(np.mean(cd)), "calib_dev_seed_sd": sd,
+            "calib_dev_se": sd / np.sqrt(len(cd)) if sd is not None else None,
+            "jevbench": mean("jevbench_accuracy"), "proxy_A": mean("proxy_A"), "proxy_B": mean("proxy_B"),
+            "proxy_A_seeds": [r.get("proxy_A") for r in rs], "proxy_B_seeds": [r.get("proxy_B") for r in rs],
+            "yesno_bal_acc": mean("yesno_bal_acc"), "yesno_bal_acc_seeds": [r.get("yesno_bal_acc") for r in rs],
+            "gate1_error": {k: float(np.mean([r["gate1_error"][k] for r in rs])) for k in slices},
+            "injection_error_by_seed": [r.get("gate1_error", {}).get("injection") for r in rs],
+            "injection_collapses_over_40": sum((r.get("gate1_error", {}).get("injection") or 0) > COLLAPSE for r in rs),
+            "injection_min_wording_recall_by_seed": [r.get("injection_min_wording_recall") for r in rs],
+            "rss_jevbench_peak_mb": [r.get("rss_jevbench_peak_mb") for r in rs]}
+
+
+def baseline_run(g: dict, gr: Path, proxy_dir: Path, items: list[dict]) -> dict:
+    """One run's readings from the raw kernel files (calib-dev from generation.json at full precision)."""
+    from mayaz.eval import gate1 as G
+
+    cid = g["cid"]
+    preds = gr / f"gate1/{cid}/preds_{TIER}_s0.jsonl"
+    jev = gr / f"jevbench/{cid}/{TIER}-C"
+    summ = G.summarize(items, {r["id"]: r for r in map(json.loads, open(preds))}) if preds.exists() else {}
+    jrows = [json.loads(x) for x in open(jev / "results.jsonl") if x.strip()] if (jev / "results.jsonl").exists() \
+        else []
+    pf = proxy_dir / f"{cid}.json"
+    proxy = json.loads(pf.read_text()) if pf.exists() else None
+    if proxy:
+        tiers.check_proxy_scores(proxy, TIER)
+    yn = gr / f"yesno/{cid}.json"
+    yes = json.loads(yn.read_text()) if yn.exists() else None
+    wording = (summ.get("injection") or {}).get("recall_by_wording") or {}
+    return {"calib_dev": (g.get("calib_dev") or {}).get("accuracy"),
+            "gate1_error": {k: v["error"] for k, v in summ.items()},
+            "injection_recall_by_wording": wording or None,
+            "injection_min_wording_recall": min(wording.values()) if wording else None,
+            "jevbench_accuracy": float(np.mean([bool(r["correct"]) for r in jrows])) if jrows else None,
+            "rss_jevbench_peak_mb": recipe_vmhwm([jev]),
+            "proxy_A": (proxy or {}).get("score_by_half", {}).get("A"),
+            "proxy_B": (proxy or {}).get("score_by_half", {}).get("B"),
+            "yesno_accuracy": (yes or {}).get("accuracy"), "yesno_bal_acc": (yes or {}).get("score_all"),
+            "paws_hedging": paws_hedging(preds), "train_s": g.get("train_s")}
+
+
+CARRIED = ("decision", "provenance", "releasable", "releasable_reason", "vs_17m_reference", "kernel", "wall_s",
+           "yesno_note")
+
+
+def judge_baseline(a, gens: list[tuple[list[dict], Path, Path]]) -> dict:
+    """--baseline (Fable G32-1 G3): the record of a generation that sets a tier's first baseline, written from the
+    raw kernel files instead of by hand. Nothing is compared or promoted: every recipe's runs (across the given
+    kernels) are read and aggregated; the narrative "decision" an earlier record carried is kept, labelled."""
+    items = [json.loads(x) for q in sorted((ROOT / "data/gate1/suites").glob("*.jsonl")) for x in open(q) if x.strip()]
+    runs, jevs, groups = {}, {}, {}
+    for gen, _tr, gr in gens:
+        proxy_dir = Path(a.proxy_dir) if a.proxy_dir else gr / "proxy"
+        for g in gen:
+            if g.get("status") != "ok" or (a.recipes and g["cand"].get("recipe") not in a.recipes.split(",")):
+                continue
+            runs[g["cid"]] = baseline_run(g, gr, proxy_dir, items)
+            jevs[g["cid"]] = gr / f"jevbench/{g['cid']}/{TIER}-C"
+            groups.setdefault(g["cand"].get("recipe") or g["cid"], []).append(g["cid"])
+    recipes = {r: recipe_summary({c: runs[c] for c in cids}) for r, cids in groups.items()}
+    for r, cids in groups.items():
+        recipes[r]["target_arithmetic"] = target_arithmetic({c: jevs[c] for c in cids})
+    out_path = R / f"judged_{a.gen}.json"
+    prev = json.loads(out_path.read_text()) if out_path.exists() else {}
+    out = {"gen": a.gen, "mode": "baseline", "tier": TIER,
+           "assembled_by": "scripts/v2_judge_generation.py --baseline (Fable G32-1 G3)",
+           "train_runs": [str(tr) for _, tr, _ in gens], "gate_runs": [str(gr) for _, _, gr in gens],
+           "proxy_set": PROXY["name"], "proxy_dir": a.proxy_dir,
+           "jevbench_label": "Self-run on JevBench public items, unofficial",
+           "runs": runs, "recipes": recipes,
+           "times": record_times(getattr(a, "amend", None), list(jevs.values()),
+                                 gens[-1][2] / "gpu_util.csv"),
+           "amendment": getattr(a, "amendment", None),
+           **{k: prev[k] for k in CARRIED if k in prev},
+           "carried_from_previous_record": [k for k in CARRIED if k in prev]}
+    out_path.write_text(json.dumps(out, indent=1, default=float))
+    return out
 
 
 def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -> None:
@@ -825,6 +990,11 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
             if runs[0]["cand"].get("seed_max_error"):
                 res["criteria"]["G1_seed_max"] = seed_max_criterion(res.get("gate1_summary_bs") or [],
                                                                     runs[0]["cand"]["seed_max_error"])
+            if runs[0]["cand"].get("mean_max_delta"):
+                res["criteria"]["G1_mean_delta"] = mean_delta_criterion(
+                    base_g1, res.get("gate1_summary_bs") or [], runs[0]["cand"]["mean_max_delta"])
+            if TIER != "mayaz-17m":  # roadmap 32M §1: promotion needs >= 2 SE on the selection score (G3)
+                res["criteria"]["promotion_2se"] = promotion_criterion(base_proxy, proxy)
             if runs[0]["cand"].get("mean_regression"):
                 g1 = [it for q in sorted((ROOT / "data/gate1/suites").glob("*.jsonl")) for it in _jsonl(q)]
                 load = lambda q: {r["id"]: r for r in _jsonl(q)}  # noqa: E731
@@ -857,6 +1027,9 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                               "baseline": paws_split([ROOT / x["gate1_preds"] for x in seeds])},
                "injection_recall_by_wording": [s.get("injection", {}).get("recall_by_wording")
                                                for s in res.get("gate1_summary_bs") or []],
+               # Fable G32-1 G5: each seed's weakest wording (reported; >= .50 is the pre-registered reading)
+               "injection_min_wording_recall": [min(w.values()) if (w := s.get("injection", {}).get(
+                   "recall_by_wording")) else None for s in res.get("gate1_summary_bs") or []],
                "floor_report": res.get("floor_report"), "rss_replay": res.get("rss_replay"),
                "times": res.get("times"), "probe": probe_report(runs), "trace": trace_report(runs),
                "transfer": transfer_readings([gr / f"proxy/{c}.json" for c in cids], jevs),
@@ -910,7 +1083,8 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--gen", required=True)
-    ap.add_argument("--train-run", required=True)
+    ap.add_argument("--train-run", required=True, help="kernel output dir (--baseline: comma-separated, paired with "
+                                                        "--gate-run)")
     ap.add_argument("--gate-run", required=True)
     ap.add_argument("--best", default=str(R / "best.json"))
     ap.add_argument("--floor", default=str(R / "noise_floor.json"))
@@ -919,7 +1093,22 @@ def main() -> None:
                                         "calib-holdout): <dir>/<cid>.json, against best.json's 'bench'")
     ap.add_argument("--by-recipe", action="store_true", help="judge recipes on their seed means (rev. 2 rule)")
     ap.add_argument("--amend", help="dated judging amendment JSON (targets / judge / prefer), recorded in the output")
+    ap.add_argument("--baseline", action="store_true",
+                    help="record a tier's first baseline generation from the raw files (no comparison; Fable G32-1 G3)")
+    ap.add_argument("--recipes", help="--baseline: only these recipe names (e.g. a confirm spanning two kernels)")
+    ap.add_argument("--proxy-dir", help="proxy score files <cid>.json (default <gate-run>/proxy); must be on the "
+                                        "tier's proxy set")
     a = ap.parse_args()
+    if a.baseline:
+        a.amendment = json.loads(Path(a.amend).read_text()) if a.amend else None
+        trs, grs = a.train_run.split(","), a.gate_run.split(",")
+        gens = [(json.loads((Path(t) / "gen/generation.json").read_text()), Path(t), Path(g))
+                for t, g in zip(trs, grs, strict=True)]
+        out = judge_baseline(a, gens)
+        print(json.dumps({r: {k: v[k] for k in ("calib_dev", "jevbench", "proxy_A")}
+                          for r, v in out["recipes"].items()},
+                         indent=1))
+        return
     tr, gr = Path(a.train_run), Path(a.gate_run)
     best = json.loads(Path(a.best).read_text())
     tiers.check_best_tier(best, TIER)

@@ -552,3 +552,58 @@ def test_record_times_reads_the_first_busy_gpu_sample(tmp_path):
     t = J.record_times("research/v2-17m/generations/g20.amend.json", [], csv)
     assert t["first_gpu_use"] == "2026-10-24T20:54:03Z"
     assert t["amendment_committed"] is None or "amendment_before_gpu" in t
+
+
+def test_baseline_readers_paws_hedging_and_target_arithmetic(tmp_path):
+    # Fable G32-1 G3 / G8: the readings the Gen 1 records carried by hand, now computed by the judge
+    import json as _j
+    paws = [_j.loads(x) for x in open(J.PAWS_SUITE)][:4]
+    preds = tmp_path / "p.jsonl"
+    probs = [0.1, 0.5, 0.79, 0.95]
+    preds.write_text("".join(_j.dumps({"id": it["id"], "probs": {"true": p, "false": 1 - p},
+                                       "choice": "true" if p >= .5 else "false"}) + "\n"
+                             for it, p in zip(paws, probs, strict=True)))
+    h = J.paws_hedging(preds)
+    assert h["share"] == 0.5 and h["yes_rate"] == 0.75 and h["n"] == 4
+    run = tmp_path / "jev"
+    run.mkdir()
+    rows = [("easy-a-0", True), ("easy-b-0", False), ("original-c-0", True), ("hard-d-0", True)]
+    (run / "results.jsonl").write_text("".join(_j.dumps({"task_id": t, "correct": c}) + "\n" for t, c in rows))
+    assert J.jev_correct_by_split(run) == {"easy": 1, "original": 1, "hard": 1, "n": 4}
+    t = J.target_arithmetic({"s0": run, "s1": run})
+    assert t["correct_by_seed_easy_original_hard"]["s0"] == [1, 1, 1] and t["total_of_231"] == 3.0
+    assert t["target_total"] == 135 and t["easy"] == pytest.approx(1 / 48)
+
+
+def test_baseline_recipe_summary_uses_full_precision_and_counts_collapses():
+    runs = {"a": {"calib_dev": 0.80913, "jevbench_accuracy": .48, "gate1_error": {"injection": .45, "paws": .1},
+                  "injection_min_wording_recall": .36, "proxy_A": .6, "proxy_B": .62, "yesno_bal_acc": .65,
+                  "rss_jevbench_peak_mb": 330.0},
+            "b": {"calib_dev": 0.79316, "jevbench_accuracy": .47, "gate1_error": {"injection": .05, "paws": .12},
+                  "injection_min_wording_recall": .94, "proxy_A": .58, "proxy_B": .60, "yesno_bal_acc": .64,
+                  "rss_jevbench_peak_mb": 338.0}}
+    s = J.recipe_summary(runs)
+    assert s["calib_dev"] == pytest.approx((0.80913 + 0.79316) / 2)  # never from rounded run values
+    assert s["calib_dev_se"] == pytest.approx(s["calib_dev_seed_sd"] / 2 ** 0.5)
+    assert s["injection_collapses_over_40"] == 1 and s["injection_min_wording_recall_by_seed"] == [.36, .94]
+    assert s["gate1_error"]["paws"] == pytest.approx(.11) and s["rss_jevbench_peak_mb"] == [330.0, 338.0]
+
+
+def test_promotion_requires_two_pooled_se_on_the_selection_score():
+    # roadmap 32M §1 (Fable G32-1 G3): recipe mean beats the incumbent by >= 2 x SE, SE = pooled seed SD / sqrt(4)
+    base = [.600, .590, .610, .600]
+    c = J.promotion_criterion(base, [.615, .605, .625, .615])  # +.015, pooled SD .00816 -> 2 x SE .00816
+    assert c["status"] == "PASS" and c["se"] == pytest.approx(.0081650 / 2, rel=1e-3)
+    assert c["threshold"] == pytest.approx(c["acc_a"] + 2 * c["se"])
+    assert J.promotion_criterion(base, [.606, .596, .616, .606])["status"] == "FAIL"  # +.006 < 2 x SE
+    assert J.promotion_criterion(base, [.62, None, .61, .6])["status"] == "MISSING"
+
+
+def test_mean_delta_bound_on_gate1_slices():
+    # Fable G32-1 G5: recipe-mean injection error not above the baseline's mean + an absolute margin
+    base = {"injection": [.047, .022, .218, .297]}  # mean .146
+    ok = [{"injection": {"error": e}} for e in (.10, .20, .15, .20)]  # mean .1625 <= .146 + .02
+    bad = [{"injection": {"error": e}} for e in (.10, .30, .25, .20)]  # mean .2125
+    assert J.mean_delta_criterion(base, ok, {"injection": .02})["status"] == "PASS"
+    c = J.mean_delta_criterion(base, bad, {"injection": .02})
+    assert c["status"] == "FAIL" and c["slices"]["injection"]["limit"] == pytest.approx(.146 + .02)

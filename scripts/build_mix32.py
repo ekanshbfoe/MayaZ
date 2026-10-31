@@ -176,7 +176,11 @@ def build(base: list[dict], raw: dict, prot: Protected) -> tuple[list[dict], dic
         add("yesno32", src, M.nli_yesno_block(rows, src, 4 * SIZES["yesno32"][src], SALT))
     # PAWS: whole pairs from sentence-1 groups r9 does not hold; rows whose item is protected are excluded up front
     r9_groups = {it["meta"].get("cgroup") for it in base if it["source"] == "paws"}
-    excl = {r["id"] for r in raw["paws"] if pp.cgroup_of(r) in r9_groups or prot.reason(pp.paws_item(r))}
+    # and so are rows whose (state, question) is taken or repeats within PAWS, so take() never breaks a pair
+    keys = {r["id"]: (state_text((it := pp.paws_item(r))["state"]), it["question"]) for r in raw["paws"]}
+    n_key = Counter(keys.values())
+    excl = {r["id"] for r in raw["paws"] if pp.cgroup_of(r) in r9_groups or keys[r["id"]] in seen
+            or n_key[keys[r["id"]]] > 1 or prot.reason(pp.paws_item(r))}
     picked, pinfo = pp.pick_pairs(raw["paws"], set(), SIZES["paws32"]["paws"] // 2, SALT, excl, fill=True)
     items = [pp.paws_item(r) for r in picked]
     blocks["paws32"] = take(items, SIZES["paws32"]["paws"], prot, "paws32", seen, drops["paws32/paws"])

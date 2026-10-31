@@ -273,12 +273,11 @@ def mix32_job(models: list[str]) -> tuple[dict, set[str]]:
     job, _ = yesno_job(models)
     r9, out = "train_r9_nodrop.jsonl", "{WORK}/mix32/train_r10_mix100k.jsonl"
     extra = "--extra proxy_dev_32=data/mayaz_v2_32m --extra yesno_dev={CODE}/yesno"
-    steps = [{"name": "unzip_musique",
-              "cmd": "unzip -q -o $(find /kaggle/input -name musique_v1.0.zip | head -1) "
-                     "data/musique_ans_v1.0_train.jsonl -d {WORK}/musique"},
+    musique = "$(find /kaggle/input -name musique_ans_v1.0_train.jsonl | head -1)"  # Kaggle unpacks the zip
+    steps = [{"name": "find_musique", "cmd": f'test -s "{musique}"'},
              {"name": "build_mix32",
               "cmd": f"{{PY}} scripts/build_mix32.py --base data/mayaz_v2_17m/{r9} --jevbench {{JB}} "
-                     f"--musique {{WORK}}/musique/data/musique_ans_v1.0_train.jsonl {extra} --out {{WORK}}/mix32"},
+                     f'--musique "{musique}" {extra} --out {{WORK}}/mix32'},
              {"name": "scan_train_overlap",
               "cmd": f"{{PY}} scripts/scan_train_overlap.py --train {out} --jevbench {{JB}} {extra} "
                      "--out {WORK}/mix32/scan_train_r10_mix100k.json"}]

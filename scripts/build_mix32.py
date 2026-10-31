@@ -8,7 +8,7 @@ The r9 file (57,388 items) is kept byte-identical; six blocks from train splits 
                       (4,000), MNLI and ANLI r1-r3 binarised, entailment vs not
                       (3,500 each); every source 50 / 50
   paws32       4,000  2,000 PAWS-Wiki minimal pairs from sentence-1 groups r9 does not hold (the g19 pair format;
-                     both golds at the same same-bag rate, since half same-bag is not reachable: pick_pairs fill)
+                      both golds at the same same-bag rate, since half same-bag is not reachable: pick_pairs fill)
   adequacy32   4,000  HelpSteer2 helpfulness yes/no on prompts r9 does not hold
   ordinal32    4,000  HelpSteer2 helpfulness 0-4 as score items, level-balanced, on prompts no other block holds
   musique32    3,000  MuSiQue-Ans answer choice over the 20 paragraphs

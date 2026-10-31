@@ -311,7 +311,8 @@ def improvement_criterion(ref: list[float | None], cand: list[float | None]) -> 
 # contrast metric -> (criterion prefix, run folder in the kernel output / best.json seed key, item files): both read
 # the yes/no families (NOUL_FAMILIES) by balanced accuracy; the yes/no dev set (scripts/build_yesno_dev.py, about
 # 1,500 items, engineer decision 2026-10-19) is the same metric on four times the proxy's 350 items
-CONTRAST_METRICS = {"proxy_noul_bal_acc": ("noul", "proxy", "data/proxy_dev/proxy_dev"),
+PROXY = tiers.proxy_set(TIER)  # Fable G32-1 G1: the tier's proxy dev set (32M: proxy-dev-32)
+CONTRAST_METRICS = {"proxy_noul_bal_acc": ("noul", "proxy", f"{PROXY['dir']}/{PROXY['prefix']}"),
                     "yesno_dev_bal_acc": ("yesno", "yesno", "data/yesno_dev/yesno_dev")}
 # the headline's aggregation (Fable G18-5e): proxy.score_all over the yes/no families, seed-mean of each run's score
 AGGREGATION = "seed mean of score_all: item-count-weighted mean of per-family balanced accuracies"
@@ -485,10 +486,11 @@ def excluded_families(blocks: list[list[str]]) -> list[str]:
 
 def selection_a(path: Path, items: list[dict], exclude: list[str]) -> float | None:
     """proxy_score_a, recomputed from the run's per-item correctness without the excluded families (Fable B10)."""
-    if not exclude:
-        return proxy_score_a(path)
     if not path.exists():
         return None
+    tiers.check_proxy_scores(json.loads(path.read_text()), TIER)  # Fable G32-1 G1: never the other tier's set
+    if not exclude:
+        return proxy_score_a(path)
     from mayaz.proxy import SELECTION_FAMILIES, proxy_score
 
     fams = tuple(f for f in SELECTION_FAMILIES if f not in exclude)
@@ -746,8 +748,8 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
     seeds = best.get("seeds") or []
     if len(seeds) < 2:
         raise SystemExit("--by-recipe needs best.json 'seeds' with >= 2 runs of the baseline recipe")
-    pitems = [json.loads(x) for h in ("A", "B") if (ROOT / f"data/proxy_dev/proxy_dev_{h}.jsonl").exists()
-              for x in open(ROOT / f"data/proxy_dev/proxy_dev_{h}.jsonl") if x.strip()]
+    pfiles = [ROOT / f"{PROXY['dir']}/{PROXY['prefix']}_{h}.jsonl" for h in ("A", "B")]
+    pitems = [json.loads(x) for f in pfiles if f.exists() for x in open(f) if x.strip()]
     base_train = train_report(baseline_train_file(seeds) or "")
     reports = {r: train_report(runs[0]["cand"].get("train_file", "train.jsonl"))
                for r, runs in group_recipes(gen).items()}

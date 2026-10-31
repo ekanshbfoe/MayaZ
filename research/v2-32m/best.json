@@ -8,32 +8,52 @@
    "gate1_preds": "runs/v2gen_g32-1/gate1/g32-1-lr12e5-s0/preds_mayaz-32m_s0.jsonl",
    "jev_run": "runs/v2gen_g32-1/jevbench/g32-1-lr12e5-s0/mayaz-32m-C",
    "calib_dev_acc": 0.8091254752851711,
-   "proxy": "runs/v2gen_g32-1/proxy/g32-1-lr12e5-s0.json",
-   "yesno": "runs/v2gen_g32-1/yesno/g32-1-lr12e5-s0.json"
+   "proxy": "runs/proxy32_scores/g32-1-lr12e5-s0.json",
+   "yesno": "runs/v2gen_g32-1/yesno/g32-1-lr12e5-s0.json",
+   "proxy_17m_set": "runs/v2gen_g32-1/proxy/g32-1-lr12e5-s0.json",
+   "proxy_dev_32": {
+    "A": 0.6066,
+    "B": 0.6195
+   }
   },
   {
    "id": "g32-1-lr12e5-s1",
    "gate1_preds": "runs/v2gen_g32-1/gate1/g32-1-lr12e5-s1/preds_mayaz-32m_s0.jsonl",
    "jev_run": "runs/v2gen_g32-1/jevbench/g32-1-lr12e5-s1/mayaz-32m-C",
    "calib_dev_acc": 0.8030418250950571,
-   "proxy": "runs/v2gen_g32-1/proxy/g32-1-lr12e5-s1.json",
-   "yesno": "runs/v2gen_g32-1/yesno/g32-1-lr12e5-s1.json"
+   "proxy": "runs/proxy32_scores/g32-1-lr12e5-s1.json",
+   "yesno": "runs/v2gen_g32-1/yesno/g32-1-lr12e5-s1.json",
+   "proxy_17m_set": "runs/v2gen_g32-1/proxy/g32-1-lr12e5-s1.json",
+   "proxy_dev_32": {
+    "A": 0.5789,
+    "B": 0.5929
+   }
   },
   {
    "id": "g32-1-lr12e5-s2",
    "gate1_preds": "runs/v2gen_g32-1c/gate1/g32-1-lr12e5-s2/preds_mayaz-32m_s0.jsonl",
    "jev_run": "runs/v2gen_g32-1c/jevbench/g32-1-lr12e5-s2/mayaz-32m-C",
    "calib_dev_acc": 0.7965779467680608,
-   "proxy": "runs/v2gen_g32-1c/proxy/g32-1-lr12e5-s2.json",
-   "yesno": "runs/v2gen_g32-1c/yesno/g32-1-lr12e5-s2.json"
+   "proxy": "runs/proxy32_scores/g32-1-lr12e5-s2.json",
+   "yesno": "runs/v2gen_g32-1c/yesno/g32-1-lr12e5-s2.json",
+   "proxy_17m_set": "runs/v2gen_g32-1c/proxy/g32-1-lr12e5-s2.json",
+   "proxy_dev_32": {
+    "A": 0.5956,
+    "B": 0.6342
+   }
   },
   {
    "id": "g32-1-lr12e5-s3",
    "gate1_preds": "runs/v2gen_g32-1c/gate1/g32-1-lr12e5-s3/preds_mayaz-32m_s0.jsonl",
    "jev_run": "runs/v2gen_g32-1c/jevbench/g32-1-lr12e5-s3/mayaz-32m-C",
    "calib_dev_acc": 0.7931558935361217,
-   "proxy": "runs/v2gen_g32-1c/proxy/g32-1-lr12e5-s3.json",
-   "yesno": "runs/v2gen_g32-1c/yesno/g32-1-lr12e5-s3.json"
+   "proxy": "runs/proxy32_scores/g32-1-lr12e5-s3.json",
+   "yesno": "runs/v2gen_g32-1c/yesno/g32-1-lr12e5-s3.json",
+   "proxy_17m_set": "runs/v2gen_g32-1c/proxy/g32-1-lr12e5-s3.json",
+   "proxy_dev_32": {
+    "A": 0.6011,
+    "B": 0.6136
+   }
   }
  ],
  "gate1_preds": "runs/v2gen_g32-1/gate1/g32-1-lr12e5-s0/preds_mayaz-32m_s0.jsonl",
@@ -52,5 +72,6 @@
  "note": "32M baseline (roadmap \u00a74.2): the 17M champion recipe g20-nodrop on ettin-encoder-32m at lr 1.2e-4, 4-seed recipe mean; the 17M champion g20-nodrop-s4 is a reference row only. Recipe promotion by seed means, as 17M.",
  "bench_note": "latency PENDING (no latency cap, D3); peak RSS on the JevBench path 328-339 MB with the chunked fp32 export",
  "releasable": true,
- "yesno_bal_acc": 0.6487
+ "yesno_bal_acc": 0.6487,
+ "proxy_dev_32_note": "Fable G32-1 G1: seeds[].proxy is the proxy-dev-32 score (re-score after the routing id fix, Kaggle sweep 2026-10-31; selection families, by half); proxy_17m_set keeps the 17M-set score the gen kernel wrote, never used to select a 32M recipe"
 }

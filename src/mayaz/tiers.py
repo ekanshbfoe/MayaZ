@@ -17,3 +17,30 @@ def check_best_tier(best: dict, tier: str) -> None:
     got = best.get("tier", "mayaz-17m")
     if got != tier:
         raise ValueError(f"best.json {best.get('id')!r} is a {got} baseline, but this run's tier is {tier}")
+
+
+# The proxy dev set each tier selects on (Fable G32-1 G1): 17M on proxy_dev (ids proxy/...), 32M on proxy-dev-32
+# (D1; ids proxy32/..., built from the sources reserved eval-only for it). dataset = the private Kaggle input.
+PROXY_SETS = {
+    "mayaz-17m": {"dir": "data/proxy_dev", "prefix": "proxy_dev", "id_prefix": "proxy/", "dataset": None,
+                  "name": "the 17M proxy dev set"},
+    "mayaz-32m": {"dir": "data/mayaz_v2_32m", "prefix": "proxy_dev_32", "id_prefix": "proxy32/",
+                  "dataset": "mayaz-proxy-dev-32", "name": "proxy-dev-32"},
+}
+
+
+def proxy_set(tier: str) -> dict:
+    research_dir(tier)  # unknown tiers are loud
+    return PROXY_SETS[tier]
+
+
+def check_proxy_scores(scores: dict, tier: str) -> None:
+    """Refuse a proxy_eval.py score file that was not scored on this tier's proxy set (checked by item id)."""
+    want = proxy_set(tier)
+    ids = list(scores.get("correct") or {})
+    if not ids:
+        raise ValueError("proxy score file has no per-item correctness")
+    if not all(i.startswith(want["id_prefix"]) for i in ids):
+        got = next((s["name"] for s in PROXY_SETS.values() if all(i.startswith(s["id_prefix"]) for i in ids)),
+                   "an unknown set")
+        raise ValueError(f"proxy scores are on {got}, but a {tier} run selects on {want['name']}")

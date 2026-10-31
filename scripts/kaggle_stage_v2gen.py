@@ -1,8 +1,9 @@
 """Stage one V2 generation as a single fused Kaggle kernel (kaggle/v2gen/run_v2gen.py): parallel Step-0 training on
 every GPU, with Gate 1, JevBench and the ratchet against the current best run in the same kernel.
 
-Usage: python scripts/kaggle_stage_v2gen.py --gen g3 --cands research/v2-17m/generations/g3.json [--data] [--tier mayaz-32m]
-           [--best research/v2-17m/best.json] [--floor research/v2-17m/noise_floor.json] [--limit N] [--no-jevbench]
+Usage: python scripts/kaggle_stage_v2gen.py --gen g3 --cands research/v2-17m/generations/g3.json [--data]
+           [--tier mayaz-32m] [--best research/v2-17m/best.json] [--floor research/v2-17m/noise_floor.json]
+           [--limit N] [--no-jevbench]
 Always rebuilds the private code dataset (mayaz-v2-code) so that best/ holds the current M_{N-1}: its Gate 1
 predictions, its JevBench run (results.jsonl, memory.json) and the noise floor. Then:
        kaggle datasets version -p data/kaggle/v2_code -r zip -m MSG
@@ -35,6 +36,16 @@ tiers = importlib.util.module_from_spec(_tspec)
 _tspec.loader.exec_module(tiers)  # no PYTHONPATH needed: the stagers run from a bare checkout
 gate = _load("kaggle_stage_v2gate")
 train = _load("kaggle_stage_v2train")
+
+
+def proxy_job(tier: str) -> dict:
+    """Fable G32-1 G1: the proxy set the kernel scores each run on. 17M: the code package's proxy/ (the default);
+    above it, the tier's set from its private dataset (32M: proxy-dev-32), so selection never reads the 17M set."""
+    ps = tiers.proxy_set(tier)
+    if not ps["dataset"]:
+        return {}
+    return {"proxy": {"glob": f"**/proxy/{ps['prefix']}_A.jsonl", "prefix": ps["prefix"]},
+            "datasets": [ps["dataset"]]}
 
 
 def stage_best(code: Path, best: dict, floor: Path, tier: str = "mayaz-17m") -> None:
@@ -118,7 +129,7 @@ def main() -> None:
            "backbone_revision": a.backbone_revision if a.backbone else train.BACKBONE_REVISION, "by_recipe": by_recipe,
            "tier": a.tier, "export_chunk": a.export_chunk, "data_marker": a.data_marker,
            "cands": cands, "best_id": best["id"], "pip": gate.PIP, "limit": a.limit,
-           "jevbench": not a.no_jevbench, "jevbench_sha": gate.JEVBENCH_SHA}
+           "jevbench": not a.no_jevbench, "jevbench_sha": gate.JEVBENCH_SHA, **proxy_job(a.tier)}
     k = ROOT / f"data/kaggle/v2gen_{a.gen}"
     if k.exists():
         shutil.rmtree(k)
@@ -130,7 +141,8 @@ def main() -> None:
     (k / "kernel-metadata.json").write_text(json.dumps({
         "id": f"{gate.USER}/mayaz-v2-gen-{a.gen}", "title": f"mayaz-v2-gen-{a.gen}", "code_file": "run_v2gen.py",
         "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": True,
-        "enable_internet": True, "dataset_sources": [f"{gate.USER}/{gate.CODE_DS}", f"{gate.USER}/{a.data_ds}"],
+        "enable_internet": True, "dataset_sources": [f"{gate.USER}/{gate.CODE_DS}", f"{gate.USER}/{a.data_ds}",
+                                                    *(f"{gate.USER}/{d}" for d in job.get("datasets", []))],
         "competition_sources": [], "kernel_sources": [], "model_sources": []}, indent=1))
     print("staged", k, [c["cid"] for c in cands], "against", best["id"])
 

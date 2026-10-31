@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from mayaz.tiers import check_best_tier, research_dir
+from mayaz.tiers import check_best_tier, check_proxy_scores, proxy_set, research_dir
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -52,3 +52,44 @@ def test_cpujob_model_ids_name_their_kernel_above_17m():
     job, kernels = cj.yesno_job(["g32-1c/g32-1-lr12e5-s2"])
     assert job["models"] == {"g32-1-lr12e5-s2": "**/gen/cands/g32-1-lr12e5-s2/mayaz-32m/mayaz_fp32.onnx"}
     assert kernels == {"oceanhave/mayaz-v2-gen-g32-1c"}
+
+
+def test_proxy_set_per_tier_and_cross_tier_scores_are_refused():
+    # Fable G32-1 G1: a 32M recipe is selected on proxy-dev-32, never on the 17M proxy dev set
+    assert proxy_set("mayaz-17m")["dir"] == "data/proxy_dev" and proxy_set("mayaz-17m")["prefix"] == "proxy_dev"
+    p32 = proxy_set("mayaz-32m")
+    assert p32["dir"] == "data/mayaz_v2_32m" and p32["prefix"] == "proxy_dev_32" and p32["id_prefix"] == "proxy32/"
+    s17 = {"n": 2, "correct": {"proxy/intent/x/1": 1, "proxy/routing/y/2": 0}}
+    s32 = {"n": 2, "correct": {"proxy32/intent/x/1": 1, "proxy32/routing/api_bank/f/2": 0}}
+    check_proxy_scores(s17, "mayaz-17m")
+    check_proxy_scores(s32, "mayaz-32m")
+    with pytest.raises(ValueError, match="17M proxy dev set"):
+        check_proxy_scores(s17, "mayaz-32m")
+    with pytest.raises(ValueError, match="proxy-dev-32"):
+        check_proxy_scores(s32, "mayaz-17m")
+
+
+def test_32m_baseline_seeds_carry_proxy_dev_32_scores():
+    b32 = json.loads((ROOT / "research/v2-32m/best.json").read_text())
+    for s in b32["seeds"]:
+        assert set(s["proxy_dev_32"]) == {"A", "B"} and s["proxy"].startswith("runs/proxy32_scores/")
+
+
+def test_32m_judge_refuses_17m_proxy_scores(tmp_path, monkeypatch):
+    monkeypatch.setenv("MAYAZ_TIER", "mayaz-32m")
+    judge = _load("v2_judge_generation")
+    assert judge.PROXY["prefix"] == "proxy_dev_32"
+    f = tmp_path / "run.json"
+    f.write_text(json.dumps({"score_by_half": {"A": .6}, "correct": {"proxy/intent/x/1": 1}}))
+    with pytest.raises(ValueError, match="17M proxy dev set"):
+        judge.selection_a(f, [], [])
+    f.write_text(json.dumps({"score_by_half": {"A": .6}, "correct": {"proxy32/intent/x/1": 1}}))
+    assert judge.selection_a(f, [], []) == .6
+
+
+def test_gen_kernel_scores_32m_runs_on_proxy_dev_32():
+    gen = _load("kaggle_stage_v2gen")
+    assert gen.proxy_job("mayaz-17m") == {}  # the code package's proxy/, as before
+    j = gen.proxy_job("mayaz-32m")
+    assert j["proxy"] == {"glob": "**/proxy/proxy_dev_32_A.jsonl", "prefix": "proxy_dev_32"}
+    assert j["datasets"] == ["mayaz-proxy-dev-32"]

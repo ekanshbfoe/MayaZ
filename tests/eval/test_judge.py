@@ -45,7 +45,8 @@ def _g(cid, seed, lr=1e-4, status="ok", calib=0.77, proxy=None, targets=("wide_k
 def _proxy(path, score_a=0.52):
     import json
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"score": score_a, "score_by_half": {"A": score_a, "B": score_a}}))
+    path.write_text(json.dumps({"score": score_a, "score_by_half": {"A": score_a, "B": score_a},
+                                "correct": {"proxy/intent/x/0": 1}}))  # 17M proxy ids (tiers.check_proxy_scores)
 
 
 def _base_seeds(tmp_path, n=3, score_a=0.52):
@@ -299,11 +300,11 @@ def test_amendment_can_add_a_contrast_over_the_incumbent():
 def test_selection_drops_a_family_whose_block_is_in_training(tmp_path):
     assert J.excluded_families([["base"], ["base", "wanli"]]) == []
     assert J.excluded_families([["base"], ["base", "musique"]]) == ["multi_hop_long"]
-    items = [{"id": f"{f}{i}", "type": "choice", "gold": "a", "source": "x",
+    items = [{"id": f"proxy/{f}{i}", "type": "choice", "gold": "a", "source": "x",
               "meta": {"family": f, "half": "A"}} for f in ("intent", "multi_hop_long") for i in range(2)]
     p = tmp_path / "run.json"
-    p.write_text(json.dumps({"score_by_half": {"A": 0.5}, "correct": {"intent0": 1, "intent1": 1,
-                                                                       "multi_hop_long0": 0, "multi_hop_long1": 0}}))
+    p.write_text(json.dumps({"score_by_half": {"A": 0.5}, "correct": {f"proxy/{k}": v for k, v in {
+        "intent0": 1, "intent1": 1, "multi_hop_long0": 0, "multi_hop_long1": 0}.items()}}))
     assert J.selection_a(p, items, []) == 0.5  # no exclusion: the kernel's own score
     assert J.selection_a(p, items, ["multi_hop_long"]) == 1.0
 

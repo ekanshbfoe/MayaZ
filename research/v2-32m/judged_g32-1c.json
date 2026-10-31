@@ -21,7 +21,11 @@
    "rss_jevbench_peak_mb": 337.0,
    "proxy_selection_A": 0.6828571428571428,
    "proxy_selection_B": 0.6457142857142857,
-   "yesno_accuracy": 0.6711610486891386
+   "yesno_accuracy": 0.6711610486891386,
+   "proxy_dev_32": {
+    "A": 0.5956,
+    "B": 0.6342
+   }
   },
   "g32-1-lr12e5-s3": {
    "calib_dev": 0.7932,
@@ -40,7 +44,11 @@
    "rss_jevbench_peak_mb": 328.5,
    "proxy_selection_A": 0.6571428571428571,
    "proxy_selection_B": 0.6485714285714286,
-   "yesno_accuracy": 0.6539325842696629
+   "yesno_accuracy": 0.6539325842696629,
+   "proxy_dev_32": {
+    "A": 0.6011,
+    "B": 0.6136
+   }
   }
  },
  "recipe_4seed": {
@@ -54,7 +62,6 @@
   "calib_dev_seed_sd": 0.0071,
   "calib_dev_se": 0.0035,
   "jevbench": 0.4794,
-  "proxy_A": 0.6779,
   "gate1_error": {
    "applies": 0.094,
    "condaqa": 0.5313,
@@ -78,6 +85,21 @@
    0.6491,
    0.6508,
    0.6431
+  ],
+  "proxy_A_17m_set": 0.6779,
+  "proxy_dev_32_A": 0.5956,
+  "proxy_dev_32_B": 0.615,
+  "proxy_dev_32_A_seeds": [
+   0.6066,
+   0.5789,
+   0.5956,
+   0.6011
+  ],
+  "proxy_dev_32_B_seeds": [
+   0.6195,
+   0.5929,
+   0.6342,
+   0.6136
   ]
  },
  "decision": {
@@ -148,5 +170,6 @@
  "releasable": true,
  "releasable_reason": "train_r9_nodrop: every source passes check_trainable (licence-gated); no reserved source",
  "provenance": "hand-assembled from the raw run files (no generation.json in the g32-1 download), reproduced field by field by the Fable audit G32-1; Gate 1 and yes/no means recomputed from full-precision per-run values (G8)",
- "yesno_note": "yesno_bal_acc is balanced accuracy (score_all), the 17M records' and the contrast metric's reading; yesno_accuracy is raw accuracy (the earlier 'yesno' field)"
+ "yesno_note": "yesno_bal_acc is balanced accuracy (score_all), the 17M records' and the contrast metric's reading; yesno_accuracy is raw accuracy (the earlier 'yesno' field)",
+ "proxy_dev_32_note": "Fable G32-1 G1: proxy_dev_32 per run from the re-score after the routing id fix (2026-10-31); proxy_A here was the 17M proxy set and is kept as proxy_A_17m_set"
 }

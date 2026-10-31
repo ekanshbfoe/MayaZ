@@ -64,6 +64,9 @@ def one(pattern):
 
 src = os.path.dirname(os.path.dirname(one(f"{INPUT}/**/scripts/run_v2_candidates.py")))
 shutil.copytree(src, CODE, dirs_exist_ok=True)
+# the tier's proxy dev set (Fable G32-1 G1): 17M the code package's proxy/, 32M proxy-dev-32 from its own dataset
+PROXY_DIR = os.path.dirname(one(f"{INPUT}/{JOB['proxy']['glob']}")) if JOB.get("proxy") else f"{CODE}/proxy"
+PROXY_PREFIX = JOB.get("proxy", {}).get("prefix", "proxy_dev")
 data = os.path.dirname(one(f"{INPUT}/**/{JOB.get('data_marker', 'v2_17m_report.json')}"))
 TIER = JOB.get("tier", "mayaz-17m")  # 32M roadmap: the release folder / evaluator tier of this generation
 gate1 = f"{CODE}/gate1"
@@ -136,8 +139,8 @@ def gate(cid, cand, workers):
         for raw in glob.glob(f"{WORK}/jevbench/{cid}/*/raw"):
             sh(f"tar czf {raw}.tgz -C {os.path.dirname(raw)} raw && rm -rf {raw}", lf, check=False)
     if not rc:  # Fable Q1: proxy dev score (selection = half A); the judge refuses to promote a recipe without it
-        sh(f"{to} {PY} {CODE}/scripts/proxy_eval.py --proxy {CODE}/proxy --release {rel}/{TIER} "
-           f"--out {WORK}/proxy --threads 1 --max-temp 1000", lf, genv, check=False)
+        sh(f"{to} {PY} {CODE}/scripts/proxy_eval.py --proxy {PROXY_DIR} --prefix {PROXY_PREFIX} "
+           f"--release {rel}/{TIER} --out {WORK}/proxy --threads 1 --max-temp 1000", lf, genv, check=False)
         if os.path.exists(f"{CODE}/yesno/yesno_dev_A.jsonl"):  # the yes/no dev set (contrast metric from Gen C)
             sh(f"{to} {PY} {CODE}/scripts/proxy_eval.py --proxy {CODE}/yesno --prefix yesno_dev "
                f"--release {rel}/{TIER} --out {WORK}/yesno --threads 1 --max-temp 1000", lf, genv, check=False)

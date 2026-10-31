@@ -22,7 +22,11 @@
    "rss_jevbench_peak_mb": 323.1,
    "proxy_selection_A": 0.68,
    "proxy_selection_B": 0.6457142857142857,
-   "yesno_accuracy": 0.6606741573033708
+   "yesno_accuracy": 0.6606741573033708,
+   "proxy_dev_32": {
+    "A": 0.5789,
+    "B": 0.5988
+   }
   },
   "g32-1-lr5e5-s1": {
    "calib_dev": 0.7924,
@@ -41,7 +45,11 @@
    "rss_jevbench_peak_mb": 335.4,
    "proxy_selection_A": 0.66,
    "proxy_selection_B": 0.6628571428571428,
-   "yesno_accuracy": 0.6704119850187266
+   "yesno_accuracy": 0.6704119850187266,
+   "proxy_dev_32": {
+    "A": 0.5789,
+    "B": 0.5929
+   }
   },
   "g32-1-lr8e5-s0": {
    "calib_dev": 0.7871,
@@ -60,7 +68,11 @@
    "rss_jevbench_peak_mb": 327.7,
    "proxy_selection_A": 0.6714285714285714,
    "proxy_selection_B": 0.6657142857142857,
-   "yesno_accuracy": 0.6554307116104869
+   "yesno_accuracy": 0.6554307116104869,
+   "proxy_dev_32": {
+    "A": 0.5734,
+    "B": 0.6047
+   }
   },
   "g32-1-lr8e5-s1": {
    "calib_dev": 0.7909,
@@ -79,7 +91,11 @@
    "rss_jevbench_peak_mb": 331.6,
    "proxy_selection_A": 0.6771428571428572,
    "proxy_selection_B": 0.6571428571428571,
-   "yesno_accuracy": 0.6764044943820224
+   "yesno_accuracy": 0.6764044943820224,
+   "proxy_dev_32": {
+    "A": 0.5956,
+    "B": 0.6313
+   }
   },
   "g32-1-lr12e5-s0": {
    "calib_dev": 0.8091,
@@ -98,7 +114,11 @@
    "rss_jevbench_peak_mb": 338.9,
    "proxy_selection_A": 0.6771428571428572,
    "proxy_selection_B": 0.6514285714285715,
-   "yesno_accuracy": 0.6531835205992509
+   "yesno_accuracy": 0.6531835205992509,
+   "proxy_dev_32": {
+    "A": 0.6066,
+    "B": 0.6195
+   }
   },
   "g32-1-lr12e5-s1": {
    "calib_dev": 0.803,
@@ -117,7 +137,11 @@
    "rss_jevbench_peak_mb": 331.5,
    "proxy_selection_A": 0.6942857142857143,
    "proxy_selection_B": 0.66,
-   "yesno_accuracy": 0.6584269662921348
+   "yesno_accuracy": 0.6584269662921348,
+   "proxy_dev_32": {
+    "A": 0.5789,
+    "B": 0.5929
+   }
   }
  },
  "recipes": {
@@ -213,5 +237,6 @@
   "g20_nodrop_s4_jevbench": 0.407
  },
  "provenance": "hand-assembled from the raw run files (no generation.json in the g32-1 download), reproduced field by field by the Fable audit G32-1; Gate 1 and yes/no means recomputed from full-precision per-run values (G8)",
- "yesno_note": "yesno_bal_acc is balanced accuracy (score_all), the 17M records' and the contrast metric's reading; yesno_accuracy is raw accuracy (the earlier 'yesno' field)"
+ "yesno_note": "yesno_bal_acc is balanced accuracy (score_all), the 17M records' and the contrast metric's reading; yesno_accuracy is raw accuracy (the earlier 'yesno' field)",
+ "proxy_dev_32_note": "Fable G32-1 G1: proxy_dev_32 per run from the re-score after the routing id fix (2026-10-31); proxy_A here was the 17M proxy set and is kept as proxy_A_17m_set"
 }

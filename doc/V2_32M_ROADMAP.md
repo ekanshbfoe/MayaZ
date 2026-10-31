@@ -649,3 +649,10 @@ Verified by an independent audit on 2026-10-30. ONNX Runtime claims were checked
   - Only the needle suite has enough long items to read: 87 states run past 2,048 and 78 past 3,072. The proxy-dev-32 halves have 10 each past 1,536.
   - The 512 / 1,536 rows cross-check the CPU probe.
   - Measures only; any serving length above 1,536 needs its own memory gate.
+- **2026-10-31, Fable G32-1 G1 closed (adopted).**
+  - **Records:** `research/v2-32m/best.json` seeds[].proxy now points at the proxy-dev-32 re-score, with A/B per seed:
+    - s0 .607 / .619; s1 .579 / .593; s2 .596 / .634; s3 .601 / .614;
+    - recipe mean A .5956, B .6150.
+    - The 17M-set score is kept as proxy_17m_set and is never used to select.
+    - judged_g32-1 / g32-1c carry proxy_dev_32 per run; their proxy_A becomes proxy_A_17m_set.
+  - **Code:** `mayaz.tiers.proxy_set` / `check_proxy_scores`. The judge reads the tier's proxy items and refuses scores from the other tier's set (checked by item id). The v2gen kernel scores 32M runs on proxy-dev-32 from its private dataset (`proxy_job`).

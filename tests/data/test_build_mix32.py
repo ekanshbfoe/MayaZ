@@ -36,3 +36,12 @@ def test_take_skips_protected_duplicates_and_known_ids():
 
 def test_sizes_reach_about_100k_over_r9():
     assert sum(n for b in BM.SIZES.values() for n in b.values()) + 57_388 == 100_388
+
+
+def test_take_balanced_keeps_yes_no_even_after_drops():
+    cands = [_it(i, f"state {i}") for i in range(6)]
+    for i, it in enumerate(cands):
+        it["gold"] = "true" if i < 4 else "false"
+    cands[0]["state"] = "a secret state"
+    out = BM.take_balanced(cands, 4, _Prot(), "yesno32", set(), Counter())
+    assert sorted(it["gold"] for it in out) == ["false", "false", "true", "true"]

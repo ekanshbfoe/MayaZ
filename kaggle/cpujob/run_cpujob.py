@@ -68,6 +68,8 @@ def setup():
         link(f"{CODE}/yesno", f"{CODE}/data/yesno_dev")
     subprocess.run(f"git clone -q https://github.com/fstandhartinger/jevbench.git {JB} && "
                    f"git -C {JB} checkout -q {JOB['jevbench_sha']}", shell=True, check=True)
+    if JOB.get("gpu"):  # the CPU wheel would shadow onnxruntime-gpu (as kaggle/jevbench/run_jevbench.py)
+        subprocess.run(f"{PY} -m pip uninstall -y -q onnxruntime || true", shell=True, check=True)
     subprocess.run(f"{PY} -m pip install -q " + " ".join(JOB["pip"]), shell=True, check=True)
     for name, pat in JOB.get("models", {}).items():
         onnx = one(f"{INPUT}/{pat}")
@@ -85,6 +87,13 @@ def expand(cmd):
 
 def run(steps):
     env = {**os.environ, "PYTHONPATH": f"{CODE}/src", "PYTHONDONTWRITEBYTECODE": "1", "OMP_NUM_THREADS": "1"}
+    if JOB.get("gpu"):  # onnxruntime-gpu loads CUDA / cuDNN from Kaggle's nvidia-*-cu12 pip wheels
+        libs = sorted(glob.glob(f"{os.path.dirname(os.__file__)}/site-packages/nvidia/*/lib")
+                      + glob.glob("/usr/local/lib/python3*/dist-packages/nvidia/*/lib"))
+        env["LD_LIBRARY_PATH"] = ":".join([*libs, os.environ.get("LD_LIBRARY_PATH", "")])
+        subprocess.run("nvidia-smi --query-gpu=name,memory.total --format=csv", shell=True)
+        subprocess.run(f"{PY} -c \"import onnxruntime as o; print(o.__version__, o.get_available_providers())\"",
+                       shell=True, env=env)
     for st in steps:
         cmds = st["parallel"] if "parallel" in st else [st]
         t = time.time()

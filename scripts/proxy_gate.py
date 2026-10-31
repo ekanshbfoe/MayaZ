@@ -163,7 +163,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--scores", default="runs/proxy_scores")
     ap.add_argument("--proxy", default="data/proxy_dev")
-    ap.add_argument("--out", default="doc/runs/gate_0.4.json")
+    ap.add_argument("--out", default=None, help="default doc/runs/gate_0.4.json (proxy_dev) or gate_0.4_32m.json")
     ap.add_argument("--n-boot", type=int, default=1000)
     ap.add_argument("--prefix", default="proxy_dev")
     ap.add_argument("--candidates", default="", help="glob of 32M generation candidate files (tier 32m)")
@@ -275,6 +275,7 @@ def main() -> None:
                     "provisional": "re-verify on Gen A recipes (engineer decision 2026-10-16, Fable Q3)",
                     "agreement": "FAIL" if ci and ci[1] < 0 else "PASS (reported, not gated)"},
            "note": "JevBench numbers are self-run on public items, unofficial; reported only, never used to select"}
+    a.out = a.out or ("doc/runs/gate_0.4.json" if a.prefix == "proxy_dev" else "doc/runs/gate_0.4_32m.json")
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(res, indent=1))
     print(json.dumps({k: v for k, v in res.items() if k != "agreement"} | {"agreement": {

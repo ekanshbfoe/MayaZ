@@ -1,7 +1,7 @@
 """Fable C2 / C11: replay mixed-shape requests through the real server and log memory and latency per request.
 
 Usage: python scripts/replay_server.py --release DIR[,DIR...] --pool data/mayaz_v2_17m/train_r6_kd.jsonl
-           [--orders 4] [--passes 2] [--variants deployed,mmap64k,p1] [--max-positions L] --out OUT.json
+           [--orders 4] [--passes 2] [--variants deployed,mmap64k,p1] [--max-positions L] [--drift N] --out OUT.json
 A release DIR holds mayaz_fp32.onnx, tokenizer.json, temperatures.json and render.json (the server reads render.json
 next to the model). Each (release, allocator variant, order) gets a fresh server (uvicorn --workers 1, one ONNX
 thread, MALLOC_ARENA_MAX=2 as deployed; setting C: one uncapped core, no cgroup, so latency is not Render's).
@@ -12,8 +12,9 @@ it. After each request the server's VmHWM / VmRSS are read from /proc and its to
 Variants: deployed = MALLOC_ARENA_MAX=2; mmap64k = also MALLOC_MMAP_THRESHOLD_=65536 and MALLOC_TRIM_THRESHOLD_=0
 (large buffers mmapped and returned on free); p1 = 32M roadmap 0.4 policy P1 in ONNX Runtime (MAYAZ_ORT_ALLOCATOR=p1:
 arena on, kSameAsRequested, shrunk after every run, initializers outside the arena). --max-positions serves each
-release at that render max_positions (the length probe's L) through a copy of render.json. Aggregates only: shapes,
-token counts, MB and ms; no text is written.
+release at that render max_positions (the length probe's L) through a copy of render.json. --drift N replaces the
+orders with one run of N seeded random shapes (32M roadmap 0.4 drift check: VmRSS slope after request 200).
+Aggregates only: shapes, token counts, MB and ms; no text is written.
 """
 from __future__ import annotations
 
@@ -149,6 +150,24 @@ def at_length(rel: Path, max_positions: int, root: Path) -> Path:
     return d
 
 
+def drift_order(n: int, n_shapes: int, seed: int = 1) -> list[int]:
+    """n requests over every shape: each shape once (shuffled), then seeded random draws."""
+    rng = np.random.default_rng(seed)
+    return [int(i) for i in rng.permutation(n_shapes)] + [int(i) for i in rng.integers(0, n_shapes, n - n_shapes)]
+
+
+def drift(rows: list[dict], warm: int = 200) -> dict | None:
+    """RSS slope (MB per 1,000 requests, least squares over requests after `warm`) and VmHWM growth."""
+    if len(rows) < 2 * warm:
+        return None
+    y = np.array([r["VmRSS"] for r in rows[warm:]])
+    slope = float(np.polyfit(np.arange(len(y)), y, 1)[0]) * 1000
+    hwm = [r["VmHWM"] for r in rows]
+    return {"requests": len(rows), "rss_slope_mb_per_1k": round(slope, 4),
+            "hwm_growth_50_to_200_mb": round(hwm[warm - 1] - hwm[49], 1),
+            "hwm_growth_after_200_mb": round(hwm[-1] - hwm[warm - 1], 1)}
+
+
 def bucket(k: int) -> str:
     return "2" if k == 2 else "3-5" if k <= 5 else "6-20" if k <= 20 else "21+"
 
@@ -171,6 +190,7 @@ def summarise(runs: dict) -> dict:
             "peak_spread_mb": round(max(peaks.values()) - min(peaks.values()), 1),
             "orders_over_budget": sum(v > BUDGET_MB for v in peaks.values()),
             "max_tokens": max(x["tokens"] for x in rows),
+            "drift": {o: d for o, r in by_order.items() if (d := drift(r["rows"])) is not None},
             "max_hwm_gain_by_shape": dict(sorted(gain.items(), key=lambda kv: -kv[1])[:8]),
             "latency_ms_by_bucket": {b: {"n": len(v), "p50": round(float(np.percentile(v, 50)), 1),
                                          "p95": round(float(np.percentile(v, 95)), 1)}
@@ -186,6 +206,7 @@ def main() -> None:
     ap.add_argument("--passes", type=int, default=2)
     ap.add_argument("--variants", default="deployed,mmap64k")
     ap.add_argument("--max-positions", type=int, default=None, help="serve at this render max_positions")
+    ap.add_argument("--drift", type=int, default=0, help="one order of N random shapes instead of --orders")
     ap.add_argument("--port", type=int, default=8791)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -201,14 +222,16 @@ def main() -> None:
             rel = at_length(rel, a.max_positions, out.parent / "releases")
         cfg = json.loads((rel / "render.json").read_text()) if (rel / "render.json").exists() else {}
         for var in a.variants.split(","):
-            for oname, order in orders(a.orders, base).items():
+            plan = {"drift": drift_order(a.drift, len(base))} if a.drift else orders(a.orders, base)
+            for oname, order in plan.items():
                 log = out.parent / f"server_{name}_{var}_{oname}.log"
-                r = run_one(rel, var, order, reqs, base, a.passes, a.port, log)
+                r = run_one(rel, var, order, reqs, base, 1 if a.drift else a.passes, a.port, log)
                 runs.setdefault((name, var), {})[oname] = r
                 print(f"[replay] {name} {var} {oname}: after load {r['after_load']['VmRSS']} MB, "
                       f"peak VmHWM {r['peak_hwm']} MB, render {cfg}", flush=True)
     res = {"label": "server replay, synthetic shapes from the training pool (Fable C2/C11)", "setting": "C",
-           "budget_mb": BUDGET_MB, "max_positions": a.max_positions, "shapes": len(base), "passes": a.passes,
+           "budget_mb": BUDGET_MB, "max_positions": a.max_positions, "drift_requests": a.drift,
+           "shapes": len(base), "passes": a.passes,
            "variants": VARIANTS,
            "summary": summarise(runs),
            "runs": {f"{n}|{v}": {o: {k: r[k] for k in ("after_load", "peak_hwm", "rows")} for o, r in d.items()}

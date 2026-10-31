@@ -40,3 +40,14 @@ def test_summary_reads_peaks_spread_and_the_budget():
     assert s["peak_hwm_mb"] == 450.0 and s["peak_spread_mb"] == 100.0 and s["orders_over_budget"] == 1
     assert s["max_hwm_gain_by_shape"]["500|64|0"] == 150.0
     assert set(s["latency_ms_by_bucket"]) == {"2", "21+"}
+
+
+def test_drift_order_and_slope():
+    o = rs.drift_order(2000, 32)
+    assert len(o) == 2000 and set(o) == set(range(32)) and o == rs.drift_order(2000, 32)
+    rows = [{"VmRSS": 300.0 + 0.001 * i + (5.0 if i % 7 == 0 else 0.0), "VmHWM": 320.0 + (1.0 if i > 1500 else 0.0)}
+            for i in range(2000)]
+    d = rs.drift(rows)
+    assert abs(d["rss_slope_mb_per_1k"] - 1.0) < 0.05  # 0.001 MB per request
+    assert d["hwm_growth_50_to_200_mb"] == 0.0 and d["hwm_growth_after_200_mb"] == 1.0
+    assert rs.drift(rows[:300]) is None  # too short to read a slope

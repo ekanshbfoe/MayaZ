@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from mayaz.model.render import RenderConfig, TextEncoder
+from mayaz.model.render import RenderConfig, TextEncoder, render_item
 
 ROOT = Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location("length_probe", ROOT / "scripts/length_probe.py")
@@ -48,3 +48,22 @@ def test_aggregate_reports_paired_long_gain():
     m = LP.aggregate([run(0.0, 1.0), run(0.5, 1.0)], [128, 256])["t"]["by_length"]
     assert m["256"]["long_gain_vs_min"] == 0.75 and m["128"]["long_gain_vs_min"] == 0.0
     assert np.isclose(m["256"]["long_gain_se"], 0.25)
+
+
+def test_render_for_keeps_shipped_lengths_and_widens_max_tokens_above_them():
+    base = {"max_positions": 512, "max_tokens": 1536, "opt_cap": 48}
+    assert LP.render_for(base, 1024) == {**base, "max_positions": 1024}  # as the CPU probe ran
+    assert LP.render_for(base, 1536)["max_tokens"] == 1536
+    # above the shipped total, the options keep the same room beside the state as at 512 (1,024 tokens)
+    assert LP.render_for(base, 3072) == {**base, "max_positions": 3072, "max_tokens": 4096}
+    cfg = RenderConfig.from_dict(LP.render_for(base, 3072))
+    tok = TextEncoder()
+    r = render_item({"id": "x", "type": "choice", "state": " ".join(f"w{j}" for j in range(5000)),
+                        "question": "Which?", "options": [{"key": "a", "text": "a"}, {"key": "b", "text": "b"}],
+                        "gold": "a"}, tok, cfg)
+    assert 2900 < r.state_len <= 3072
+
+
+def test_providers_pin_one_gpu_per_worker():
+    assert LP.providers("cpu", 0) == ["CPUExecutionProvider"]
+    assert LP.providers("cuda", 3) == [("CUDAExecutionProvider", {"device_id": 1}), "CPUExecutionProvider"]

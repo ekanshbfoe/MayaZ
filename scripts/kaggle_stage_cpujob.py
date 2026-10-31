@@ -1,7 +1,8 @@
 """Stage a CPU-only Kaggle job (kaggle/cpujob/run_cpujob.py): data builds, scans and model scoring that the local
 machine must not run (engineer rule 2026-10-19).
 
-Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay|replay_p1|proxy32|lenprobe
+Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay|replay_p1|p1check|proxy32|lenprobe|
+           lenprobe_gpu
            [--models g10-m1-s0,...] [--tier mayaz-32m]
 Jobs:
   yesno        build the yes/no dev set (scripts/build_yesno_dev.py), then in parallel the B11/Q8 overlap scan of the
@@ -18,6 +19,10 @@ Jobs:
                sources, with the exact / near-duplicate drops against every protected file present on the kernel.
   replay       the server replay of synthetic shapes at the releases' own render config (scripts/replay_server.py;
                Fable C2/C11), alone on the kernel so latency is not shared.
+  p1check      the P1 safety checks before it becomes the server default (engineer 2026-10-31), in parallel: a
+               2,000-request drift replay per seed at max_positions 1,536, and answer parity (allocator_parity.py)
+               per seed on calib-dev, the Gate 1 needle suite and proxy-dev-32 A.
+  lenprobe_gpu the length ceiling probe on Kaggle T4 x2 (onnxruntime-gpu): lengths 512-4,096, two seeds per GPU.
   replay_p1    the same replay served at render max_positions 1,536 (L_quality), deployed allocator against ONNX
                Runtime arena policy P1 (32M roadmap 0.4), so memory and latency are compared on one kernel.
 Rebuilds the private code dataset (mayaz-v2-code, as kaggle_stage_v2gen.py does) and the input dataset
@@ -170,6 +175,9 @@ def proxy32_job(models: list[str]) -> tuple[dict, set[str]]:
     return {**job, "v2_files": ["calib_dev.jsonl", "train_r9_nodrop.jsonl"], "models": {}, "steps": steps}, set()
 
 
+PROXY32_LINKS = {f"data/mayaz_v2_32m/proxy_dev_32_{h}.jsonl": f"**/proxy/proxy_dev_32_{h}.jsonl" for h in "AB"}
+
+
 def lenprobe_job(models: list[str]) -> tuple[dict, set[str]]:
     """32M roadmap §4.1 step 1 (Fable G32-1 G9): the incumbent's seeds at serving lengths 512 / 1,024 / 1,536 on
     calib-dev, the Gate 1 needle suite and proxy-dev-32 (both halves), one process per seed."""
@@ -180,12 +188,44 @@ def lenprobe_job(models: list[str]) -> tuple[dict, set[str]]:
     steps = [{"name": "length_probe",
               "cmd": f"{{PY}} scripts/length_probe.py --release {rels} --sets {sets} --lengths 512,1024,1536 "
                      f"--workers {len(models)} --out {{WORK}}/length_probe.json"}]
-    links = {f"data/mayaz_v2_32m/proxy_dev_32_{h}.jsonl": f"**/proxy/proxy_dev_32_{h}.jsonl" for h in "AB"}
-    return {**job, "v2_files": ["calib_dev.jsonl"], "raw_files": [], "steps": steps, "links": links,
+    return {**job, "v2_files": ["calib_dev.jsonl"], "raw_files": [], "steps": steps, "links": PROXY32_LINKS,
             "datasets": ["mayaz-proxy-dev-32"]}, kernels
 
 
-JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job, "replay_p1": replay_p1_job,
+PROBE_SETS = ("calib_dev=data/mayaz_v2_17m/calib_dev.jsonl,needle=data/gate1/suites/needle.jsonl,"
+              "proxy32_A=data/mayaz_v2_32m/proxy_dev_32_A.jsonl,proxy32_B=data/mayaz_v2_32m/proxy_dev_32_B.jsonl")
+
+
+def p1check_job(models: list[str]) -> tuple[dict, set[str]]:
+    job, kernels = replay_job(models)
+    sets = ",".join(PROBE_SETS.split(",")[:3])
+    par = []
+    for i, m in enumerate(models):
+        rel = f"{{MODELS}}/{m}/{TIER}"
+        par += [{"name": f"drift_{m}",
+                 "cmd": f"{{PY}} scripts/replay_server.py --release {rel} --pool data/mayaz_v2_17m/{TRAIN} "
+                        f"--variants p1 --max-positions 1536 --drift 2000 --port {8791 + i} "
+                        f"--out {{WORK}}/drift_{m}/replay.json"},
+                {"name": f"parity_{m}",
+                 "cmd": f"{{PY}} scripts/allocator_parity.py --release {rel} --sets {sets} --max-positions 1536 "
+                        f"--out {{WORK}}/parity_{m}.json"}]
+    return {**job, "steps": [{"parallel": par}], "links": PROXY32_LINKS,
+            "datasets": ["mayaz-proxy-dev-32"]}, kernels
+
+
+def lenprobe_gpu_job(models: list[str]) -> tuple[dict, set[str]]:
+    job, kernels = lenprobe_job(models)
+    rels = ",".join(f"{{MODELS}}/{m}/{TIER}" for m in models)
+    job["steps"] = [{"name": "length_probe_gpu",
+                     "cmd": f"{{PY}} scripts/length_probe.py --release {rels} --sets {PROBE_SETS} "
+                            f"--lengths 512,1024,1536,2048,3072,4096 --ep cuda --gpus 2 --workers {len(models)} "
+                            "--out {WORK}/length_probe_gpu.json"}]
+    return {**job, "gpu": True, "pip": ["onnxruntime-gpu==1.23.2", "tokenizers==0.23.3"]}, kernels
+
+
+JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job,
+        "replay_p1": replay_p1_job, "p1check": p1check_job,
+        "lenprobe_gpu": lenprobe_gpu_job,
         "needle": needle_job,
         "pawspair": pawspair_job, "nodrop": nodrop_job, "proxy32": proxy32_job,
         "lenprobe": lenprobe_job}
@@ -217,7 +257,9 @@ def main() -> None:
     (k / "kernel-metadata.json").write_text(json.dumps({
         "id": f"{gate.USER}/mayaz-v2-cpu-{a.job.replace('_', '-')}",
         "title": f"mayaz-v2-cpu-{a.job.replace('_', '-')}", "code_file": "run_cpujob.py",
-        "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": False, "enable_tpu": False,
+        "language": "python", "kernel_type": "script", "is_private": True,
+        "enable_gpu": bool(job.get("gpu")), "enable_tpu": False,
+        **({"machine_shape": "NvidiaTeslaT4"} if job.get("gpu") else {}),
         "enable_internet": True,
         "dataset_sources": [f"{gate.USER}/{gate.CODE_DS}", f"{gate.USER}/mayaz-v2-17m-data", f"{gate.USER}/mayaz-v1",
                             f"{gate.USER}/{CPU_INPUT}", *(f"{gate.USER}/{d}" for d in job.get("datasets", []))],

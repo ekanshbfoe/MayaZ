@@ -1,10 +1,13 @@
 """Length probe (32M roadmap §4.1 step 1; Fable G32-1 G9): score released models at several serving lengths on CPU.
 
 Usage: python scripts/length_probe.py --release DIR[,DIR...] --sets name=FILE[,name=FILE...] --out OUT.json
-           [--lengths 512,1024,1536] [--workers 4]
-The serving length L is render.json max_positions (the state's position span; max_tokens stays as shipped, 1,536,
-the memory gate's length). Each release is rendered exactly as the server renders it, with only max_positions
-replaced. An item whose rendered input is identical at two lengths is scored once (the logits cannot differ), so
+           [--lengths 512,1024,1536] [--workers 4] [--ep cpu|cuda] [--gpus 2]
+The serving length L is render.json max_positions (the state's position span). max_tokens stays as shipped (1,536,
+the memory gate's length) for L up to it; above it (the ceiling probe, 2,048+) max_tokens = L + (shipped max_tokens
+- shipped max_positions), so the options keep the room beside the state they have at 512 (render_for). --ep cuda
+scores on GPU (onnxruntime-gpu), worker i on device i mod --gpus; the run fails if CUDA is not the provider used.
+Each release is rendered exactly as the server renders it, with only the length fields replaced. An item whose
+rendered input is identical at two lengths is scored once (the logits cannot differ), so
 only items whose state is cut at the shorter length cost extra time. Items may be MayaZ items (options with "text")
 or Gate 1 / diagnose items (options with "description", rendered through option_text as scripts/v2diag_evaluate.py
 does). Writes aggregates only: per release, set and length the accuracy over all items and over the "long" items
@@ -75,19 +78,36 @@ def summarize(sets: dict[str, list[dict]], res: dict[str, dict[int, dict]]) -> d
     return out
 
 
-def _run(job: tuple[str, dict[str, str], list[int], int]) -> dict:
+def render_for(base: dict, L: int) -> dict:
+    """The shipped render config served at max_positions L (max_tokens widened only above the shipped total)."""
+    cfg = {**base, "max_positions": L}
+    if L > base["max_tokens"]:
+        cfg["max_tokens"] = L + base["max_tokens"] - base["max_positions"]
+    return cfg
+
+
+def providers(ep: str, worker: int, gpus: int = 2) -> list:
+    if ep == "cpu":
+        return ["CPUExecutionProvider"]
+    return [("CUDAExecutionProvider", {"device_id": worker % gpus}), "CPUExecutionProvider"]
+
+
+def _run(job: tuple) -> dict:
     from mayaz.model.render import RenderConfig, TextEncoder, collate
     from mayaz.runtime import Session
-    rel, set_files, lengths, threads = job
+    rel, set_files, lengths, threads, ep, worker, gpus = job
     rel = Path(rel)
     t0 = time.time()
     tok = TextEncoder(rel / "tokenizer.json")
     base = json.loads((rel / "render.json").read_text())
-    cfgs = {L: RenderConfig.from_dict({**base, "max_positions": L}) for L in lengths}
-    sess = Session(rel / "mayaz_fp32.onnx", threads=threads)
+    cfgs = {L: RenderConfig.from_dict(render_for(base, L)) for L in lengths}
+    sess = Session(rel / "mayaz_fp32.onnx", threads=threads, providers=providers(ep, worker, gpus))
+    if ep == "cuda" and sess.provider != "CUDAExecutionProvider":
+        raise SystemExit(f"CUDA requested but the session runs on {sess.provider}")
     sets = {n: [json.loads(x) for x in open(p) if x.strip()] for n, p in set_files.items()}
     res = {n: probe(items, tok, cfgs, lambda r: sess.logits(collate([r], tok.pad_id))[0]) for n, items in sets.items()}
-    return {"release": rel.parent.name, "render": base, "seconds": round(time.time() - t0, 1),
+    return {"release": rel.parent.name, "render": base, "ep": sess.provider,
+            "render_by_length": {str(L): render_for(base, L) for L in lengths}, "seconds": round(time.time() - t0, 1),
             "sets": summarize(sets, res)}
 
 
@@ -118,14 +138,16 @@ def main() -> None:
     ap.add_argument("--lengths", default="512,1024,1536")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--threads", type=int, default=1)
+    ap.add_argument("--ep", choices=("cpu", "cuda"), default="cpu")
+    ap.add_argument("--gpus", type=int, default=2)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     lengths = sorted(int(x) for x in a.lengths.split(","))
     set_files = dict(s.split("=", 1) for s in a.sets.split(","))
-    jobs = [(r, set_files, lengths, a.threads) for r in a.release.split(",")]
+    jobs = [(r, set_files, lengths, a.threads, a.ep, i, a.gpus) for i, r in enumerate(a.release.split(","))]
     with ProcessPoolExecutor(max_workers=min(a.workers, len(jobs))) as ex:
         runs = list(ex.map(_run, jobs))
-    out = {"lengths": lengths, "length_knob": "render.json max_positions (max_tokens as shipped)",
+    out = {"lengths": lengths, "length_knob": "render.json max_positions (max_tokens per render_for)", "ep": a.ep,
            "sets": set_files, "runs": runs, "mean": aggregate(runs, lengths)}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(out, indent=1))

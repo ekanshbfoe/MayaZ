@@ -295,13 +295,26 @@ def lenprobe_gpu_job(models: list[str]) -> tuple[dict, set[str]]:
     return {**job, "gpu": True, "pip": ["onnxruntime-gpu==1.23.2", "tokenizers==0.23.3"]}, kernels
 
 
+def jevlen_job(models: list[str]) -> tuple[dict, set[str]]:
+    """Report only (engineer question 2026-10-31: what the 32M scores on JevBench at full context): setting C served
+    at 512 / 1,536 / 4,096 positions (MAYAZ_MAX_POSITIONS, dynamic cap off), every seed; 512 repeats the anchor.
+    Self-run on JevBench public items, unofficial; never selects."""
+    job, kernels = replay_job(models)
+    par = [{"name": f"jev_{m}_L{L}",
+            "cmd": f"MAYAZ_MEMCAP=off MAYAZ_MAX_POSITIONS={L} {{PY}} scripts/jevbench_run.py --tier {TIER} "
+                   f"--setting C --release {{MODELS}}/{m} --jevbench {{JB}} --port {8800 + 10 * i + j} "
+                   f"--out-root {{WORK}}/jevlen/{m}_L{L}"}
+           for i, m in enumerate(models) for j, L in enumerate((512, 1536, 4096))]
+    return {**job, "steps": [{"parallel": par}]}, kernels
+
+
 JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job,
         "replay_p1": replay_p1_job, "p1check": p1check_job, "p1parity": p1parity_job, "memcurve": memcurve_job,
         "memcap_verify": memcap_verify_job, "mix32": mix32_job,
         "lenprobe_gpu": lenprobe_gpu_job,
         "needle": needle_job,
         "pawspair": pawspair_job, "nodrop": nodrop_job, "proxy32": proxy32_job,
-        "lenprobe": lenprobe_job}
+        "lenprobe": lenprobe_job, "jevlen": jevlen_job}
 
 
 def main() -> None:

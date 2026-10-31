@@ -28,7 +28,7 @@ def hwm():
         if line.startswith("VmHWM"):
             return int(line.split()[1]) / 1024
 words = "the agent must check the policy clause before it approves any refund request for the customer".split()
-state = " ".join(words[i % len(words)] for i in range(6000))
+state = " ".join(words[i % len(words)] for i in range(10000))  # past the 7,999-position backbone limit
 opts = [{"key": f"o{i}", "text": f"option {i}: " + " ".join(words[(i + j) % len(words)] for j in range(30))}
         for i in range(k)]
 item = {"type": "choice", "state": state, "question": "Which option should the agent take?", "options": opts}
@@ -43,7 +43,9 @@ for _ in range(runs):
     sess.logits(batch)
     lat.append(time.perf_counter() - t)
 lat.sort()
-print(json.dumps({"positions": pos, "k": k, "seq_len": len(r.input_ids), "max_position_id": max(r.position_ids),
+rss = [int(x.split()[1]) / 1024 for x in open("/proc/self/status") if x.startswith("VmRSS")][0]
+print(json.dumps({"positions": pos, "k": k, "seq_len": len(r.input_ids), "allocator": sess.allocator,
+                  "vmrss_end_mb": round(rss, 1), "max_position_id": max(r.position_ids),
                   "state_tokens": r.state_len, "vmhwm_after_load_mb": round(after_load, 1),
                   "vmhwm_mb": round(hwm(), 1), "latency_s_median": round(lat[len(lat) // 2], 2),
                   "latency_s_max": round(lat[-1], 2)}))
@@ -90,7 +92,9 @@ def main() -> None:
 
 def _user_env() -> dict:
     import os
-    return {k: os.environ[k] for k in ("HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS") if k in os.environ}
+    # MAYAZ_ORT_ALLOCATOR: the cell measures the allocator policy the server runs (P1 since 2026-10-31)
+    return {k: os.environ[k] for k in ("HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "MAYAZ_ORT_ALLOCATOR")
+            if k in os.environ}
 
 
 if __name__ == "__main__":

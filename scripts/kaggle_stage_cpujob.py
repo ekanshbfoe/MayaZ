@@ -1,8 +1,8 @@
 """Stage a CPU-only Kaggle job (kaggle/cpujob/run_cpujob.py): data builds, scans and model scoring that the local
 machine must not run (engineer rule 2026-10-19).
 
-Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay|replay_p1|p1check|p1parity|proxy32|lenprobe|
-           lenprobe_gpu
+Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay|replay_p1|p1check|p1parity|memcurve|
+           proxy32|lenprobe|lenprobe_gpu
            [--models g10-m1-s0,...] [--tier mayaz-32m]
 Jobs:
   yesno        build the yes/no dev set (scripts/build_yesno_dev.py), then in parallel the B11/Q8 overlap scan of the
@@ -23,6 +23,7 @@ Jobs:
                2,000-request drift replay per seed at max_positions 1,536, and answer parity (allocator_parity.py)
                per seed on calib-dev, the Gate 1 needle suite and proxy-dev-32 A.
   p1parity     the parity half of p1check alone, per seed and set group (needle / calib-dev + proxy-dev-32 A).
+  memcurve     the release's peak memory by sequence length under P1 (Phase 0.5, for server/app/memcap.py).
   lenprobe_gpu the length ceiling probe on Kaggle T4 x2 (onnxruntime-gpu): lengths 512-4,096, two seeds per GPU.
   replay_p1    the same replay served at render max_positions 1,536 (L_quality), deployed allocator against ONNX
                Runtime arena policy P1 (32M roadmap 0.4), so memory and latency are compared on one kernel.
@@ -228,6 +229,24 @@ def p1parity_job(models: list[str]) -> tuple[dict, set[str]]:
             "datasets": ["mayaz-proxy-dev-32"]}, kernels
 
 
+MEMCURVE_CELLS = ",".join(
+    [f"{p}:2" for p in (128, 256, 384, 512, 768, 1024, 1280, 1536, 1792, 2048, 2560, 3072, 3584, 4096, 5120, 6144,
+                        7168, 7936)] + [f"{p}:64" for p in (512, 1024, 1536, 2048, 3072, 4096, 5120)])
+
+
+def memcurve_job(models: list[str]) -> tuple[dict, set[str]]:
+    """32M roadmap 0.5 for the dynamic token cap (engineer 2026-10-31): peak VmHWM by rendered sequence length under
+    ONNX Runtime arena policy P1, one fresh process per cell (scripts/microbench_onnx.py), 128 to ~7,900 tokens; one
+    process per seed in parallel (each cell's peak is its own process's)."""
+    job, kernels = replay_job(models)
+    par = [{"name": f"memcurve_{m}",
+            "cmd": f"MAYAZ_ORT_ALLOCATOR=p1 {{PY}} scripts/microbench_onnx.py "
+                   f"--model {{MODELS}}/{m}/{TIER}/mayaz_fp32.onnx --cells {MEMCURVE_CELLS} "
+                   "--max-tokens 10240 --runs 2 --no-scope "
+                   f"--out {{WORK}}/memcurve/bench_{m}.json"} for m in models]
+    return {**job, "steps": [{"parallel": par}]}, kernels
+
+
 def lenprobe_gpu_job(models: list[str]) -> tuple[dict, set[str]]:
     job, kernels = lenprobe_job(models)
     rels = ",".join(f"{{MODELS}}/{m}/{TIER}" for m in models)
@@ -239,7 +258,7 @@ def lenprobe_gpu_job(models: list[str]) -> tuple[dict, set[str]]:
 
 
 JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job,
-        "replay_p1": replay_p1_job, "p1check": p1check_job, "p1parity": p1parity_job,
+        "replay_p1": replay_p1_job, "p1check": p1check_job, "p1parity": p1parity_job, "memcurve": memcurve_job,
         "lenprobe_gpu": lenprobe_gpu_job,
         "needle": needle_job,
         "pawspair": pawspair_job, "nodrop": nodrop_job, "proxy32": proxy32_job,

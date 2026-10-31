@@ -18,9 +18,9 @@ class _Prot:
         return "protected_near" if "secret" in it["state"] else None
 
 
-def _it(i, state):
+def _it(i, state, gold="true"):
     return M.make_item(f"x/{i}", "boolq", f"g{i}", "noul", state, "Is it so?", [("true", None), ("false", None)],
-                       M.smoothed(["true", "false"], "true"), "true")
+                       M.smoothed(["true", "false"], gold), gold)
 
 
 def test_take_skips_protected_duplicates_and_known_ids():
@@ -39,9 +39,6 @@ def test_sizes_reach_about_100k_over_r9():
 
 
 def test_take_balanced_keeps_yes_no_even_after_drops():
-    cands = [_it(i, f"state {i}") for i in range(6)]
-    for i, it in enumerate(cands):
-        it["gold"] = "true" if i < 4 else "false"
-    cands[0]["state"] = "a secret state"
+    cands = [_it(i, "a secret state" if i == 0 else f"state {i}", "true" if i < 4 else "false") for i in range(6)]
     out = BM.take_balanced(cands, 4, _Prot(), "yesno32", set(), Counter())
     assert sorted(it["gold"] for it in out) == ["false", "false", "true", "true"]

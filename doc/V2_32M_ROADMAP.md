@@ -656,3 +656,18 @@ Verified by an independent audit on 2026-10-30. ONNX Runtime claims were checked
     - The 17M-set score is kept as proxy_17m_set and is never used to select.
     - judged_g32-1 / g32-1c carry proxy_dev_32 per run; their proxy_A becomes proxy_A_17m_set.
   - **Code:** `mayaz.tiers.proxy_set` / `check_proxy_scores`. The judge reads the tier's proxy items and refuses scores from the other tier's set (checked by item id). The v2gen kernel scores 32M runs on proxy-dev-32 from its private dataset (`proxy_job`).
+- **2026-10-31, P1 drift: PASS** (`doc/runs/drift_p1_g32-1.json`, Kaggle CPU 25.5 min). 2,000 requests per seed at max_positions 1,536, with no crash:
+  - **Peak VmHWM:** 304.2 / 309.5 MB.
+  - **VmRSS slope after request 200:** −0.36 / −0.30 MB per 1,000 requests.
+  - **VmHWM growth:** 1.8 / 2.2 MB between requests 50 and 200, then 0.1 MB.
+  - **Parity:** not run. `allocator_parity.py` was missing from the code package's script list, as `length_probe.py` had been before the first probe. It has been added and parity re-dispatched alone (cpujob `p1parity`).
+- **2026-10-31, length ceiling probe** (`doc/runs/length_ceiling_g32-1.json`, Kaggle T4 x2, 4 min, 4 seeds, CUDA confirmed).
+  - **Needle accuracy:** .508 / .593 / .626 / .623 / .666 / .673 at 512 / 1,024 / 1,536 / 2,048 / 3,072 / 4,096.
+    - Gain over 512: +.157 at 3,072 and +.165 at 4,096 (SE .010).
+    - All seeds rise from 2,048 to 3,072. 2,048 is flat against 1,536.
+  - **Needle by depth:**
+    - Last third: about .37 at 512, about .74 at 4,096.
+    - First third: drifts down slightly, from about .65 to about .61.
+  - **Other sets:** calib-dev is identical at every length; proxy-dev-32 changes by ≤ .006.
+  - **No break up to 4,096**, the length at which every needle state (longest 3,887 tokens) is whole. A break above that cannot be read from this suite.
+  - **CPU cross-check:** calib-dev and needle match the CPU probe exactly. The proxy rows differ because the CPU probe ran on the pre-fix files.

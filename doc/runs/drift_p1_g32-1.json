@@ -1,0 +1,114 @@
+{
+ "label": "P1 drift check, 2,000 seeded random synthetic shapes per server, max_positions 1,536",
+ "kernel": "oceanhave/mayaz-v2-cpu-p1check",
+ "wall_s": 1530.2,
+ "setting": "C (Kaggle CPU, 4 processes)",
+ "pass_rule": "no crash; VmRSS slope after request 200 < 0.1 MB / 1,000; peak VmHWM <= 400 MB",
+ "verdict": "PASS on s0 and s2",
+ "summary": {
+  "g32-1-lr12e5-s0|p1": {
+   "after_load_mb": [
+    257.7
+   ],
+   "peak_hwm_mb_by_order": {
+    "drift": 304.2
+   },
+   "peak_hwm_mb": 304.2,
+   "peak_spread_mb": 0.0,
+   "orders_over_budget": 0,
+   "max_tokens": 1536,
+   "drift": {
+    "drift": {
+     "requests": 2000,
+     "rss_slope_mb_per_1k": -0.3602,
+     "hwm_growth_50_to_200_mb": 1.8,
+     "hwm_growth_after_200_mb": 0.1
+    }
+   },
+   "max_hwm_gain_by_shape": {
+    "500|64|200": 1.7,
+    "8000|5|0": 0.0,
+    "8000|20|0": 0.0,
+    "500|2|200": 0.0,
+    "500|5|200": 0.0,
+    "8000|20|200": 0.0,
+    "2000|5|200": 0.0,
+    "4000|2|200": 0.0
+   },
+   "latency_ms_by_bucket": {
+    "2": {
+     "n": 489,
+     "p50": 555.3,
+     "p95": 1358.5
+    },
+    "21+": {
+     "n": 495,
+     "p50": 1310.9,
+     "p95": 1383.3
+    },
+    "3-5": {
+     "n": 506,
+     "p50": 641.4,
+     "p95": 1364.6
+    },
+    "6-20": {
+     "n": 510,
+     "p50": 691.2,
+     "p95": 1370.1
+    }
+   }
+  },
+  "g32-1-lr12e5-s2|p1": {
+   "after_load_mb": [
+    264.1
+   ],
+   "peak_hwm_mb_by_order": {
+    "drift": 309.5
+   },
+   "peak_hwm_mb": 309.5,
+   "peak_spread_mb": 0.0,
+   "orders_over_budget": 0,
+   "max_tokens": 1536,
+   "drift": {
+    "drift": {
+     "requests": 2000,
+     "rss_slope_mb_per_1k": -0.3022,
+     "hwm_growth_50_to_200_mb": 2.2,
+     "hwm_growth_after_200_mb": 0.1
+    }
+   },
+   "max_hwm_gain_by_shape": {
+    "500|64|200": 4.3,
+    "8000|5|0": 0.1,
+    "8000|20|0": 0.1,
+    "500|2|200": 0.0,
+    "500|5|200": 0.0,
+    "8000|20|200": 0.0,
+    "2000|5|200": 0.0,
+    "4000|2|200": 0.0
+   },
+   "latency_ms_by_bucket": {
+    "2": {
+     "n": 489,
+     "p50": 564.5,
+     "p95": 1366.4
+    },
+    "21+": {
+     "n": 495,
+     "p50": 1309.4,
+     "p95": 1390.7
+    },
+    "3-5": {
+     "n": 506,
+     "p50": 640.2,
+     "p95": 1366.6
+    },
+    "6-20": {
+     "n": 510,
+     "p50": 690.2,
+     "p95": 1370.6
+    }
+   }
+  }
+ }
+}

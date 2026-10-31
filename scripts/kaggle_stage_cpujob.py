@@ -1,7 +1,7 @@
 """Stage a CPU-only Kaggle job (kaggle/cpujob/run_cpujob.py): data builds, scans and model scoring that the local
 machine must not run (engineer rule 2026-10-19).
 
-Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay|replay_p1|p1check|proxy32|lenprobe|
+Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay|replay_p1|p1check|p1parity|proxy32|lenprobe|
            lenprobe_gpu
            [--models g10-m1-s0,...] [--tier mayaz-32m]
 Jobs:
@@ -22,6 +22,7 @@ Jobs:
   p1check      the P1 safety checks before it becomes the server default (engineer 2026-10-31), in parallel: a
                2,000-request drift replay per seed at max_positions 1,536, and answer parity (allocator_parity.py)
                per seed on calib-dev, the Gate 1 needle suite and proxy-dev-32 A.
+  p1parity     the parity half of p1check alone, per seed and set group (needle / calib-dev + proxy-dev-32 A).
   lenprobe_gpu the length ceiling probe on Kaggle T4 x2 (onnxruntime-gpu): lengths 512-4,096, two seeds per GPU.
   replay_p1    the same replay served at render max_positions 1,536 (L_quality), deployed allocator against ONNX
                Runtime arena policy P1 (32M roadmap 0.4), so memory and latency are compared on one kernel.
@@ -213,6 +214,20 @@ def p1check_job(models: list[str]) -> tuple[dict, set[str]]:
             "datasets": ["mayaz-proxy-dev-32"]}, kernels
 
 
+def p1parity_job(models: list[str]) -> tuple[dict, set[str]]:
+    """The p1check parity half alone (its first run lacked the script in the code package), one process per seed
+    and set group so the long needle items do not hold the rest back."""
+    job, kernels = replay_job(models)
+    sets = PROBE_SETS.split(",")
+    groups = {"needle": sets[1], "short": f"{sets[0]},{sets[2]}"}
+    par = [{"name": f"parity_{m}_{g}",
+            "cmd": f"{{PY}} scripts/allocator_parity.py --release {{MODELS}}/{m}/{TIER} --sets {sv} "
+                   f"--max-positions 1536 --out {{WORK}}/parity_{m}_{g}.json"}
+           for m in models for g, sv in groups.items()]
+    return {**job, "steps": [{"parallel": par}], "links": PROXY32_LINKS,
+            "datasets": ["mayaz-proxy-dev-32"]}, kernels
+
+
 def lenprobe_gpu_job(models: list[str]) -> tuple[dict, set[str]]:
     job, kernels = lenprobe_job(models)
     rels = ",".join(f"{{MODELS}}/{m}/{TIER}" for m in models)
@@ -224,7 +239,7 @@ def lenprobe_gpu_job(models: list[str]) -> tuple[dict, set[str]]:
 
 
 JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job,
-        "replay_p1": replay_p1_job, "p1check": p1check_job,
+        "replay_p1": replay_p1_job, "p1check": p1check_job, "p1parity": p1parity_job,
         "lenprobe_gpu": lenprobe_gpu_job,
         "needle": needle_job,
         "pawspair": pawspair_job, "nodrop": nodrop_job, "proxy32": proxy32_job,

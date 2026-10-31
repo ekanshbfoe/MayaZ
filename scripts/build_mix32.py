@@ -4,8 +4,9 @@ Usage: python scripts/build_mix32.py --base data/mayaz_v2_17m/train_r9_nodrop.js
            --musique FILE [--extra NAME=PATH ...] [--out data/mayaz_v2_32m]
 The r9 file (57,388 items) is kept byte-identical; six blocks from train splits only are added:
   intent32    14,000  Banking77 / CLINC150 / MASSIVE-en rows r9 does not hold, and MTOP-en (3,500 each)
-  yesno32     14,000  BoolQ rows r9 does not hold; WANLI, MNLI and ANLI r1-r3 binarised, entailment vs not
-                      (3,500 each, each 50 / 50)
+  yesno32     14,000  BoolQ rows r9 does not hold (3,000: its clean no-answers run out at about 1,670); WANLI
+                      (4,000), MNLI and ANLI r1-r3 binarised, entailment vs not
+                      (3,500 each); every source 50 / 50
   paws32       4,000  2,000 PAWS-Wiki minimal pairs from sentence-1 groups r9 does not hold (the g19 pair format)
   adequacy32   4,000  HelpSteer2 helpfulness yes/no on prompts r9 does not hold
   ordinal32    4,000  HelpSteer2 helpfulness 0-4 as score items, level-balanced, on prompts no other block holds
@@ -48,7 +49,7 @@ def _load(name: str):
 
 SALT = "mayaz-v2-mix32-2026-10"
 SIZES = {"intent32": {"banking77": 3500, "clinc150": 3500, "massive": 3500, "mtop": 3500},
-         "yesno32": {"boolq": 3500, "wanli": 3500, "mnli": 3500, "anli": 3500},
+         "yesno32": {"boolq": 3000, "wanli": 4000, "mnli": 3500, "anli": 3500},
          "paws32": {"paws": 4000}, "adequacy32": {"helpsteer2": 4000}, "ordinal32": {"helpsteer2": 4000},
          "musique32": {"musique": 3000}}
 MTOP = ("mteb/mtop_intent", "9a200bf94b01afa0438a39c54f6a3aceaf78856f")  # script repo: no parquet export; en/ files

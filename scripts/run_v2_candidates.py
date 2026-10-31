@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from mayaz.data.sources import check_trainable
+from mayaz.data.sources import MANDATE_32M_ALLOW, check_trainable
 from mayaz.eval.calibration import fit_temperatures
 from mayaz.export.onnx import export_onnx
 from mayaz.model.decision import MayaZ
@@ -64,6 +64,12 @@ def build_model(c: dict, backbone: str):
 
 ITEM_CAPS = {"mayaz-17m": 50_000, "mayaz-32m": 100_000, "mayaz-68m": 170_000}  # doc/rules/v2.md §1
 ITEM_CAP = ITEM_CAPS[TIER]
+
+
+def mandate_allow() -> frozenset:
+    """Sources the tier's mandate admits despite their licence (the 32M mandate, engineer 2026-10-30: ANLI, MNLI;
+    its files are releasable: false); every other tier trains on permissive sources only."""
+    return MANDATE_32M_ALLOW if TIER == "mayaz-32m" else frozenset()
 
 
 def item_cap(c: dict) -> int:
@@ -118,7 +124,7 @@ def run_one(c: dict, train_items: list[dict], dev_items: list[dict], backbone: s
         train_items = load_items(Path(c["data_dir"]) / c["train_file"])
         if len(train_items) > item_cap(c):
             raise ValueError(f"{c['train_file']}: {len(train_items)} items exceed the {TIER} cap ({item_cap(c)})")
-    check_trainable(train_items)  # P10: the licence gate holds for every training path, not only the builder
+    check_trainable(train_items, allow=mandate_allow())  # P10: every training path, not only the builder
     fp16 = tcfg.fp16 and device.startswith("cuda")
     log = lambda m: print(f"[{cid}] {m}", flush=True)  # noqa: E731
     if c.get("probe"):  # Fable post-g17 G17-1: the held-out probe and the rollback rule are abandoned

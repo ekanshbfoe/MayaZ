@@ -83,3 +83,13 @@ def test_epoch_trace_records_blocks_and_calib_dev_every_epoch_and_never_changes_
 def test_runner_refuses_the_abandoned_probe_key(tmp_path):
     with pytest.raises(ValueError, match="abandoned"):
         RC.run_one({"cid": "c", "probe": {"frac": 0.1, "rule": "rollback"}}, [], [], "tiny", tmp_path, "cpu", True)
+
+
+def test_runner_admits_the_tier_mandate_sources_only_at_that_tier(monkeypatch):
+    # the 32M mandate (engineer 2026-10-30) admits ANLI / MNLI for 32M training; the mix builder checked them with
+    # that allow-list, and the runner must use the same one, or the g32-2 mix is refused at the start of training
+    from mayaz.data.sources import MANDATE_32M_ALLOW
+    monkeypatch.setattr(RC, "TIER", "mayaz-32m")
+    assert RC.mandate_allow() == MANDATE_32M_ALLOW
+    monkeypatch.setattr(RC, "TIER", "mayaz-17m")
+    assert RC.mandate_allow() == frozenset()

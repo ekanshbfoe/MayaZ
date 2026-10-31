@@ -1,0 +1,339 @@
+{
+ "recipes": 30,
+ "runs": 64,
+ "proxy_items": 1500,
+ "score": "mayaz.proxy selection score (yes/no families balanced)",
+ "selection_score": {
+  "families": [
+   "intent",
+   "routing",
+   "ordinal"
+  ],
+  "items": 550,
+  "split_half": 0.8467282979842238,
+  "ci95_recipe_bootstrap": [
+   0.6515780983559972,
+   0.9142571624112835
+  ],
+  "leave_one_recipe_out": [
+   0.7803970315646567,
+   0.8531006725103111
+  ],
+  "fixed_halves_AB": 0.8703100826600516,
+  "seed_split": 0.8397172583624288
+ },
+ "proxy_split_half": 0.9423456158478681,
+ "proxy_split_half_mean_of_splits": 0.9419913731724542,
+ "proxy_split_half_ci95_recipe_bootstrap": [
+  0.9076968715716774,
+  0.9651450921039546
+ ],
+ "proxy_split_half_leave_one_recipe_out": [
+  0.9280730926270403,
+  0.9446882358487104
+ ],
+ "proxy_fixed_halves_AB": 0.9548842209256221,
+ "proxy_split_half_by_family": {
+  "adequacy": {
+   "n": 200,
+   "metric": "balanced_accuracy",
+   "mean_r": 0.7890262987024272,
+   "split_half": 0.8820734488640044
+  },
+  "extraction": {
+   "n": 200,
+   "metric": "accuracy",
+   "mean_r": 0.5415688490640542,
+   "split_half": 0.7026203849317032
+  },
+  "fact": {
+   "n": 150,
+   "metric": "balanced_accuracy",
+   "mean_r": 0.11340313449768097,
+   "split_half": 0.20370543423850435
+  },
+  "intent": {
+   "n": 250,
+   "metric": "accuracy",
+   "mean_r": 0.6779597822351472,
+   "split_half": 0.8080763191261502
+  },
+  "multi_hop_long": {
+   "n": 150,
+   "metric": "accuracy",
+   "mean_r": 0.9311444349770622,
+   "split_half": 0.9643446840247578
+  },
+  "nli": {
+   "n": 250,
+   "metric": "accuracy",
+   "mean_r": 0.802287625935946,
+   "split_half": 0.8902992112807855
+  },
+  "ordinal": {
+   "n": 150,
+   "metric": "accuracy",
+   "mean_r": 0.4531452546534574,
+   "split_half": 0.6236750981394801
+  },
+  "routing": {
+   "n": 150,
+   "metric": "accuracy",
+   "mean_r": 0.47368209892362645,
+   "split_half": 0.6428551982406554
+  }
+ },
+ "proxy_seed_split": 0.928926487414346,
+ "jevbench_split_half_same_recipes": 0.3240826560459653,
+ "jevbench_seed_split_same_recipes": 0.5564452245207043,
+ "agreement": {
+  "points": 29,
+  "spearman": -0.08258353868969646,
+  "ci95": [
+   -0.4755892579358702,
+   0.3635916655445044
+  ],
+  "spearman_v2_recipes_only": -0.20944569560405807,
+  "detail": [
+   {
+    "runs": [
+     "g10-m1-s0",
+     "g10-m1-s1"
+    ],
+    "proxy": 0.5227489845690683,
+    "jevbench": 0.43722943722943725
+   },
+   {
+    "runs": [
+     "g10-stab-s0",
+     "g10-stab-s1"
+    ],
+    "proxy": 0.5260902727898282,
+    "jevbench": 0.4393939393939394
+   },
+   {
+    "runs": [
+     "g11-gold-s0",
+     "g11-gold-s1"
+    ],
+    "proxy": 0.6010349922373937,
+    "jevbench": 0.40909090909090906
+   },
+   {
+    "runs": [
+     "g11-kd-s0",
+     "g11-kd-s1"
+    ],
+    "proxy": 0.5939970960333816,
+    "jevbench": 0.4329004329004329
+   },
+   {
+    "runs": [
+     "g11-perm-s0",
+     "g11-perm-s1"
+    ],
+    "proxy": 0.5943772660870292,
+    "jevbench": 0.4069264069264069
+   },
+   {
+    "runs": [
+     "g12-gold-s0",
+     "g12-gold-s1"
+    ],
+    "proxy": 0.5438790801427041,
+    "jevbench": 0.43506493506493504
+   },
+   {
+    "runs": [
+     "g12-kd-s0",
+     "g12-kd-s1"
+    ],
+    "proxy": 0.547904574821655,
+    "jevbench": 0.4675324675324676
+   },
+   {
+    "runs": [
+     "g13-kd-s0",
+     "g13-kd-s1"
+    ],
+    "proxy": 0.5411224262934343,
+    "jevbench": 0.41774891774891776
+   },
+   {
+    "runs": [
+     "g14-kd-s0",
+     "g14-kd-s1"
+    ],
+    "proxy": 0.5620874004847533,
+    "jevbench": 0.4458874458874459
+   },
+   {
+    "runs": [
+     "g15-sel_off-s0",
+     "g15-sel_off-s1"
+    ],
+    "proxy": 0.5456543227354609,
+    "jevbench": 0.4458874458874459
+   },
+   {
+    "runs": [
+     "g15-sel_on-s0",
+     "g15-sel_on-s1"
+    ],
+    "proxy": 0.5466660407732332,
+    "jevbench": 0.461038961038961
+   },
+   {
+    "runs": [
+     "g16-needle-s0",
+     "g16-needle-s1"
+    ],
+    "proxy": 0.563075209684854,
+    "jevbench": 0.39826839826839827
+   },
+   {
+    "runs": [
+     "g18-epochs4-s4",
+     "g18-epochs4-s5"
+    ],
+    "proxy": 0.5441511202959741,
+    "jevbench": 0.43506493506493504
+   },
+   {
+    "runs": [
+     "g19-pawspair-s4",
+     "g19-pawspair-s5"
+    ],
+    "proxy": 0.5562445607478477,
+    "jevbench": 0.4523809523809524
+   },
+   {
+    "runs": [
+     "g20-nodrop-s4",
+     "g20-nodrop-s5"
+    ],
+    "proxy": 0.5657217463441973,
+    "jevbench": 0.4134199134199134
+   },
+   {
+    "runs": [
+     "g21-listwise-s4",
+     "g21-listwise-s5"
+    ],
+    "proxy": 0.5430973465314729,
+    "jevbench": 0.4588744588744589
+   },
+   {
+    "runs": [
+     "g6-h3-lr2",
+     "g7-lr2-s1"
+    ],
+    "proxy": 0.526830081441531,
+    "jevbench": 0.45670995670995673
+   },
+   {
+    "runs": [
+     "g7-lr3-s1",
+     "g7-lr3-s0"
+    ],
+    "proxy": 0.5151672962288186,
+    "jevbench": 0.4502164502164502
+   },
+   {
+    "runs": [
+     "g8-k2-s1",
+     "g8-k2-s0"
+    ],
+    "proxy": 0.5291653842233845,
+    "jevbench": 0.4523809523809524
+   },
+   {
+    "runs": [
+     "g8-k4-s1",
+     "g8-k4-s0"
+    ],
+    "proxy": 0.5205082083305441,
+    "jevbench": 0.4696969696969697
+   },
+   {
+    "runs": [
+     "g8-k3-s1",
+     "g8-k3-s0"
+    ],
+    "proxy": 0.5346741430627348,
+    "jevbench": 0.42857142857142855
+   },
+   {
+    "runs": [
+     "g9-lr2band-s1",
+     "g9-lr2band-s0"
+    ],
+    "proxy": 0.5178330787343183,
+    "jevbench": 0.43506493506493504
+   },
+   {
+    "runs": [
+     "g9-lr15-s1",
+     "g9-lr15-s0"
+    ],
+    "proxy": 0.5293974602215423,
+    "jevbench": 0.43073593073593075
+   },
+   {
+    "runs": [
+     "g32-1-lr5e5-s0",
+     "g32-1-lr5e5-s1"
+    ],
+    "proxy": 0.56146959486693,
+    "jevbench": 0.44155844155844154
+   },
+   {
+    "runs": [
+     "g32-1-lr8e5-s0",
+     "g32-1-lr8e5-s1"
+    ],
+    "proxy": 0.5787909635542464,
+    "jevbench": 0.4653679653679654
+   },
+   {
+    "runs": [
+     "g32-1-lr12e5-s0",
+     "g32-1-lr12e5-s1",
+     "g32-1-lr12e5-s2",
+     "g32-1-lr12e5-s3"
+    ],
+    "proxy": 0.5747524469850069,
+    "jevbench": 0.47943722943722944
+   },
+   {
+    "runs": [
+     "v1-17m"
+    ],
+    "proxy": 0.5188489761460927,
+    "jevbench": 0.42424242424242425
+   },
+   {
+    "runs": [
+     "v1-32m"
+    ],
+    "proxy": 0.5616221756646763,
+    "jevbench": 0.43722943722943725
+   },
+   {
+    "runs": [
+     "v1-68m"
+    ],
+    "proxy": 0.5687945426153319,
+    "jevbench": 0.49783549783549785
+   }
+  ]
+ },
+ "gate": {
+  "reliability": "PROVISIONAL PASS",
+  "threshold": 0.8,
+  "on": "selection score (Gate 0.4 option 1, engineer decision 2026-10-16)",
+  "provisional": "re-verify on Gen A recipes (engineer decision 2026-10-16, Fable Q3)",
+  "agreement": "PASS (reported, not gated)"
+ },
+ "note": "JevBench numbers are self-run on public items, unofficial; reported only, never used to select"
+}

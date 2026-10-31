@@ -343,7 +343,9 @@ BASE_SOURCES = ("massive", "clinc150", "boolq", "amazon_reviews")
 
 def train_report(train_file: str) -> dict:
     """The data report of a training file (data/mayaz_v2_17m/report_<stem>.json): blocks and sha256 (Fable B12)."""
-    p = DATA_DIR / f"report_{Path(train_file).stem}.json"
+    # 17M files and r9 live in DATA_DIR; the 32M mixes in data/mayaz_v2_32m (Fable Phase 1 audit P1-5)
+    name = f"report_{Path(train_file).stem}.json"
+    p = next((d / name for d in (DATA_DIR, ROOT / "data/mayaz_v2_32m") if (d / name).exists()), DATA_DIR / name)
     if train_file and not p.exists() and TIER != "mayaz-17m":  # Fable G32-1 G7: no silent null sha at 32M
         raise SystemExit(f"no data report {p}")
     d = json.loads(p.read_text()) if p.exists() else {}

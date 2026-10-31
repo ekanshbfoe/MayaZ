@@ -23,12 +23,15 @@ def check_best_tier(best: dict, tier: str) -> None:
 # (D1; ids proxy32/..., built from the sources reserved eval-only for it). dataset = the private Kaggle input.
 PROXY_SETS = {
     # family_train_block (Fable B10): a selection family leaves the selection score when training holds the block
-    # its proxy items come from. 17M: multi-hop is MuSiQue. 32M: none, since every proxy-dev-32 source is reserved
-    # eval-only (data.sources.RESERVED_SOURCES, refused by check_trainable), so no training block can hold one.
+    # its proxy items come from. 17M: multi-hop is MuSiQue. 32M: every proxy-dev-32 source is reserved eval-only
+    # (data.sources.RESERVED_SOURCES), but its multi-hop items are rendered by the MuSiQue generator
+    # (v2mix.musique_options: K=4, title: paragraph states, in-text span distractors), the layout musique32 trains on,
+    # so the family leaves when a mix holds that block (Fable Phase 1 audit P1-2; B10 keys on the generator).
     "mayaz-17m": {"dir": "data/proxy_dev", "prefix": "proxy_dev", "id_prefix": "proxy/", "dataset": None,
                   "name": "the 17M proxy dev set", "family_train_block": {"multi_hop_long": "musique"}},
     "mayaz-32m": {"dir": "data/mayaz_v2_32m", "prefix": "proxy_dev_32", "id_prefix": "proxy32/",
-                  "dataset": "mayaz-proxy-dev-32", "name": "proxy-dev-32", "family_train_block": {}},
+                  "dataset": "mayaz-proxy-dev-32", "name": "proxy-dev-32",
+                  "family_train_block": {"multi_hop_long": "musique32"}},
 }
 
 

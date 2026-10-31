@@ -2,7 +2,7 @@
 machine must not run (engineer rule 2026-10-19).
 
 Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay|replay_p1|p1check|p1parity|memcurve|
-           memcap_verify|proxy32|lenprobe|lenprobe_gpu
+           memcap_verify|mix32|proxy32|lenprobe|lenprobe_gpu
            [--models g10-m1-s0,...] [--tier mayaz-32m]
 Jobs:
   yesno        build the yes/no dev set (scripts/build_yesno_dev.py), then in parallel the B11/Q8 overlap scan of the
@@ -25,6 +25,7 @@ Jobs:
   p1parity     the parity half of p1check alone, per seed and set group (needle / calib-dev + proxy-dev-32 A).
   memcurve     the release's peak memory by sequence length under P1 (Phase 0.5, for server/app/memcap.py).
   memcap_verify the server's dynamic token cap end to end under four memory limits (one server per limit).
+  mix32        the 32M ~100k training mix on r9 (scripts/build_mix32.py), then its B11 overlap scan.
   lenprobe_gpu the length ceiling probe on Kaggle T4 x2 (onnxruntime-gpu): lengths 512-4,096, two seeds per GPU.
   replay_p1    the same replay served at render max_positions 1,536 (L_quality), deployed allocator against ONNX
                Runtime arena policy P1 (32M roadmap 0.4), so memory and latency are compared on one kernel.
@@ -266,6 +267,25 @@ def memcap_verify_job(models: list[str]) -> tuple[dict, set[str]]:
     return {**job, "steps": [{"parallel": par}]}, kernels
 
 
+def mix32_job(models: list[str]) -> tuple[dict, set[str]]:
+    """32M Phase 1.1 (engineer 2026-10-31): the ~100k mix (scripts/build_mix32.py) on r9, then the B11 overlap scan
+    of the result against every protected set, proxy-dev-32 and the yes/no dev set included."""
+    job, _ = yesno_job(models)
+    r9, out = "train_r9_nodrop.jsonl", "{WORK}/mix32/train_r10_mix100k.jsonl"
+    extra = "--extra proxy_dev_32=data/mayaz_v2_32m --extra yesno_dev={CODE}/yesno"
+    steps = [{"name": "unzip_musique",
+              "cmd": "unzip -q -o $(find /kaggle/input -name musique_v1.0.zip | head -1) "
+                     "data/musique_ans_v1.0_train.jsonl -d {WORK}/musique"},
+             {"name": "build_mix32",
+              "cmd": f"{{PY}} scripts/build_mix32.py --base data/mayaz_v2_17m/{r9} --jevbench {{JB}} "
+                     f"--musique {{WORK}}/musique/data/musique_ans_v1.0_train.jsonl {extra} --out {{WORK}}/mix32"},
+             {"name": "scan_train_overlap",
+              "cmd": f"{{PY}} scripts/scan_train_overlap.py --train {out} --jevbench {{JB}} {extra} "
+                     "--out {WORK}/mix32/scan_train_r10_mix100k.json"}]
+    return {**job, "v2_files": ["calib_dev.jsonl", r9], "raw_files": [], "models": {}, "steps": steps,
+            "links": PROXY32_LINKS, "datasets": ["mayaz-proxy-dev-32", "mayaz-musique-raw"]}, set()
+
+
 def lenprobe_gpu_job(models: list[str]) -> tuple[dict, set[str]]:
     job, kernels = lenprobe_job(models)
     rels = ",".join(f"{{MODELS}}/{m}/{TIER}" for m in models)
@@ -278,7 +298,7 @@ def lenprobe_gpu_job(models: list[str]) -> tuple[dict, set[str]]:
 
 JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job,
         "replay_p1": replay_p1_job, "p1check": p1check_job, "p1parity": p1parity_job, "memcurve": memcurve_job,
-        "memcap_verify": memcap_verify_job,
+        "memcap_verify": memcap_verify_job, "mix32": mix32_job,
         "lenprobe_gpu": lenprobe_gpu_job,
         "needle": needle_job,
         "pawspair": pawspair_job, "nodrop": nodrop_job, "proxy32": proxy32_job,

@@ -125,3 +125,41 @@ def test_musique_distractors_are_in_text_spans_never_titles_unless_gold_is_one()
 def test_musique_row_skipped_when_gold_is_not_in_the_text():
     import random
     assert M.musique_options(_musique_row(0, gold="Zed Zed"), {}, random.Random(0)) is None
+
+
+def test_nli_yesno_block_is_balanced_noul_and_valid():
+    # 32M mix yes/no block (roadmap §1.1): NLI binarised, entailment vs not, 50 / 50
+    from mayaz.data.schema import validate_item
+    from mayaz.data.v2mix import nli_yesno_block
+    golds = ["entailment", "neutral", "contradiction"] * 10
+    rows = [{"id": str(i), "premise": f"premise {i}", "hypothesis": f"hypothesis {i}", "gold": g}
+            for i, g in enumerate(golds)]
+    out = nli_yesno_block(rows, "mnli", 10, "t")
+    assert len(out) == 10 and sum(it["gold"] == "true" for it in out) == 5
+    assert all(it["type"] == "noul" and not validate_item(it) for it in out)
+    assert {it["meta"]["template"] for it in out} == {"mnli_yesno"} and out[0]["id"].startswith("v2/mnli_yn/")
+    assert nli_yesno_block(rows, "mnli", 10, "t") == out  # deterministic
+
+
+def test_helpsteer2_ordinal_block_scores_helpfulness_levels():
+    from mayaz.data.schema import validate_item
+    from mayaz.data.v2mix import helpsteer2_ordinal_block
+    rows = [{"prompt": f"p{i}", "response": f"r{i}", "helpfulness": i % 5} for i in range(50)]
+    out = helpsteer2_ordinal_block(rows, 10, exclude_prompts={"p0"})
+    assert len(out) == 10 and all(it["type"] == "score" and not validate_item(it) for it in out)
+    assert [o["key"] for o in out[0]["options"]] == ["0", "1", "2", "3", "4"]
+    assert {it["gold"] for it in out} == {"0", "1", "2", "3", "4"}  # level-balanced
+    assert all("p0\n" not in it["state"] for it in out)
+
+
+def test_rows_block_takes_unused_rows_one_item_each():
+    from mayaz.data.sources import Row, _choice_options
+    from mayaz.data.v2mix import rows_block
+    keys = [f"intent_{j}" for j in range(12)]
+    rows = [Row(f"banking77/train/{i}", "banking77", "train", "choice", f"text {i}", "Which?",
+                _choice_options(keys), keys[i % 12], f"banking77/train/{i}") for i in range(20)]
+    out = rows_block(rows, 5, "t", "intent32", used={"banking77/train/0"})
+    assert len(out) == 5 and len({it["meta"]["row_id"] for it in out}) == 5
+    assert "banking77/train/0" not in {it["meta"]["row_id"] for it in out}
+    assert all(it["meta"]["block"] == "intent32" and it["gold"] in [o["key"] for o in it["options"]] for it in out)
+    assert abs(sum(out[0]["target"].values()) - 1) < 1e-6

@@ -479,3 +479,76 @@ def balance_yes(items: list[dict], lo: float = 0.45, hi: float = 0.55) -> list[d
         major = sorted(major, key=lambda x: hashlib.blake2b(x["id"].encode(), digest_size=6).hexdigest())[:keep]
         out += minor + major
     return out
+
+
+# --- 32M mix blocks (roadmap 32M §1.1; scripts/build_mix32.py) ---
+NLI_YN_Q = "The premise implies the hypothesis: given the premise, the hypothesis must be true."
+NLI_YN_DESCS = {"true": "Yes, the premise implies the hypothesis.",
+                "false": "No, the hypothesis is neutral to or contradicted by the premise."}
+ORDINAL_Q = "How helpful is the assistant response to the user request?"
+HELPFULNESS_LEVELS = ("not helpful at all", "slightly helpful", "moderately helpful", "very helpful",
+                      "extremely helpful")
+
+
+def nli_yesno_block(rows: list[dict], source: str, n: int, seed: str) -> list[dict]:
+    """NLI *train* rows {id, premise, hypothesis, gold in entailment / neutral / contradiction} binarised as yes/no:
+    entailment -> true, the rest -> false, balanced 50 / 50 (the 32M yes/no judgement block)."""
+    rows = sorted(rows, key=lambda r: str(r["id"]))
+    rng = random.Random(f"{seed}|{source}")
+    rng.shuffle(rows)
+    pos = [r for r in rows if r["gold"] == "entailment"][: n // 2]
+    neg = [r for r in rows if r["gold"] != "entailment"][: n - n // 2]
+    out = []
+    for r in pos + neg:
+        gold = "true" if r["gold"] == "entailment" else "false"
+        out.append(make_item(f"v2/{source}_yn/{r['id']}", source, f"{source}/{r.get('group', r['id'])}", "noul",
+                             f"Premise: {r['premise']}\nHypothesis: {r['hypothesis']}", NLI_YN_Q,
+                             [(k, NLI_YN_DESCS[k]) for k in ("true", "false")], smoothed(["true", "false"], gold), gold,
+                             template=f"{source}_yesno"))
+    return sorted(out, key=lambda x: x["id"])
+
+
+def helpsteer2_ordinal_block(rows: list[dict], n: int, exclude_prompts: set[str] = frozenset(),
+                             seed: str = "v2|helpsteer2_ord") -> list[dict]:
+    """HelpSteer2 *train* helpfulness (0-4) as score items, balanced over the five levels as far as each allows;
+    prompts in exclude_prompts (held-out splits, rows another block uses) are skipped."""
+    by: dict[int, list[tuple[int, dict]]] = defaultdict(list)
+    for i, r in enumerate(rows):
+        if r["prompt"] not in exclude_prompts:
+            by[int(r["helpfulness"])].append((i, r))
+    rng = random.Random(seed)
+    for v in by.values():
+        rng.shuffle(v)
+    picked, levels = [], sorted(by)
+    while len(picked) < n and any(by[lv] for lv in levels):
+        for lv in levels:
+            if by[lv] and len(picked) < n:
+                picked.append(by[lv].pop())
+    keys = [str(j) for j in range(5)]
+    out = []
+    for i, r in picked:
+        gold = str(int(r["helpfulness"]))
+        out.append(make_item(f"v2/helpsteer2_ord/train/{i}", "helpsteer2",
+                             f"helpsteer2/{hashlib.md5(r['prompt'].encode()).hexdigest()[:12]}", "score",
+                             f"User request:\n{r['prompt']}\n\nAssistant response:\n{r['response']}", ORDINAL_Q,
+                             list(zip(keys, HELPFULNESS_LEVELS, strict=True)), smoothed(keys, gold), gold,
+                             template="helpsteer2_ordinal"))
+    return sorted(out, key=lambda x: x["id"])
+
+
+def rows_block(rows: list, n: int, seed: str, block: str, used: set[str] = frozenset(),
+               gold_conf: float = 0.9) -> list[dict]:
+    """n items from source Rows (mayaz.data.sources) not in `used` (row ids), one option-count view per row
+    (items.derive_items), smoothed-gold targets; salted order."""
+    from mayaz.data.items import derive_items
+
+    rows = sorted((r for r in rows if r.row_id not in used), key=lambda r: r.row_id)
+    random.Random(f"{seed}|{block}").shuffle(rows)
+    out = []
+    for r in rows[:n]:
+        keys = [o["key"] for o in r.options]
+        for it in derive_items(r, smoothed(keys, r.gold, gold_conf), "gold_v2", False, 1, 0):
+            it["meta"].update({"block": block, "template": template_of(it["source"], it["type"], it["question"])})
+            out.append(it)
+    return out
+

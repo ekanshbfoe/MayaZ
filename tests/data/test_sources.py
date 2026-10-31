@@ -141,3 +141,17 @@ def test_proxy_dev_32_sources_are_reserved_from_every_training_path():
             check_trainable([{"id": "a", "source": "banking77"}, {"id": "x", "source": src}])
         with pytest.raises(ValueError, match=src):
             check_teacher_trainable([{"id": "x", "source": src}])
+
+
+def test_mtop_converter_and_32m_licence_allow_list():
+    from mayaz.data.sources import check_trainable, mtop_rows
+    raw = [{"text": "what's the weather", "label_text": "GET_WEATHER"},
+           {"text": "set an alarm", "label_text": "CREATE_ALARM"}]
+    rows = list(mtop_rows(raw, "train", ["CREATE_ALARM", "GET_WEATHER"]))
+    assert [r.gold for r in rows] == ["GET_WEATHER", "CREATE_ALARM"] and rows[0].row_id == "mtop/train/0"
+    check_trainable([{"source": "mtop"}])
+    with pytest.raises(ValueError):
+        check_trainable([{"source": "anli"}])
+    check_trainable([{"source": "anli"}, {"source": "mnli"}], allow={"anli", "mnli"})  # 32M mandate, not releasable
+    with pytest.raises(ValueError):
+        check_trainable([{"source": "squad"}], allow={"squad"})  # reserved sources are never allowed

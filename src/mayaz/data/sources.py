@@ -36,7 +36,13 @@ V2_SOURCES: dict[str, tuple[str, str]] = {
     # Phase 1b (engineer decision 2026-10-17): trains the DeBERTa teacher only, never enters a MayaZ mix or release.
     # nyu-mll/multi_nli card (sha da70db2a): cc-by-3.0, cc-by-sa-3.0, mit and the OANC licence, per genre.
     "mnli": ("mixed-permissive", "teacher_train"),
+    # 32M mix (roadmap 32M §1.1): MTOP (Facebook release: CC BY-SA 4.0; the mteb/mtop_intent mirror's card says
+    # "unknown", recorded in the mix report)
+    "mtop": ("cc-by-sa-4.0", "train"),
 }
+# 32M mandate (engineer, 2026-10-30): licence warnings do not block private training; a mix holding these sources
+# is flagged releasable: false. Passed to check_trainable(allow=...) by the 32M mix builder only.
+MANDATE_32M_ALLOW = frozenset({"anli", "mnli"})
 
 # Phase 1b teacher models (verified on the HF cards 2026-10-17, pinned by revision). Never an NLI-tuned DeBERTa
 # checkpoint: the public ones were trained on WANLI (our folds) and ANLI (excluded).
@@ -250,6 +256,21 @@ def convert(name: str, raw: Iterable[dict], split: str, names: list[str] | None 
             yield row
 
 
+MTOP_QUESTION = "Which assistant request does this utterance express?"
+
+
+def mtop_rows(raw: Iterable[dict], split: str, names: list[str]) -> Iterator[Row]:
+    """MTOP-en intent rows (32M mix only, V2_SOURCES licence; not in the V1 SOURCES registry, whose train sources
+    the V1 pipeline builds): the full intent set as options, as Banking77 / MASSIVE."""
+    opts = _choice_options(names)
+    for i, r in enumerate(raw):
+        state = state_text(r["text"] or "")[:MAX_STATE_CHARS]
+        if state:
+            rid = f"mtop/{split}/{r.get('_idx', i)}"
+            yield Row(row_id=rid, source="mtop", split=split, type="choice", state=state, question=MTOP_QUESTION,
+                      options=opts, gold=r["label_text"], group=rid)
+
+
 def typed_decisions_rows(raw: Iterable[dict], split: str) -> Iterator[Row]:
     """One Row per question of each typed-decisions case. Gold is the released soft distribution."""
     for r in raw:
@@ -272,14 +293,17 @@ def typed_decisions_rows(raw: Iterable[dict], split: str) -> Iterator[Row]:
                       gold_dist={k: float(g["probabilities"][k]) for k in keys})
 
 
-def check_trainable(items: Iterable[dict]) -> None:
+def check_trainable(items: Iterable[dict], allow: frozenset | set = frozenset()) -> None:
     """Raise unless every item's source is registered with a permissive licence and use == "train" (R14), and is not
-    reserved for proxy-dev-32 (RESERVED_SOURCES)."""
+    reserved for proxy-dev-32 (RESERVED_SOURCES). allow: sources a tier's mandate admits despite their licence
+    (MANDATE_32M_ALLOW); a reserved source is refused whatever allow says."""
     bad = {}
     for it in items:
         src = it["source"]
         if src in RESERVED_SOURCES:
             ok = False
+        elif src in allow:
+            ok = True
         elif src in SOURCES:
             spec = SOURCES[src]
             ok = spec.use == "train" and spec.licence in ALLOWED_LICENCES

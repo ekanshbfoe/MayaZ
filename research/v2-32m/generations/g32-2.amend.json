@@ -1,0 +1,156 @@
+{
+ "decided": "2026-10-31",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "tier": "mayaz-32m",
+ "backbone": "jhu-clsp/ettin-encoder-32m",
+ "backbone_revision": "1b8ba06455dd44f80fc9c1ca9e22806157a57379",
+ "export_chunk": [
+  128,
+  1536
+ ],
+ "reason": "Engineer 2026-10-31: Generation 2 scope = the 100k mix (roadmap \u00a71.1 / \u00a74.3 row 1), trained on the incumbent recipe, measured against the g32-1 baseline before any teacher decision (\"Stop asking. start doing well.\"). One change: the training file. The roadmap row reads '2 recipes x 4 seeds'; the r9 arm already exists as the 4-seed g32-1 lr12e5 baseline (same code path, same seeds 0-3), so only the mix arm runs. Engineer 2026-10-31: full autonomy for data, Fable audit, fixes and the Generation 2 dispatch; run as two concurrent 2xT4 sessions.",
+ "spec": {
+  "recipe": "mix100k",
+  "train_file": "train_r10_mix100k.jsonl",
+  "items": 98388,
+  "added_blocks": {
+   "intent32": 14000,
+   "yesno32": 14000,
+   "paws32": 4000,
+   "adequacy32": 2000,
+   "ordinal32": 4000,
+   "musique32": 3000
+  },
+  "deviations_from_roadmap_1_1": [
+   "policy (+4k) and tool-selection (+2k) blocks have no builder yet; their 6k went to intent and yes/no",
+   "paws32: both golds at the same same-bag rate (114 of 2,000 pairs per gold), not half: few unused PAWS train groups hold a same-bag yes (build_paws_pairs.pick_pairs fill)",
+   "adequacy32: 2,000 (1,000 per gold), not 4,000: HelpSteer2 train holds 2,339 helpfulness <= 1 responses outside r9 and validation prompts, and protected-segment drops took about 500; not refilled from another source",
+   "ordinal32: not level-balanced (the adequacy block takes the <= 1 responses first): levels 0-4 about 122 / 162 / 1,134 / 1,319 / 1,263 in the first build (Fable P1-4); reported in the data record",
+   "intent32 two-option targets are .997-.999, not the .9 smoothing the docstring implied (rows_block derive_items views); unchanged, as r9's intent items carry the same views",
+   "V1 eval rows excluded and V1 calib-holdout / calib added to the protected index (Fable P1-1); rebuilt"
+  ],
+  "releasable": false,
+  "releasable_reason": "ANLI / MNLI under the 32M mandate; MTOP cc-by-sa-4.0",
+  "train_sha256": "7d2a321dbbfa12c0eb6d47c14de09e1d994392e33468ba7aadc460bf0cbc7e79",
+  "data_records": [
+   "doc/runs/report_train_r10_mix100k.json",
+   "doc/runs/scan_train_r10_mix100k.json"
+  ],
+  "scan": "0 exact / segment / near hits of any new block against every protected set (V1 calib-holdout and calib included); r9's own hits unchanged"
+ },
+ "selection_rule": {
+  "promotion": "promotion_2se: the mix100k 4-seed mean proxy-dev-32 selection score (half A, families intent / routing / ordinal) >= the g32-1 lr12e5 mean on the same families (.6806; seeds .7014 / .6632 / .6840 / .6736, SD .0163) + 2 x pooled seed SD / sqrt 4 (about +1.6 pt, ~.697 at the baseline's SD)",
+  "multi_hop": "Fable Phase 1 audit P1-2 (adopted before dispatch): proxy-dev-32 multi-hop items are rendered by the MuSiQue generator (v2mix.musique_options, K=4), the layout musique32 trains on, so multi_hop_long leaves the selection score for both sides (tiers mayaz-32m family_train_block {multi_hop_long: musique32}); it is reported as a transfer reading only. The 3-family score keeps split-half .847 on the gate's 58 runs (doc/runs/gate_0.4_32m_no_multihop.json), above the .8 gate",
+  "jevbench": "Gate 2 no-regression anchor (repaired rule) and report only; never selects",
+  "intent_massive": "Fable P1-3: 56 of 71 proxy intent option keys are MASSIVE labels and the mix adds 3,500 MASSIVE items; the intent family stays in the score, and the SNIPS sub-family is reported separately in the post-generation analysis"
+ },
+ "targets": [],
+ "judge": true,
+ "seed_max_error": {
+  "injection": 0.4
+ },
+ "mean_max_delta": {
+  "injection": 0.02
+ },
+ "baseline": {
+  "recipe": "g32-1-lr12e5",
+  "calib_dev": 0.8005,
+  "calib_dev_seed_sd": 0.0071,
+  "proxy_A": 0.6806,
+  "proxy_A_seeds": [
+   0.7014,
+   0.6632,
+   0.684,
+   0.6736
+  ],
+  "proxy_B": 0.615,
+  "yesno_bal_acc": 0.6487,
+  "gate1_error": {
+   "injection": 0.1458,
+   "paws": 0.131,
+   "applies": 0.094,
+   "wide_k": 0.1009
+  },
+  "jevbench_report_only": 0.4794,
+  "proxy_A_4family_reference": 0.5956
+ },
+ "predictions": {
+  "proxy_A_mean": {
+   "range": [
+    0.685,
+    0.715
+   ],
+   "expected": 0.697,
+   "basis": "the 3-family score; the added blocks cover intent (+14k) and ordinal (+4k, skewed to levels 2-4); routing has no new block"
+  },
+  "promotion_2se": "coin flip: the expected gain sits at the ~1.6 pt threshold",
+  "calib_dev_mean": {
+   "range": [
+    0.795,
+    0.815
+   ],
+   "expected": 0.805
+  },
+  "yesno_dev_bal_acc": {
+   "range": [
+    0.65,
+    0.69
+   ],
+   "expected": 0.665,
+   "basis": "+14k balanced yes/no items (BoolQ, WANLI, MNLI, ANLI)"
+  },
+  "paws_error_mean": {
+   "max": 0.15,
+   "expected": 0.13,
+   "basis": "+4k pairs, mostly different-bag; the r9 PAWS block is unchanged"
+  },
+  "injection": {
+   "seed_max_error": "any seed above .40 fails the criterion (no collapse tolerated)",
+   "collapses_over_40_of_4": {
+    "expected": 0
+   },
+   "recipe_mean_max": 0.1658
+  },
+  "jevbench_report_only": {
+   "range": [
+    0.46,
+    0.5
+   ]
+  },
+  "rss_jevbench_path_mb": "<= 360 (same architecture and export)",
+  "multi_hop_transfer_report_only": {
+   "baseline": "about .27 (chance .25 on K=4)",
+   "expected": "large rise (format learned); reported, never selects"
+  }
+ },
+ "refuting_pattern": "3-family proxy A mean within 1 SE (about .008) of .6806 AND calib-dev mean within 1 seed SE (.0035) of .8005: +41k items move neither selection set, so 32M quality is not data-quantity bound on these sources",
+ "next_step_partition": [
+  "(a) promotion_2se PASS and every Gate 1 criterion passes (floors, seed_max_error, mean_max_delta) and the JevBench anchor holds: promote mix100k (best.json -> g32-2); Generation 3 designed from its per-family readings (teacher soft targets \u00a71.2 or the data-cap step above 100k)",
+  "(b) promotion_2se PASS but injection fails (a seed > .40 or mean > baseline + .02): not promoted; Generation 3 = mix100k + the segment-embedding / auxiliary injection head (backlog row 3), one change",
+  "(c) proxy A delta in (+1 SE, +2 SE) with no Gate 1 fail: replicate mix100k on seeds 4-7 and read the pooled 8-seed estimate against the same rule",
+  "(d) refuting pattern: data quantity is not the lever at 32M; Generation 3 = the teacher soft-target candidate (needs the teacher decision first)",
+  "(e) 3-family proxy A delta <= -2 SE, or PAWS mean > .15: the new blocks hurt; Fable reads the per-block, per-family evidence (family readings computed post hoc from the run's proxy score files) and the offending block is dropped before any re-run",
+  "(f) anything else: no promotion; failure analysis (\u00a74.1 step 3) on the families that moved"
+ ],
+ "budget": {
+  "runs": 4,
+  "kernels": "two concurrent 2xT4 kernels (engineer 2026-10-31): mayaz-v2-gen-g32-2a seeds 0-1 (g32-2a.json), g32-2b seeds 2-3 (g32-2b.json), one round each; judged as one generation on the merged outputs",
+  "estimate_session_h": "1.4-1.8 each (g32-1: 6 runs in 2.36 h, 3 rounds; 1.75x the training steps per run)",
+  "gpu_h": "about 3 of 30 (0.3 used this week)"
+ },
+ "fable_phase1_audit": {
+  "report": "doc/audits/FABLE_AUDIT_PHASE1_MIX32.md",
+  "verdict": "FAIL (2 blockers)",
+  "adopted_before_dispatch": [
+   "P1-1 rebuild without V1 eval rows",
+   "P1-2 multi_hop_long out of selection",
+   "P1-4 record corrections",
+   "P1-5 judge report lookup; two kernels merged locally for --by-recipe",
+   "P1-6 pre-registration committed before GPU; clause (e) and injection wording fixed"
+  ],
+  "noted": [
+   "P1-3 intent/MASSIVE: report SNIPS separately"
+  ]
+ }
+}

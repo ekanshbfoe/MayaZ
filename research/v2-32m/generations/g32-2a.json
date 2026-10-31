@@ -1,0 +1,68 @@
+[
+ {
+  "head_seed": 0,
+  "train_file": "train_r10_mix100k.jsonl",
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "targets": [],
+  "judge": true,
+  "cid": "g32-2-mix100k-s0",
+  "seed": 0,
+  "train": {
+   "lr_encoder": 0.00012,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "recipe": "mix100k",
+  "arm": {
+   "recipe": "mix100k",
+   "seed": 0
+  },
+  "note": "32M Generation 2 (roadmap \u00a74.3 row 1, '100k mix vs r9'): the g32-1 incumbent recipe lr12e5 (g20-nodrop on ettin-encoder-32m, lr 1.2e-4, 6 epochs, the g20 auxiliary terms, 512 positions, head_seed 0) with ONE change: train_r10_mix100k (r9's 57,388 items unchanged plus 41,000 new training-split items, scripts/build_mix32.py) instead of train_r9_nodrop; seeds 0-3, the baseline's seeds"
+ },
+ {
+  "head_seed": 0,
+  "train_file": "train_r10_mix100k.jsonl",
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "targets": [],
+  "judge": true,
+  "cid": "g32-2-mix100k-s1",
+  "seed": 1,
+  "train": {
+   "lr_encoder": 0.00012,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "recipe": "mix100k",
+  "arm": {
+   "recipe": "mix100k",
+   "seed": 1
+  },
+  "note": "32M Generation 2 (roadmap \u00a74.3 row 1, '100k mix vs r9'): the g32-1 incumbent recipe lr12e5 (g20-nodrop on ettin-encoder-32m, lr 1.2e-4, 6 epochs, the g20 auxiliary terms, 512 positions, head_seed 0) with ONE change: train_r10_mix100k (r9's 57,388 items unchanged plus 41,000 new training-split items, scripts/build_mix32.py) instead of train_r9_nodrop; seeds 0-3, the baseline's seeds"
+ }
+]

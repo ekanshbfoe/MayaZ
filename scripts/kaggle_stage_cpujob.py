@@ -256,7 +256,7 @@ def memcap_verify_job(models: list[str]) -> tuple[dict, set[str]]:
     MAYAZ_MEM_LIMIT_MB 512 / 1,024 / 2,048 / 4,096, one server per limit in parallel, synthetic shapes up to the API's
     20,000-character state; each limit's peak must stay within 400/512 of it."""
     job, kernels = replay_job(models[:1])
-    m = models[0]
+    m = next(iter(job["models"]))  # the bare cid (yesno_job rewrites <gen>/<cid> in its own list)
     par = [{"name": f"memcap_{mb}",
             "cmd": f"{{PY}} scripts/replay_server.py --release {{MODELS}}/{m}/{TIER} "
                    f"--pool data/mayaz_v2_17m/{TRAIN} --variants '' --mem-limits {mb} "

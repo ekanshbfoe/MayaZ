@@ -62,7 +62,8 @@ def main() -> None:
     if not a.no_download:
         for kid in shards:
             download(kid, dl / kid.split("/")[1])
-    items = {json.loads(x)["id"] for h in ("A", "B") for x in open(Path(a.proxy) / f"{a.prefix}_{h}.jsonl") if x.strip()}
+    items = {json.loads(x)["id"] for h in ("A", "B") for x in open(Path(a.proxy) / f"{a.prefix}_{h}.jsonl")
+             if x.strip()}
     found, errors = check(shards, dl, items)
     if errors:
         raise SystemExit("merge refused:\n  " + "\n  ".join(errors))

@@ -156,6 +156,8 @@ def at_length(rel: Path, max_positions: int, root: Path) -> Path:
 
 def with_curve(rel: Path, curve: Path, root: Path) -> Path:
     """A view of release `rel` with memcurve.json beside the model (the server's dynamic token cap reads it)."""
+    if not (rel / "mayaz_fp32.onnx").exists():
+        raise SystemExit(f"no model in release {rel}")
     d = root / f"{rel.parent.name}_memcap" / rel.name
     d.mkdir(parents=True, exist_ok=True)
     for f in ("mayaz_fp32.onnx", "tokenizer.json", "temperatures.json", "render.json"):

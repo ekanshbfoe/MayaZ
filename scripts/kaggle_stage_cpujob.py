@@ -2,7 +2,7 @@
 machine must not run (engineer rule 2026-10-19).
 
 Usage: python scripts/kaggle_stage_cpujob.py --job yesno|yesno_score|replay|replay_p1|p1check|p1parity|memcurve|
-           proxy32|lenprobe|lenprobe_gpu
+           memcap_verify|proxy32|lenprobe|lenprobe_gpu
            [--models g10-m1-s0,...] [--tier mayaz-32m]
 Jobs:
   yesno        build the yes/no dev set (scripts/build_yesno_dev.py), then in parallel the B11/Q8 overlap scan of the
@@ -24,6 +24,7 @@ Jobs:
                per seed on calib-dev, the Gate 1 needle suite and proxy-dev-32 A.
   p1parity     the parity half of p1check alone, per seed and set group (needle / calib-dev + proxy-dev-32 A).
   memcurve     the release's peak memory by sequence length under P1 (Phase 0.5, for server/app/memcap.py).
+  memcap_verify the server's dynamic token cap end to end under four memory limits (one server per limit).
   lenprobe_gpu the length ceiling probe on Kaggle T4 x2 (onnxruntime-gpu): lengths 512-4,096, two seeds per GPU.
   replay_p1    the same replay served at render max_positions 1,536 (L_quality), deployed allocator against ONNX
                Runtime arena policy P1 (32M roadmap 0.4), so memory and latency are compared on one kernel.
@@ -247,6 +248,24 @@ def memcurve_job(models: list[str]) -> tuple[dict, set[str]]:
     return {**job, "steps": [{"parallel": par}]}, kernels
 
 
+MEMCURVE_FILE = "memcurve_32m_chunked_fp32.json"  # research/v2-32m/, from the memcurve job (build_memcurve.py)
+
+
+def memcap_verify_job(models: list[str]) -> tuple[dict, set[str]]:
+    """End-to-end check of the dynamic token cap: the real server (P1, memcurve.json beside the model) under
+    MAYAZ_MEM_LIMIT_MB 512 / 1,024 / 2,048 / 4,096, one server per limit in parallel, synthetic shapes up to the API's
+    20,000-character state; each limit's peak must stay within 400/512 of it."""
+    job, kernels = replay_job(models[:1])
+    m = models[0]
+    par = [{"name": f"memcap_{mb}",
+            "cmd": f"{{PY}} scripts/replay_server.py --release {{MODELS}}/{m}/{TIER} "
+                   f"--pool data/mayaz_v2_17m/{TRAIN} --variants '' --mem-limits {mb} "
+                   f"--curve {{CODE}}/memcurve/{MEMCURVE_FILE} --chars 500,2000,8000,20000 --orders 2 --passes 1 "
+                   f"--port {8800 + i} --out {{WORK}}/memcap_{mb}/replay.json"}
+           for i, mb in enumerate((512, 1024, 2048, 4096))]
+    return {**job, "steps": [{"parallel": par}]}, kernels
+
+
 def lenprobe_gpu_job(models: list[str]) -> tuple[dict, set[str]]:
     job, kernels = lenprobe_job(models)
     rels = ",".join(f"{{MODELS}}/{m}/{TIER}" for m in models)
@@ -259,6 +278,7 @@ def lenprobe_gpu_job(models: list[str]) -> tuple[dict, set[str]]:
 
 JOBS = {"yesno": yesno_job, "yesno_score": score_job, "replay": replay_job,
         "replay_p1": replay_p1_job, "p1check": p1check_job, "p1parity": p1parity_job, "memcurve": memcurve_job,
+        "memcap_verify": memcap_verify_job,
         "lenprobe_gpu": lenprobe_gpu_job,
         "needle": needle_job,
         "pawspair": pawspair_job, "nodrop": nodrop_job, "proxy32": proxy32_job,

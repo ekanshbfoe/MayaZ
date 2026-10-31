@@ -194,3 +194,89 @@ def test_v2_releases_serve_at_1536_positions_and_v1_artifacts_stay_at_512(artifa
 
 def test_server_defaults_to_arena_policy_p1(client):
     assert client.app.state.model.session.allocator == "p1"
+
+
+def _v2_release(artifacts, tmp_path, curve_alloc="p1", points=None):
+    import json
+    import shutil
+
+    from mayaz.model.render import RenderConfig
+    shutil.copy(artifacts / "model.onnx", tmp_path / "model.onnx")
+    (tmp_path / "render.json").write_text(json.dumps(RenderConfig().to_dict()))
+    MB = 1 << 20
+    pts = points or [[n, (200 + n / 20) * MB] for n in (128, 512, 1536, 2560, 3072, 4096, 5120)]
+    (tmp_path / "memcurve.json").write_text(json.dumps({
+        "graph_size_bytes": (tmp_path / "model.onnx").stat().st_size, "allocator": curve_alloc, "points": pts,
+        "rss_ref_mb": 190.0, "margin": 0.10}))
+    return tmp_path / "model.onnx"
+
+
+def test_dynamic_cap_follows_the_detected_limit(artifacts, tmp_path, monkeypatch):
+    # engineer decision 2026-10-31: the token ceiling follows the box's memory (app/memcap.py), within the length
+    # probe's validated render family and the longest measured length
+    from app.inference import Model
+    monkeypatch.setenv("MAYAZ_ORT_ALLOCATOR", "p1")
+    monkeypatch.delenv("MAYAZ_MAX_POSITIONS", raising=False)
+    m = Model(_v2_release(artifacts, tmp_path), TOKENIZER_PATH, artifacts / "temperatures.json")
+    root = tmp_path / "root"
+    (root / "proc").mkdir(parents=True)
+    (root / "proc/meminfo").write_text("MemTotal: 67108864 kB\n")
+    m.configure_cap({"MAYAZ_MEM_LIMIT_MB": "512"}, str(root), rss_mb=210.0)
+    small = dict(m.cap)
+    assert small["mode"] == "dynamic" and small["limit_source"] == "env" and small["overhead_mb"] == 20.0
+    assert small["basis"] == "memory" and m.render.max_tokens == small["max_tokens"] <= 1536
+    m.configure_cap({}, str(root), rss_mb=210.0)  # 64 GB host: the quality bound
+    assert (m.render.max_positions, m.render.max_tokens, m.cap["basis"]) == (4096, 5120, "quality")
+    assert m.render_for(65).max_positions == 512  # the tournament keeps 512 positions
+    m.configure_cap({"MAYAZ_MEMCAP": "off"}, str(root), rss_mb=210.0)
+    assert m.cap["mode"] == "static" and m.render.max_positions == 1536
+
+
+def test_cap_falls_back_to_static_without_a_matching_curve(artifacts, tmp_path, monkeypatch):
+    from app.inference import Model
+    monkeypatch.setenv("MAYAZ_ORT_ALLOCATOR", "p1")
+    m = Model(_v2_release(artifacts, tmp_path, curve_alloc="off"), TOKENIZER_PATH, artifacts / "temperatures.json")
+    m.configure_cap({}, "/", rss_mb=210.0)
+    assert m.cap["mode"] == "static" and "allocator" in m.cap["reason"] and m.render.max_positions == 1536
+
+
+def test_v1_artifacts_keep_512_positions_under_the_dynamic_cap(artifacts, tmp_path, monkeypatch):
+    from app.inference import Model
+    monkeypatch.setenv("MAYAZ_ORT_ALLOCATOR", "p1")
+    path = _v2_release(artifacts, tmp_path)
+    (tmp_path / "render.json").unlink()
+    m = Model(path, TOKENIZER_PATH, artifacts / "temperatures.json")
+    m.configure_cap({}, "/", rss_mb=210.0)
+    assert m.cap["mode"] == "dynamic" and m.render.max_positions == 512
+
+
+def test_watchdog_tightens_when_a_request_breaks_the_budget(artifacts, tmp_path, monkeypatch):
+    from app.inference import Model
+    monkeypatch.setenv("MAYAZ_ORT_ALLOCATOR", "p1")
+    m = Model(_v2_release(artifacts, tmp_path), TOKENIZER_PATH, artifacts / "temperatures.json")
+    m.configure_cap({"MAYAZ_MEM_LIMIT_MB": "4096"}, "/", rss_mb=210.0)
+    before = m.render.max_tokens
+    m.watch(300.0, 310.0)  # under the budget: nothing
+    assert m.render.max_tokens == before
+    m.watch(300.0, 4000.0)  # the peak rose past 400/512 of the limit during this request
+    assert m.render.max_tokens < before and m.cap["tightened"] == 1
+    m.watch(4000.0, 4000.0)  # no new peak: no further tightening
+    assert m.cap["tightened"] == 1
+
+
+def test_items_that_cannot_fit_the_cap_get_413_without_request_text(client):
+    import dataclasses
+    model = client.app.state.model
+    keep = model.render
+    model.render = dataclasses.replace(keep, max_positions=64, max_tokens=64)
+    try:
+        opts = [{"key": f"opt{i}", "description": "secret words " * 20} for i in range(10)]
+        r = client.post("/decide", json={"type": "choice", "state": "private state text", "question": "Which?",
+                                         "options": opts})
+        assert r.status_code == 413
+        body = r.json()
+        assert body["token_cap"] == 64 and "secret" not in r.text and "private" not in r.text
+    finally:
+        model.render = keep
+    r = client.get("/model")
+    assert r.headers["X-MayaZ-Token-Cap"] == str(keep.max_tokens) and "memcap" in r.json()

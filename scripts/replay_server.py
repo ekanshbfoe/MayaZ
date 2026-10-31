@@ -53,8 +53,8 @@ def texts(pool: Path, n: int = 4000) -> list[str]:
     return out
 
 
-def shapes() -> list[dict]:
-    return [{"chars": c, "k": k, "desc": d} for c, k, d in itertools.product(CHARS, KS, DESCS)]
+def shapes(chars: tuple[int, ...] = CHARS) -> list[dict]:
+    return [{"chars": c, "k": k, "desc": d} for c, k, d in itertools.product(chars, KS, DESCS)]
 
 
 def request(shape: dict, pool: list[str], rng: np.random.Generator) -> dict:
@@ -122,6 +122,8 @@ def run_one(release: Path, variant: str, order: list[int], reqs: list[dict], bas
     try:
         pid = srv.pid  # uvicorn runs in the Popen'd python itself (no wrapper here)
         m0 = mem(pid)
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/model", timeout=60) as r:
+            memcap = json.loads(r.read()).get("memcap")
         rows = []
         for p in range(passes):
             for i in order:
@@ -137,7 +139,7 @@ def run_one(release: Path, variant: str, order: list[int], reqs: list[dict], bas
     for r, t in zip(rows, toks, strict=True):
         r["tokens"], r["hwm_gain"] = t, round(r["VmHWM"] - prev, 1)
         prev = r["VmHWM"]
-    return {"after_load": m0, "peak_hwm": max(r["VmHWM"] for r in rows), "rows": rows}
+    return {"after_load": m0, "peak_hwm": max(r["VmHWM"] for r in rows), "rows": rows, "memcap": memcap}
 
 
 def at_length(rel: Path, max_positions: int, root: Path) -> Path:
@@ -149,6 +151,17 @@ def at_length(rel: Path, max_positions: int, root: Path) -> Path:
             (d / f).symlink_to((rel / f).resolve())
     cfg = json.loads((rel / "render.json").read_text())
     (d / "render.json").write_text(json.dumps({**cfg, "max_positions": max_positions}))
+    return d
+
+
+def with_curve(rel: Path, curve: Path, root: Path) -> Path:
+    """A view of release `rel` with memcurve.json beside the model (the server's dynamic token cap reads it)."""
+    d = root / f"{rel.parent.name}_memcap" / rel.name
+    d.mkdir(parents=True, exist_ok=True)
+    for f in ("mayaz_fp32.onnx", "tokenizer.json", "temperatures.json", "render.json"):
+        if (rel / f).exists() and not (d / f).exists():
+            (d / f).symlink_to((rel / f).resolve())
+    (d / "memcurve.json").write_text(Path(curve).read_text())
     return d
 
 
@@ -186,7 +199,11 @@ def summarise(runs: dict) -> dict:
         lat = {}
         for x in rows:
             lat.setdefault(bucket(x["k"]), []).append(x["ms"])
+        cap = next(iter(by_order.values())).get("memcap")
+        limit = (cap or {}).get("limit_mb") if (cap or {}).get("mode") == "dynamic" else None
         out[f"{rel}|{var}"] = {
+            "memcap": cap, "cap_budget_mb": limit and round(limit * 400 / 512, 1),
+            "within_cap_budget": None if not limit else max(peaks.values()) <= limit * 400 / 512,
             "after_load_mb": [r["after_load"]["VmRSS"] for r in by_order.values()],
             "peak_hwm_mb_by_order": peaks, "peak_hwm_mb": max(peaks.values()),
             "peak_spread_mb": round(max(peaks.values()) - min(peaks.values()), 1),
@@ -209,10 +226,17 @@ def main() -> None:
     ap.add_argument("--variants", default="deployed,mmap64k")
     ap.add_argument("--max-positions", type=int, default=None, help="serve at this render max_positions")
     ap.add_argument("--drift", type=int, default=0, help="one order of N random shapes instead of --orders")
+    ap.add_argument("--mem-limits", default="", help="MB, e.g. 512,1024: one variant per limit (MAYAZ_MEM_LIMIT_MB)")
+    ap.add_argument("--curve", default="", help="memcurve.json to place beside each release (dynamic token cap)")
+    ap.add_argument("--chars", default=",".join(map(str, CHARS)), help="state lengths of the synthetic shapes")
     ap.add_argument("--port", type=int, default=8791)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    pool, base, rng = texts(Path(a.pool)), shapes(), np.random.default_rng(0)
+    pool, base, rng = texts(Path(a.pool)), shapes(tuple(map(int, a.chars.split(",")))), np.random.default_rng(0)
+    variants = [v for v in a.variants.split(",") if v]
+    for mb in filter(None, a.mem_limits.split(",")):
+        VARIANTS[f"mem{mb}"] = {"MAYAZ_MEM_LIMIT_MB": mb}
+        variants.append(f"mem{mb}")
     reqs = [request(s, pool, rng) for s in base]
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -222,8 +246,10 @@ def main() -> None:
         name = rel.parent.name if rel.name.startswith("mayaz-") else rel.name
         if a.max_positions:
             rel = at_length(rel, a.max_positions, out.parent / "releases")
+        if a.curve:
+            rel = with_curve(rel, Path(a.curve), out.parent / "releases")
         cfg = json.loads((rel / "render.json").read_text()) if (rel / "render.json").exists() else {}
-        for var in a.variants.split(","):
+        for var in variants:
             plan = {"drift": drift_order(a.drift, len(base))} if a.drift else orders(a.orders, base)
             for oname, order in plan.items():
                 log = out.parent / f"server_{name}_{var}_{oname}.log"

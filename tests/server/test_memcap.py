@@ -2,7 +2,19 @@
 from pathlib import Path
 
 import pytest
-from app.memcap import MemEnvelope, MemModel, admit, detect_limit, token_cap, vm_status
+from app.memcap import (
+    FRAC,
+    MemEnvelope,
+    MemModel,
+    admit,
+    detect_limit,
+    load_curve,
+    plan,
+    render_lengths,
+    tightened,
+    token_cap,
+    vm_status,
+)
 
 MB = 1 << 20
 
@@ -86,3 +98,47 @@ def test_envelope_from_measured_steps():
     assert big > 1536 and e.peak(big) <= 1.1 * 400 * MB < e.peak(big + 1)
     cap, basis = token_cap(512 * MB, 30 * MB, e, l_quality=1536, l_hard=7999)
     assert (cap, basis) == (1536, "quality")
+
+
+def test_render_lengths_stay_in_the_length_probes_family():
+    # max_tokens 1,536 up to 1,536 positions, then positions + 1,024 (scripts/length_probe.render_for)
+    assert render_lengths(1200, 4096) == (1152, 1152)  # below the shipped total: memory shrinks both
+    assert render_lengths(2000, 4096) == (1536, 1536)
+    assert render_lengths(3000, 4096) == (1920, 2944)
+    assert render_lengths(9000, 4096) == (4096, 5120)  # the quality bound (length probe, 2026-10-31)
+    assert render_lengths(9000, 512) == (512, 1536)  # V1: never probed past 512 positions
+
+
+def test_plan_basis_hard_bound_and_the_400_mb_rule():
+    pts = tuple((n, (260 + n / 20) * MB) for n in (128, 512, 1536, 3072, 5120))
+    env = MemEnvelope(pts, margin=0.10)
+    p = plan(512 * MB, "render_free_default", 20 * MB, env, l_quality=4096, l_hard=5120)
+    assert FRAC * 512 == 400 and p["budget_mb"] == pytest.approx(380)
+    assert p["basis"] == "memory" and env.peak(p["max_tokens"]) <= 380 * MB
+    big = plan(64 << 30, "meminfo_total", 20 * MB, env, l_quality=4096, l_hard=5120)
+    assert (big["max_positions"], big["max_tokens"], big["basis"]) == (4096, 5120, "quality")
+    hard = plan(64 << 30, "meminfo_total", 20 * MB, env, l_quality=8000, l_hard=3000)
+    assert hard["max_tokens"] <= 3000 and hard["basis"] == "hard"  # never past the longest measured length
+
+
+def test_tightened_only_shrinks():
+    pts = tuple((n, (260 + n / 20) * MB) for n in (128, 512, 1536, 3072, 5120))
+    p = plan(64 << 30, "meminfo_total", 20 * MB, MemEnvelope(pts), l_quality=4096, l_hard=5120)
+    t = tightened(p, 4096)
+    assert t["max_tokens"] < p["max_tokens"] and t["tightened"] == 1
+    assert tightened(t, 4096)["max_tokens"] < t["max_tokens"]
+
+
+def test_curve_applies_only_to_the_graph_it_was_measured_on(tmp_path):
+    import json
+    model = tmp_path / "m.onnx"
+    model.write_bytes(b"x" * 1000)
+    curve = {"graph_size_bytes": 1000, "allocator": "p1", "points": [[128, 260 * MB], [1536, 300 * MB]],
+             "rss_ref_mb": 230.0, "margin": 0.10}
+    (tmp_path / "memcurve.json").write_text(json.dumps(curve))
+    env, why = load_curve(tmp_path / "memcurve.json", model, "p1")
+    assert env.peak(1536) == pytest.approx(330 * MB) and why == "ok" and env.l_hard == 1536
+    assert load_curve(tmp_path / "memcurve.json", model, "off")[0] is None  # measured under another allocator
+    model.write_bytes(b"x" * 999)
+    assert load_curve(tmp_path / "memcurve.json", model, "p1") == (None, "graph size 999 != measured 1000")
+    assert load_curve(tmp_path / "none.json", model, "p1") == (None, "no memcurve.json")

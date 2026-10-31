@@ -27,7 +27,7 @@ SCRIPTS = ("v2diag_evaluate.py", "jevbench_run.py", "jevbench_report.py", "train
            "build_yesno_dev.py", "build_proxy_dev_32.py", "scan_train_overlap.py", "replay_server.py",
            "build_needle_block.py", "build_paws_pairs.py", "build_nodrop.py", "laya_predict.py",
            "mayaz_predict_items.py", "v2_vs_laya_report.py", "soup_v2.py", "soup_release.py",
-           "length_probe.py", "allocator_parity.py", "microbench_onnx.py")
+           "length_probe.py", "allocator_parity.py", "microbench_onnx.py", "build_memcurve.py")
 
 
 def build_code(out: Path) -> None:
@@ -43,6 +43,9 @@ def build_code(out: Path) -> None:
     shutil.copytree(ROOT / "tests", out / "code/tests", ignore=ignore)
     shutil.copy(ROOT / "pyproject.toml", out / "code/pyproject.toml")
     shutil.copytree(ROOT / "data/gate1/suites", out / "code/gate1/suites")
+    (out / "code/memcurve").mkdir()  # measured memory curves (server/app/memcap.py; build_memcurve.py)
+    for f in sorted((ROOT / "research").glob("v2-*/memcurve_*.json")):
+        shutil.copy(f, out / "code/memcurve" / f.name)
     (out / "code/proxy").mkdir()
     for h in ("A", "B"):  # Fable Q1: every gated run is scored on the proxy dev set (selection: half A)
         shutil.copy(ROOT / f"data/proxy_dev/proxy_dev_{h}.jsonl", out / f"code/proxy/proxy_dev_{h}.jsonl")

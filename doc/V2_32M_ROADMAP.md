@@ -677,3 +677,28 @@ Verified by an independent audit on 2026-10-30. ONNX Runtime claims were checked
   - **Serving length:** V2 releases, which ship render.json, serve at max_positions 1,536 (`SERVE_MAX_POSITIONS`, override `MAYAZ_MAX_POSITIONS`). The tournament path (K > 64) keeps 512.
   - **V1 artifacts** (no render.json, never probed at 1,536) stay at 512. The configured mayaz-32m tier in `server/app/models.json` is still the V1-family asset, so 1,536 takes effect with the first V2 32M release.
   - `replay_server.py` keeps the pre-P1 server as variant `arena_off`.
+- **2026-10-31, Phases 0.5 / 0.6: the dynamic RAM-aware token cap is wired into the server and verified** (engineer decision 2026-10-31).
+  - **Memory curve** (`doc/runs/memcurve_g32-1.json`, `research/v2-32m/memcurve_32m_chunked_fp32.json`; Kaggle CPU, P1, s0 / s2 within 9 MB):
+    - Peak is flat at 279–288 MB up to 1,573 tokens.
+    - Past that it grows quadratically, because the chunked graph fixes chunk starts only up to l_max 1,536: 393 MB at 2,085 tokens, 807 at 3,109, 1,423 at 4,133, 2,252 at 5,157 and 5,622 at 7,973.
+    - The fitted quadratic of 0.5 is not used. The server inverts the conservative step envelope (+10%) and never goes past the longest measured length.
+  - **Start-up:** `Model.configure_cap`, called from `main.py` lifespan, does the following in order:
+    - detects the limit (cgroup v2 / v1, MAYAZ_MEM_LIMIT_MB, the Render default, MemTotal);
+    - measures overhead as RSS after a warm-up minus the curve's `rss_ref_mb`;
+    - sets the budget to 400/512 of the limit minus that overhead (the server's 400 MB rule, not 0.8);
+    - serves the length probe's render family: positions ≤ 4,096 for V2 and 512 for V1; max_tokens 1,536, or positions + 1,024 above 1,536.
+  - **Fallback:** the cap stays static without a curve matching the graph (file size, allocator) or with MAYAZ_MEMCAP=off.
+  - **Requests and audit:**
+    - 413 with the cap and no request text when the options alone do not fit;
+    - `X-MayaZ-Token-Cap` / `Max-Positions` / `Cap-Mode` headers and `/model` memcap;
+    - a watchdog that shrinks the cap by 10% when a request lifts the peak past the budget, and never loosens it.
+  - **End-to-end check** (`doc/runs/memcap_verify_g32-1.json`): the real server, with states up to the API's 20,000 characters. Peak stays inside the budget at every limit, and the watchdog never fired.
+
+    | Limit | Cap (positions / tokens) | Basis | Peak | Budget | Overhead |
+    |---|---|---|---|---|---|
+    | 512 MB | 1,536 / 1,536 | memory | 311.8 MB | 400 | 33 MB |
+    | 1 GB | 1,792 / 2,816 | memory | 686.1 | 800 | 36 MB |
+    | 2 GB | 3,072 / 4,096 | memory | 1,426.3 | 1,600 | 30 MB |
+    | 4 GB | 4,096 / 5,120 | quality | 2,248.2 | 3,200 | 35 MB |
+
+  - **Not yet live on Render:** the configured mayaz-32m tier is the V1-family asset. Its graph size differs from the curve, so the server runs static. The cap goes live when a V2 32M release ships with memcurve.json beside the model.

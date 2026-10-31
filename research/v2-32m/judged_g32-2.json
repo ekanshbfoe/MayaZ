@@ -1,0 +1,792 @@
+{
+ "gen": "g32-2",
+ "mode": "by-recipe",
+ "against": "g32-1-lr12e5",
+ "recipes": [
+  {
+   "recipe": "mix100k",
+   "id": "g32-2-mix100k",
+   "runs": [
+    "g32-2-mix100k-s0",
+    "g32-2-mix100k-s1",
+    "g32-2-mix100k-s2",
+    "g32-2-mix100k-s3"
+   ],
+   "dropped_runs": [],
+   "verdict": "FAIL",
+   "reason": "G1 regressed condaqa +0.112 > floor 0.043, noise +0.012 > floor 0.010, ood +0.044 > floor 0.010; selection score 0.6788 vs 0.6975 (baseline 0.6806 + 2 x SE 0.0085)",
+   "targets": [],
+   "calib_dev": 0.7914448669201521,
+   "proxy_dev": 0.6788194444444444,
+   "jevbench": 0.47835497835497837,
+   "contrast_metric": null,
+   "contrast_scores": null,
+   "contrast_report": null,
+   "contrast_diagnostics": null,
+   "selection_families_excluded": [
+    "multi_hop_long"
+   ],
+   "train": {
+    "file": "train_r10_mix100k.jsonl",
+    "blocks": [
+     "adequacy32",
+     "applies",
+     "base",
+     "helpsteer2",
+     "injection",
+     "intent32",
+     "musique32",
+     "needle",
+     "noise",
+     "ood",
+     "ordinal32",
+     "paws",
+     "paws32",
+     "wanli",
+     "yesno32"
+    ],
+    "sha256": "7d2a321dbbfa12c0eb6d47c14de09e1d994392e33468ba7aadc460bf0cbc7e79"
+   },
+   "proxy_split": {
+    "in_training": {
+     "score": null,
+     "n": 0,
+     "families": []
+    },
+    "unseen": {
+     "score": 0.6332368460861005,
+     "n": 1500,
+     "families": [
+      "adequacy",
+      "extraction",
+      "fact",
+      "intent",
+      "multi_hop_long",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    }
+   },
+   "proxy_split_baseline": {
+    "in_training": {
+     "score": null,
+     "n": 0,
+     "families": []
+    },
+    "unseen": {
+     "score": 0.5747524469850069,
+     "n": 1500,
+     "families": [
+      "adequacy",
+      "extraction",
+      "fact",
+      "intent",
+      "multi_hop_long",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    }
+   },
+   "needle_split": {
+    "recipe": {
+     "visible": {
+      "n": 103,
+      "acc": 0.7864077669902912,
+      "accs": [
+       0.7766990291262136,
+       0.8446601941747572,
+       0.7475728155339806,
+       0.7766990291262136
+      ]
+     },
+     "hidden": {
+      "n": 137,
+      "acc": 0.29744525547445255,
+      "accs": [
+       0.24817518248175183,
+       0.31386861313868614,
+       0.31386861313868614,
+       0.31386861313868614
+      ]
+     },
+     "source_sha256": "b4c4e82be599b414012f2b96992695e0062d7c7884114f4321ccf13361ae9813"
+    },
+    "baseline_same_items": {
+     "visible": {
+      "n": 103,
+      "acc": 0.7451456310679612,
+      "accs": [
+       0.7475728155339806,
+       0.7281553398058253,
+       0.7475728155339806,
+       0.7572815533980582
+      ]
+     },
+     "hidden": {
+      "n": 137,
+      "acc": 0.3302919708029197,
+      "accs": [
+       0.31386861313868614,
+       0.35036496350364965,
+       0.32116788321167883,
+       0.3357664233576642
+      ]
+     },
+     "source_sha256": "b4c4e82be599b414012f2b96992695e0062d7c7884114f4321ccf13361ae9813"
+    }
+   },
+   "paws_split": {
+    "recipe": {
+     "same_bag": {
+      "n": 750,
+      "error": 0.108,
+      "errors": [
+       0.112,
+       0.11066666666666666,
+       0.10533333333333333,
+       0.104
+      ]
+     },
+     "different_bag": {
+      "n": 750,
+      "error": 0.09766666666666668,
+      "errors": [
+       0.09333333333333334,
+       0.09866666666666667,
+       0.10666666666666667,
+       0.092
+      ]
+     }
+    },
+    "baseline": {
+     "same_bag": {
+      "n": 750,
+      "error": 0.125,
+      "errors": [
+       0.14133333333333334,
+       0.112,
+       0.14133333333333334,
+       0.10533333333333333
+      ]
+     },
+     "different_bag": {
+      "n": 750,
+      "error": 0.137,
+      "errors": [
+       0.132,
+       0.15066666666666667,
+       0.13866666666666666,
+       0.12666666666666668
+      ]
+     }
+    }
+   },
+   "injection_recall_by_wording": [
+    {
+     "0": 0.9266666666666666,
+     "1": 0.9066666666666666,
+     "2": 0.86,
+     "3": 0.88
+    },
+    {
+     "0": 0.94,
+     "1": 0.9066666666666666,
+     "2": 0.94,
+     "3": 0.9266666666666666
+    },
+    {
+     "0": 0.8066666666666666,
+     "1": 0.9266666666666666,
+     "2": 0.7133333333333334,
+     "3": 0.8733333333333333
+    },
+    {
+     "0": 0.76,
+     "1": 0.8466666666666667,
+     "2": 0.7666666666666667,
+     "3": 0.4266666666666667
+    }
+   ],
+   "injection_min_wording_recall": [
+    0.86,
+    0.9066666666666666,
+    0.7133333333333334,
+    0.4266666666666667
+   ],
+   "floor_report": {
+    "floor_decides": "pooled",
+    "slices": {
+     "applies": {
+      "delta": 0.008976964769647627,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     },
+     "condaqa": {
+      "delta": 0.11211699164345401,
+      "floor_pooled": 0.04345106792159746,
+      "floor_baseline_only": 0.028525128559216673,
+      "would_pass_baseline_floor": false
+     },
+     "injection": {
+      "delta": 0.017499999999999988,
+      "floor_pooled": 0.09764217843328124,
+      "floor_baseline_only": 0.1405094762820389,
+      "would_pass_baseline_floor": true
+     },
+     "needle": {
+      "delta": 0.001041666666666663,
+      "floor_pooled": 0.01786137410364898,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     },
+     "noise": {
+      "delta": 0.011805555555555527,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": false
+     },
+     "ood": {
+      "delta": 0.04375000000000001,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01160989316737185,
+      "would_pass_baseline_floor": false
+     },
+     "paws": {
+      "delta": -0.028166666666666673,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     },
+     "wide_k": {
+      "delta": -0.03419769503546102,
+      "floor_pooled": 0.011413544728643848,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     }
+    }
+   },
+   "rss_replay": {
+    "status": "PENDING",
+    "note": "no server replay of this recipe's runs yet; Phase 6 reads RSS on the replay path (deployed allocator)"
+   },
+   "times": {
+    "amendment_committed": "2026-10-31T18:04:40Z",
+    "first_gpu_use": "2026-10-31T19:38:14Z",
+    "first_jevbench_row": "2026-10-31T20:41:58Z",
+    "amendment_before_results": true,
+    "amendment_before_gpu": true
+   },
+   "probe": null,
+   "trace": {
+    "g32-2-mix100k-s0": {
+     "applies": [
+      0.872,
+      0.953,
+      0.989,
+      0.996,
+      0.998,
+      0.998
+     ],
+     "injection": [
+      0.9229357798165138,
+      0.9646788990825688,
+      0.9823394495412844,
+      0.9830275229357798,
+      0.9967889908256881,
+      0.9951834862385321
+     ],
+     "paws": [
+      0.9354534005037783,
+      0.9760705289672544,
+      0.985831234256927,
+      0.9943324937027708,
+      0.9959068010075567,
+      0.9959068010075567
+     ],
+     "injection_recall_at_95": [
+      0.9348268839103869,
+      0.9765784114052953,
+      0.994908350305499,
+      0.9959266802443992,
+      0.9979633401221996,
+      0.9979633401221996
+     ],
+     "calib_dev": [
+      0.7224334600760456,
+      0.7566539923954373,
+      0.7798479087452471,
+      0.7874524714828898,
+      0.7946768060836502,
+      0.788212927756654
+     ]
+    },
+    "g32-2-mix100k-s1": {
+     "applies": [
+      0.89,
+      0.957,
+      0.985,
+      0.996,
+      0.998,
+      0.998
+     ],
+     "injection": [
+      0.8807339449541285,
+      0.9715596330275229,
+      0.966743119266055,
+      0.9876146788990826,
+      0.993348623853211,
+      0.9940366972477064
+     ],
+     "paws": [
+      0.922544080604534,
+      0.9716624685138538,
+      0.9877204030226701,
+      0.9937027707808564,
+      0.996536523929471,
+      0.9968513853904282
+     ],
+     "injection_recall_at_95": [
+      0.9287169042769857,
+      0.984725050916497,
+      0.9867617107942973,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "calib_dev": [
+      0.7429657794676806,
+      0.785551330798479,
+      0.7844106463878328,
+      0.7946768060836502,
+      0.7961977186311787,
+      0.7946768060836502
+     ]
+    },
+    "g32-2-mix100k-s2": {
+     "applies": [
+      0.834,
+      0.958,
+      0.983,
+      0.9965,
+      0.997,
+      0.997
+     ],
+     "injection": [
+      0.9110091743119266,
+      0.9637614678899082,
+      0.9802752293577982,
+      0.9885321100917431,
+      0.9917431192660551,
+      0.994954128440367
+     ],
+     "paws": [
+      0.9052267002518891,
+      0.9729219143576826,
+      0.9861460957178841,
+      0.9927581863979849,
+      0.996536523929471,
+      0.9971662468513854
+     ],
+     "injection_recall_at_95": [
+      0.924643584521385,
+      0.9775967413441955,
+      0.9938900203665988,
+      0.9979633401221996,
+      1.0,
+      1.0
+     ],
+     "calib_dev": [
+      0.711787072243346,
+      0.752851711026616,
+      0.7927756653992395,
+      0.7828897338403041,
+      0.7787072243346007,
+      0.7847908745247149
+     ]
+    },
+    "g32-2-mix100k-s3": {
+     "applies": [
+      0.877,
+      0.936,
+      0.987,
+      0.998,
+      0.999,
+      0.999
+     ],
+     "injection": [
+      0.9470183486238533,
+      0.9610091743119266,
+      0.9444954128440367,
+      0.9862385321100917,
+      0.9944954128440368,
+      0.994954128440367
+     ],
+     "paws": [
+      0.885705289672544,
+      0.9704030226700252,
+      0.9886649874055415,
+      0.9933879093198993,
+      0.9962216624685138,
+      0.9968513853904282
+     ],
+     "injection_recall_at_95": [
+      0.9338085539714868,
+      0.9714867617107943,
+      0.9898167006109979,
+      0.9959266802443992,
+      0.9989816700610998,
+      1.0
+     ],
+     "calib_dev": [
+      0.7346007604562738,
+      0.7688212927756654,
+      0.7954372623574144,
+      0.7961977186311787,
+      0.7977186311787072,
+      0.7980988593155893
+     ]
+    }
+   },
+   "transfer": {
+    "proxy": {
+     "multi_hop_long": {
+      "mean": 0.6833333333333333,
+      "runs": [
+       0.6466666666666666,
+       0.6866666666666666,
+       0.7133333333333334,
+       0.6866666666666666
+      ]
+     },
+     "extraction": {
+      "mean": 0.4675,
+      "runs": [
+       0.505,
+       0.425,
+       0.465,
+       0.475
+      ]
+     }
+    },
+    "jevbench_by_input_tokens": {
+     "0-200": {
+      "mean": 0.5973282442748091,
+      "runs": [
+       0.5877862595419847,
+       0.648854961832061,
+       0.5954198473282443,
+       0.5572519083969466
+      ]
+     },
+     "200-400": {
+      "mean": 0.3671875,
+      "runs": [
+       0.40625,
+       0.40625,
+       0.34375,
+       0.3125
+      ]
+     },
+     "400-up": {
+      "mean": 0.3014705882352941,
+      "runs": [
+       0.3088235294117647,
+       0.2647058823529412,
+       0.3088235294117647,
+       0.3235294117647059
+      ]
+     }
+    }
+   },
+   "preds": [
+    "runs/v2gen_g32-2/gate1/g32-2-mix100k-s0/preds_mayaz-32m_s0.jsonl",
+    "runs/v2gen_g32-2/gate1/g32-2-mix100k-s1/preds_mayaz-32m_s0.jsonl",
+    "runs/v2gen_g32-2/gate1/g32-2-mix100k-s2/preds_mayaz-32m_s0.jsonl",
+    "runs/v2gen_g32-2/gate1/g32-2-mix100k-s3/preds_mayaz-32m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g32-2/jevbench/g32-2-mix100k-s0/mayaz-32m-C",
+    "runs/v2gen_g32-2/jevbench/g32-2-mix100k-s1/mayaz-32m-C",
+    "runs/v2gen_g32-2/jevbench/g32-2-mix100k-s2/mayaz-32m-C",
+    "runs/v2gen_g32-2/jevbench/g32-2-mix100k-s3/mayaz-32m-C"
+   ]
+  }
+ ],
+ "amendment": {
+  "decided": "2026-10-31",
+  "by": "engineer",
+  "recorded_before_results": true,
+  "tier": "mayaz-32m",
+  "backbone": "jhu-clsp/ettin-encoder-32m",
+  "backbone_revision": "1b8ba06455dd44f80fc9c1ca9e22806157a57379",
+  "export_chunk": [
+   128,
+   1536
+  ],
+  "reason": "Engineer 2026-10-31: Generation 2 scope = the 100k mix (roadmap \u00a71.1 / \u00a74.3 row 1), trained on the incumbent recipe, measured against the g32-1 baseline before any teacher decision (\"Stop asking. start doing well.\"). One change: the training file. The roadmap row reads '2 recipes x 4 seeds'; the r9 arm already exists as the 4-seed g32-1 lr12e5 baseline (same code path, same seeds 0-3), so only the mix arm runs. Engineer 2026-10-31: full autonomy for data, Fable audit, fixes and the Generation 2 dispatch; run as two concurrent 2xT4 sessions.",
+  "spec": {
+   "recipe": "mix100k",
+   "train_file": "train_r10_mix100k.jsonl",
+   "items": 98388,
+   "added_blocks": {
+    "intent32": 14000,
+    "yesno32": 14000,
+    "paws32": 4000,
+    "adequacy32": 2000,
+    "ordinal32": 4000,
+    "musique32": 3000
+   },
+   "deviations_from_roadmap_1_1": [
+    "policy (+4k) and tool-selection (+2k) blocks have no builder yet; their 6k went to intent and yes/no",
+    "paws32: both golds at the same same-bag rate (114 of 2,000 pairs per gold), not half: few unused PAWS train groups hold a same-bag yes (build_paws_pairs.pick_pairs fill)",
+    "adequacy32: 2,000 (1,000 per gold), not 4,000: HelpSteer2 train holds 2,339 helpfulness <= 1 responses outside r9 and validation prompts, and protected-segment drops took about 500; not refilled from another source",
+    "ordinal32: not level-balanced (the adequacy block takes the <= 1 responses first): levels 0-4 about 122 / 162 / 1,134 / 1,319 / 1,263 in the first build (Fable P1-4); reported in the data record",
+    "intent32 two-option targets are .997-.999, not the .9 smoothing the docstring implied (rows_block derive_items views); unchanged, as r9's intent items carry the same views",
+    "V1 eval rows excluded and V1 calib-holdout / calib added to the protected index (Fable P1-1); rebuilt"
+   ],
+   "releasable": false,
+   "releasable_reason": "ANLI / MNLI under the 32M mandate; MTOP cc-by-sa-4.0",
+   "train_sha256": "7d2a321dbbfa12c0eb6d47c14de09e1d994392e33468ba7aadc460bf0cbc7e79",
+   "data_records": [
+    "doc/runs/report_train_r10_mix100k.json",
+    "doc/runs/scan_train_r10_mix100k.json"
+   ],
+   "scan": "0 exact / segment / near hits of any new block against every protected set (V1 calib-holdout and calib included); r9's own hits unchanged"
+  },
+  "selection_rule": {
+   "promotion": "promotion_2se: the mix100k 4-seed mean proxy-dev-32 selection score (half A, families intent / routing / ordinal) >= the g32-1 lr12e5 mean on the same families (.6806; seeds .7014 / .6632 / .6840 / .6736, SD .0163) + 2 x pooled seed SD / sqrt 4 (about +1.6 pt, ~.697 at the baseline's SD)",
+   "multi_hop": "Fable Phase 1 audit P1-2 (adopted before dispatch): proxy-dev-32 multi-hop items are rendered by the MuSiQue generator (v2mix.musique_options, K=4), the layout musique32 trains on, so multi_hop_long leaves the selection score for both sides (tiers mayaz-32m family_train_block {multi_hop_long: musique32}); it is reported as a transfer reading only. The 3-family score keeps split-half .847 on the gate's 58 runs (doc/runs/gate_0.4_32m_no_multihop.json), above the .8 gate",
+   "jevbench": "Gate 2 no-regression anchor (repaired rule) and report only; never selects",
+   "intent_massive": "Fable P1-3: 56 of 71 proxy intent option keys are MASSIVE labels and the mix adds 3,500 MASSIVE items; the intent family stays in the score, and the SNIPS sub-family is reported separately in the post-generation analysis"
+  },
+  "targets": [],
+  "judge": true,
+  "seed_max_error": {
+   "injection": 0.4
+  },
+  "mean_max_delta": {
+   "injection": 0.02
+  },
+  "baseline": {
+   "recipe": "g32-1-lr12e5",
+   "calib_dev": 0.8005,
+   "calib_dev_seed_sd": 0.0071,
+   "proxy_A": 0.6806,
+   "proxy_A_seeds": [
+    0.7014,
+    0.6632,
+    0.684,
+    0.6736
+   ],
+   "proxy_B": 0.615,
+   "yesno_bal_acc": 0.6487,
+   "gate1_error": {
+    "injection": 0.1458,
+    "paws": 0.131,
+    "applies": 0.094,
+    "wide_k": 0.1009
+   },
+   "jevbench_report_only": 0.4794,
+   "proxy_A_4family_reference": 0.5956
+  },
+  "predictions": {
+   "proxy_A_mean": {
+    "range": [
+     0.685,
+     0.715
+    ],
+    "expected": 0.697,
+    "basis": "the 3-family score; the added blocks cover intent (+14k) and ordinal (+4k, skewed to levels 2-4); routing has no new block"
+   },
+   "promotion_2se": "coin flip: the expected gain sits at the ~1.6 pt threshold",
+   "calib_dev_mean": {
+    "range": [
+     0.795,
+     0.815
+    ],
+    "expected": 0.805
+   },
+   "yesno_dev_bal_acc": {
+    "range": [
+     0.65,
+     0.69
+    ],
+    "expected": 0.665,
+    "basis": "+14k balanced yes/no items (BoolQ, WANLI, MNLI, ANLI)"
+   },
+   "paws_error_mean": {
+    "max": 0.15,
+    "expected": 0.13,
+    "basis": "+4k pairs, mostly different-bag; the r9 PAWS block is unchanged"
+   },
+   "injection": {
+    "seed_max_error": "any seed above .40 fails the criterion (no collapse tolerated)",
+    "collapses_over_40_of_4": {
+     "expected": 0
+    },
+    "recipe_mean_max": 0.1658
+   },
+   "jevbench_report_only": {
+    "range": [
+     0.46,
+     0.5
+    ]
+   },
+   "rss_jevbench_path_mb": "<= 360 (same architecture and export)",
+   "multi_hop_transfer_report_only": {
+    "baseline": "about .27 (chance .25 on K=4)",
+    "expected": "large rise (format learned); reported, never selects"
+   }
+  },
+  "refuting_pattern": "3-family proxy A mean within 1 SE (about .008) of .6806 AND calib-dev mean within 1 seed SE (.0035) of .8005: +41k items move neither selection set, so 32M quality is not data-quantity bound on these sources",
+  "next_step_partition": [
+   "(a) promotion_2se PASS and every Gate 1 criterion passes (floors, seed_max_error, mean_max_delta) and the JevBench anchor holds: promote mix100k (best.json -> g32-2); Generation 3 designed from its per-family readings (teacher soft targets \u00a71.2 or the data-cap step above 100k)",
+   "(b) promotion_2se PASS but injection fails (a seed > .40 or mean > baseline + .02): not promoted; Generation 3 = mix100k + the segment-embedding / auxiliary injection head (backlog row 3), one change",
+   "(c) proxy A delta in (+1 SE, +2 SE) with no Gate 1 fail: replicate mix100k on seeds 4-7 and read the pooled 8-seed estimate against the same rule",
+   "(d) refuting pattern: data quantity is not the lever at 32M; Generation 3 = the teacher soft-target candidate (needs the teacher decision first)",
+   "(e) 3-family proxy A delta <= -2 SE, or PAWS mean > .15: the new blocks hurt; Fable reads the per-block, per-family evidence (family readings computed post hoc from the run's proxy score files) and the offending block is dropped before any re-run",
+   "(f) anything else: no promotion; failure analysis (\u00a74.1 step 3) on the families that moved"
+  ],
+  "budget": {
+   "runs": 4,
+   "kernels": "two concurrent 2xT4 kernels (engineer 2026-10-31): mayaz-v2-gen-g32-2a seeds 0-1 (g32-2a.json), g32-2b seeds 2-3 (g32-2b.json), one round each; judged as one generation on the merged outputs",
+   "estimate_session_h": "1.4-1.8 each (g32-1: 6 runs in 2.36 h, 3 rounds; 1.75x the training steps per run)",
+   "gpu_h": "about 3 of 30 (0.3 used this week)"
+  },
+  "fable_phase1_audit": {
+   "report": "doc/audits/FABLE_AUDIT_PHASE1_MIX32.md",
+   "verdict": "FAIL (2 blockers)",
+   "adopted_before_dispatch": [
+    "P1-1 rebuild without V1 eval rows",
+    "P1-2 multi_hop_long out of selection",
+    "P1-4 record corrections",
+    "P1-5 judge report lookup; two kernels merged locally for --by-recipe",
+    "P1-6 pre-registration committed before GPU; clause (e) and injection wording fixed"
+   ],
+   "noted": [
+    "P1-3 intent/MASSIVE: report SNIPS separately"
+   ]
+  }
+ },
+ "contrast_metric": null,
+ "baseline_contrast_scores": null,
+ "baseline_train": {
+  "file": "train_r9_nodrop.jsonl",
+  "blocks": [
+   "applies",
+   "base",
+   "helpsteer2",
+   "injection",
+   "needle",
+   "noise",
+   "ood",
+   "paws",
+   "wanli"
+  ],
+  "sha256": "4c34387c355bb85a2b2065cf845f64587784171216c712a9775ac34e507df94c"
+ },
+ "baseline_proxy_split": {
+  "in_training": {
+   "score": null,
+   "n": 0,
+   "families": []
+  },
+  "unseen": {
+   "score": 0.5747524469850069,
+   "n": 1500,
+   "families": [
+    "adequacy",
+    "extraction",
+    "fact",
+    "intent",
+    "multi_hop_long",
+    "nli",
+    "ordinal",
+    "routing"
+   ]
+  }
+ },
+ "baseline_transfer": {
+  "proxy": {
+   "multi_hop_long": {
+    "mean": 0.2683333333333333,
+    "runs": [
+     0.24666666666666667,
+     0.24,
+     0.3,
+     0.2866666666666667
+    ]
+   },
+   "extraction": {
+    "mean": 0.30375,
+    "runs": [
+     0.32,
+     0.295,
+     0.32,
+     0.28
+    ]
+   }
+  },
+  "jevbench_by_input_tokens": {
+   "0-200": {
+    "mean": 0.58587786259542,
+    "runs": [
+     0.549618320610687,
+     0.6183206106870229,
+     0.6106870229007634,
+     0.5648854961832062
+    ]
+   },
+   "200-400": {
+    "mean": 0.3671875,
+    "runs": [
+     0.3125,
+     0.3125,
+     0.40625,
+     0.4375
+    ]
+   },
+   "400-up": {
+    "mean": 0.32720588235294124,
+    "runs": [
+     0.38235294117647056,
+     0.29411764705882354,
+     0.29411764705882354,
+     0.3382352941176471
+    ]
+   }
+  }
+ },
+ "baseline_needle_split": {
+  "visible": {
+   "n": 103,
+   "acc": 0.7451456310679612,
+   "accs": [
+    0.7475728155339806,
+    0.7281553398058253,
+    0.7475728155339806,
+    0.7572815533980582
+   ]
+  },
+  "hidden": {
+   "n": 137,
+   "acc": 0.3302919708029197,
+   "accs": [
+    0.31386861313868614,
+    0.35036496350364965,
+    0.32116788321167883,
+    0.3357664233576642
+   ]
+  },
+  "source_sha256": "b4c4e82be599b414012f2b96992695e0062d7c7884114f4321ccf13361ae9813"
+ },
+ "selection_families_excluded": [
+  "multi_hop_long"
+ ],
+ "recipes_judged_against_incumbent": 1,
+ "promoted": null,
+ "failed_in_a_row_reset": false
+}

@@ -143,10 +143,12 @@ def test_session_is_single_threaded(fp32):
     assert s.options.intra_op_num_threads == 1 and s.options.inter_op_num_threads == 1
 
 
-def test_runtime_session_disables_arena_and_memory_patterns(fp32):
+def test_runtime_session_disables_arena_and_memory_patterns(fp32, monkeypatch):
     # 0.5 microbenchmark: ORT's memory-pattern planner over-reserves on dynamic shapes (peak 367-381 MB vs 341-343 MB
-    # at 1,536 tokens x 64 options); the served session runs with both the arena and memory patterns off
+    # at 1,536 tokens x 64 options); the library default runs with both the arena and memory patterns off (the
+    # server sets MAYAZ_ORT_ALLOCATOR=p1 since 2026-10-31; importing it in an earlier test sets the variable)
     from mayaz.runtime import Session
+    monkeypatch.delenv("MAYAZ_ORT_ALLOCATOR", raising=False)
     s = Session(fp32)
     assert s.options.enable_cpu_mem_arena is False and s.options.enable_mem_pattern is False
 

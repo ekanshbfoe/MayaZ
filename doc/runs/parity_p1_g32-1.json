@@ -1,0 +1,53 @@
+{
+ "label": "answer parity, ONNX Runtime arena policy P1 vs arena off, max_positions 1,536",
+ "kernel": "oceanhave/mayaz-v2-cpu-p1parity",
+ "wall_s": 1397.4,
+ "pass_rule": "argmax agreement 100% in every set; max |dlogit| <= 1e-4",
+ "verdict": "PASS: bit-identical logits on every item (2 seeds x 2,293 items)",
+ "sets": {
+  "g32-1-lr12e5-s0_needle": {
+   "needle": {
+    "n": 240,
+    "argmax_agreement": 1.0,
+    "exact_fraction": 1.0,
+    "max_abs_dlogit": 0.0
+   }
+  },
+  "g32-1-lr12e5-s0_short": {
+   "calib_dev": {
+    "n": 1315,
+    "argmax_agreement": 1.0,
+    "exact_fraction": 1.0,
+    "max_abs_dlogit": 0.0
+   },
+   "proxy32_A": {
+    "n": 738,
+    "argmax_agreement": 1.0,
+    "exact_fraction": 1.0,
+    "max_abs_dlogit": 0.0
+   }
+  },
+  "g32-1-lr12e5-s2_needle": {
+   "needle": {
+    "n": 240,
+    "argmax_agreement": 1.0,
+    "exact_fraction": 1.0,
+    "max_abs_dlogit": 0.0
+   }
+  },
+  "g32-1-lr12e5-s2_short": {
+   "calib_dev": {
+    "n": 1315,
+    "argmax_agreement": 1.0,
+    "exact_fraction": 1.0,
+    "max_abs_dlogit": 0.0
+   },
+   "proxy32_A": {
+    "n": 738,
+    "argmax_agreement": 1.0,
+    "exact_fraction": 1.0,
+    "max_abs_dlogit": 0.0
+   }
+  }
+ }
+}

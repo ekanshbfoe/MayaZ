@@ -671,3 +671,9 @@ Verified by an independent audit on 2026-10-30. ONNX Runtime claims were checked
   - **Other sets:** calib-dev is identical at every length; proxy-dev-32 changes by ≤ .006.
   - **No break up to 4,096**, the length at which every needle state (longest 3,887 tokens) is whole. A break above that cannot be read from this suite.
   - **CPU cross-check:** calib-dev and needle match the CPU probe exactly. The proxy rows differ because the CPU probe ran on the pre-fix files.
+- **2026-10-31, P1 parity: PASS; server default locked** (`doc/runs/parity_p1_g32-1.json`, Kaggle CPU 23 min). On g32-1 s0 and s2 (calib-dev 1,315, needle 240, proxy-dev-32 A 738), P1 and arena off give bit-identical logits on every item: argmax 100%, max |Δlogit| 0.0.
+  - With drift (above) also passing, the engineer's 2026-10-31 rule applies.
+  - **New default:** ONNX Runtime arena policy P1, set by `server/app/main.py` and the Dockerfile (`MAYAZ_ORT_ALLOCATOR=p1`).
+  - **Serving length:** V2 releases, which ship render.json, serve at max_positions 1,536 (`SERVE_MAX_POSITIONS`, override `MAYAZ_MAX_POSITIONS`). The tournament path (K > 64) keeps 512.
+  - **V1 artifacts** (no render.json, never probed at 1,536) stay at 512. The configured mayaz-32m tier in `server/app/models.json` is still the V1-family asset, so 1,536 takes effect with the first V2 32M release.
+  - `replay_server.py` keeps the pre-P1 server as variant `arena_off`.

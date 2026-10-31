@@ -164,6 +164,33 @@ def test_wide_lists_with_long_states_are_head_truncated_to_512(artifacts, tmp_pa
     shutil.copy(artifacts / "model.onnx", tmp_path / "model.onnx")
     (tmp_path / "render.json").write_text(json.dumps(RenderConfig(select=True, max_positions=1024).to_dict()))
     m = Model(tmp_path / "model.onnx", TOKENIZER_PATH, artifacts / "temperatures.json")
-    assert m.render_for(DIRECT_MAX).select and m.render_for(DIRECT_MAX).max_positions == 1024
+    # direct path: the serving length (SERVE_MAX_POSITIONS, engineer decision 2026-10-31), not the release's own
+    assert m.render_for(DIRECT_MAX).select and m.render_for(DIRECT_MAX).max_positions == 1536
     wide = m.render_for(DIRECT_MAX + 1)
     assert not wide.select and wide.max_positions == 512
+
+
+def test_v2_releases_serve_at_1536_positions_and_v1_artifacts_stay_at_512(artifacts, tmp_path, monkeypatch):
+    # engineer decision 2026-10-31: L_quality 1,536 (length probe) with ONNX Runtime arena policy P1 is the 400 MB
+    # server default; it applies to releases that ship render.json (V2), V1 artifacts were never probed at 1,536
+    import json
+    import shutil
+
+    from app.inference import SERVE_MAX_POSITIONS, Model
+
+    from mayaz.model.render import RenderConfig
+    monkeypatch.delenv("MAYAZ_MAX_POSITIONS", raising=False)
+    assert SERVE_MAX_POSITIONS == 1536
+    shutil.copy(artifacts / "model.onnx", tmp_path / "model.onnx")
+    m = Model(tmp_path / "model.onnx", TOKENIZER_PATH, artifacts / "temperatures.json")
+    assert m.render.max_positions == 512  # V1: no render.json
+    (tmp_path / "render.json").write_text(json.dumps(RenderConfig(max_positions=512).to_dict()))
+    m = Model(tmp_path / "model.onnx", TOKENIZER_PATH, artifacts / "temperatures.json")
+    assert m.render.max_positions == 1536 and m.render.max_tokens == 1536
+    assert m.render_for(65).max_positions == 512  # the tournament path keeps its 512 positions
+    monkeypatch.setenv("MAYAZ_MAX_POSITIONS", "512")
+    assert Model(tmp_path / "model.onnx", TOKENIZER_PATH, artifacts / "temperatures.json").render.max_positions == 512
+
+
+def test_server_defaults_to_arena_policy_p1(client):
+    assert client.app.state.model.session.allocator == "p1"

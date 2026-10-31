@@ -18,6 +18,10 @@ from mayaz.runtime import Session, softmax, temperature_for
 from mayaz.text import option_text
 
 DIRECT_MAX = 64
+# engineer decision 2026-10-31: V2 releases (they ship render.json) serve the state over 1,536 positions (L_quality,
+# 32M length probe: needle +.118, nothing regresses) under ONNX Runtime arena policy P1 (peak 304-315 MB, no drift);
+# MAYAZ_MAX_POSITIONS overrides. V1 artifacts keep the 512 they were measured at.
+SERVE_MAX_POSITIONS = 1536
 
 
 def execution_providers() -> list[str]:
@@ -34,7 +38,11 @@ class Model:
         self.temps = json.loads(Path(temperatures_path).read_text())
         # V2: a release may carry render.json (e.g. head-and-tail truncation) next to the model; V1 has none
         rj = Path(model_path).with_name("render.json")
-        self.render = RenderConfig.from_dict(json.loads(rj.read_text())) if rj.exists() else DEFAULT_RENDER
+        self.render = DEFAULT_RENDER
+        if rj.exists():
+            cfg = json.loads(rj.read_text())
+            L = int(os.environ.get("MAYAZ_MAX_POSITIONS", SERVE_MAX_POSITIONS))
+            self.render = RenderConfig.from_dict({**cfg, "max_positions": L})
         self.lock = threading.Lock()
 
     def render_for(self, k: int) -> RenderConfig:

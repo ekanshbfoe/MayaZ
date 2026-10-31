@@ -1,6 +1,6 @@
 # Build from the repo root: docker build -f server/Dockerfile -t mayaz-api .
 FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=1 MALLOC_ARENA_MAX=2 PYTHONPATH=/srv
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=1 MALLOC_ARENA_MAX=2 MAYAZ_ORT_ALLOCATOR=p1 PYTHONPATH=/srv
 WORKDIR /srv
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY server/requirements.txt .

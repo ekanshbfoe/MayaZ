@@ -9,7 +9,8 @@ Requests are synthetic shapes built from training-pool states only (no evaluatio
 {500, 2,000, 4,000, 8,000 chars} x K {2, 5, 20, 64} x option description {none, ~200 chars}, sent `passes` times in
 `orders` orders (ascending, descending, then seeded shuffles), so a shape's peak can be read against what came before
 it. After each request the server's VmHWM / VmRSS are read from /proc and its token count from its own log line.
-Variants: deployed = MALLOC_ARENA_MAX=2; mmap64k = also MALLOC_MMAP_THRESHOLD_=65536 and MALLOC_TRIM_THRESHOLD_=0
+Variants: deployed = the server's defaults (P1 since 2026-10-31; before it, arena off); arena_off = the pre-P1
+server; all run MALLOC_ARENA_MAX=2; mmap64k = also MALLOC_MMAP_THRESHOLD_=65536 and MALLOC_TRIM_THRESHOLD_=0
 (large buffers mmapped and returned on free); p1 = 32M roadmap 0.4 policy P1 in ONNX Runtime (MAYAZ_ORT_ALLOCATOR=p1:
 arena on, kSameAsRequested, shrunk after every run, initializers outside the arena). --max-positions serves each
 release at that render max_positions (the length probe's L) through a copy of render.json. --drift N replaces the
@@ -34,7 +35,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 CHARS, KS, DESCS = (500, 2000, 4000, 8000), (2, 5, 20, 64), (0, 200)
-VARIANTS = {"deployed": {}, "mmap64k": {"MALLOC_MMAP_THRESHOLD_": "65536", "MALLOC_TRIM_THRESHOLD_": "0"},
+VARIANTS = {"deployed": {}, "arena_off": {"MAYAZ_ORT_ALLOCATOR": "off"},
+            "mmap64k": {"MALLOC_MMAP_THRESHOLD_": "65536", "MALLOC_TRIM_THRESHOLD_": "0"},
             "p1": {"MAYAZ_ORT_ALLOCATOR": "p1"}}
 BUDGET_MB = 400.0
 TOKENS = re.compile(r"decide k=(\d+) tokens=(\d+)")

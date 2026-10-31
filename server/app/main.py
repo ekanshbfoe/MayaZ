@@ -3,7 +3,8 @@
 Config (environment): MAYAZ_MODEL (a tier from app/models.json: mayaz-17m | mayaz-32m | mayaz-68m, default
 mayaz-32m; or a raw .onnx path), MAYAZ_TOKENIZER, MAYAZ_TEMPERATURES (paths; default artifacts/ next to app/, the
 tier's temperatures file), MAYAZ_MIN_CONFIDENCE (abstain below this max probability, default 0.5),
-MAYAZ_RSS_BUDGET_MB (default 400: above it after loading, /readyz reports not ready with the reason).
+MAYAZ_RSS_BUDGET_MB (default 400: above it after loading, /readyz reports not ready with the reason),
+MAYAZ_ORT_ALLOCATOR (p1 by default; off = no arena), MAYAZ_MAX_POSITIONS (V2 releases, default 1,536).
 One process serves exactly one tier.
 """
 from __future__ import annotations
@@ -11,6 +12,8 @@ from __future__ import annotations
 import os
 
 os.environ.setdefault("OMP_NUM_THREADS", "1")  # before onnxruntime is imported
+# ONNX Runtime arena policy P1 (32M roadmap 0.4, engineer decision 2026-10-31): the 400 MB server default
+os.environ.setdefault("MAYAZ_ORT_ALLOCATOR", "p1")
 
 import logging  # noqa: E402
 import time  # noqa: E402

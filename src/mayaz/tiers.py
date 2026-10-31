@@ -22,10 +22,13 @@ def check_best_tier(best: dict, tier: str) -> None:
 # The proxy dev set each tier selects on (Fable G32-1 G1): 17M on proxy_dev (ids proxy/...), 32M on proxy-dev-32
 # (D1; ids proxy32/..., built from the sources reserved eval-only for it). dataset = the private Kaggle input.
 PROXY_SETS = {
+    # family_train_block (Fable B10): a selection family leaves the selection score when training holds the block
+    # its proxy items come from. 17M: multi-hop is MuSiQue. 32M: none, since every proxy-dev-32 source is reserved
+    # eval-only (data.sources.RESERVED_SOURCES, refused by check_trainable), so no training block can hold one.
     "mayaz-17m": {"dir": "data/proxy_dev", "prefix": "proxy_dev", "id_prefix": "proxy/", "dataset": None,
-                  "name": "the 17M proxy dev set"},
+                  "name": "the 17M proxy dev set", "family_train_block": {"multi_hop_long": "musique"}},
     "mayaz-32m": {"dir": "data/mayaz_v2_32m", "prefix": "proxy_dev_32", "id_prefix": "proxy32/",
-                  "dataset": "mayaz-proxy-dev-32", "name": "proxy-dev-32"},
+                  "dataset": "mayaz-proxy-dev-32", "name": "proxy-dev-32", "family_train_block": {}},
 }
 
 

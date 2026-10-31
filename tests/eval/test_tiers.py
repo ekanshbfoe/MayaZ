@@ -93,3 +93,12 @@ def test_gen_kernel_scores_32m_runs_on_proxy_dev_32():
     j = gen.proxy_job("mayaz-32m")
     assert j["proxy"] == {"glob": "**/proxy/proxy_dev_32_A.jsonl", "prefix": "proxy_dev_32"}
     assert j["datasets"] == ["mayaz-proxy-dev-32"]
+
+
+def test_32m_selection_keeps_multi_hop_when_the_mix_trains_on_musique(monkeypatch):
+    # proxy-dev-32's multi-hop items are 2WikiMultihopQA (reserved), not MuSiQue: a MuSiQue block in the 32M mix
+    # must not drop the family; the 17M proxy (MuSiQue multi-hop) still does
+    monkeypatch.setenv("MAYAZ_TIER", "mayaz-32m")
+    assert _load("v2_judge_generation").excluded_families([["base"], ["base", "musique"]]) == []
+    monkeypatch.setenv("MAYAZ_TIER", "mayaz-17m")
+    assert _load("v2_judge_generation").excluded_families([["base"], ["base", "musique"]]) == ["multi_hop_long"]

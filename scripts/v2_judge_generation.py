@@ -336,7 +336,7 @@ def contrast_criteria(recipe: str, spec: dict, scores: dict[str, list[float | No
 # Fable B10: a selection family built by the same generator as a training block is in-distribution for any mix that
 # holds the block (g11: proxy A +8 pt from multi_hop_long alone, JevBench flat); it leaves the selection score of a
 # generation in which the baseline or any recipe trains on that block
-FAMILY_TRAIN_BLOCK = {"multi_hop_long": "musique"}
+FAMILY_TRAIN_BLOCK = PROXY["family_train_block"]  # per proxy set (tiers.PROXY_SETS)
 # Fable Q5: proxy sources that are in every V2 mix through the V1 base; the added blocks count by their own name
 BASE_SOURCES = ("massive", "clinc150", "boolq", "amazon_reviews")
 

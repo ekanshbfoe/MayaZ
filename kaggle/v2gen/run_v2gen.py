@@ -72,7 +72,10 @@ TIER = JOB.get("tier", "mayaz-17m")  # 32M roadmap: the release folder / evaluat
 gate1 = f"{CODE}/gate1"
 best = f"{CODE}/best"
 env = {**os.environ, "PYTHONPATH": f"{CODE}/src:{CODE}/server:{CODE}", "PYTHONDONTWRITEBYTECODE": "1",
-       "MAYAZ_TIER": TIER, "MAYAZ_EXPORT_CHUNK": JOB.get("export_chunk", "")}
+       "MAYAZ_TIER": TIER, "MAYAZ_EXPORT_CHUNK": JOB.get("export_chunk", ""),
+       # the JevBench path serves at the length every baseline anchor was measured at (512 positions, before the
+       # 1,536 default of f3fbd87 and the dynamic cap), so Gate 2 and the RSS reading compare like with like
+       "MAYAZ_MEMCAP": "off", "MAYAZ_MAX_POSITIONS": str(JOB.get("serve_max_positions", 512))}
 genv = {**env, "OMP_NUM_THREADS": "1"}  # evaluators: one ONNX Runtime thread per worker, as in the gate kernel
 os.makedirs(WORK, exist_ok=True)
 pre = f"{WORK}/preflight.log"

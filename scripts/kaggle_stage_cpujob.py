@@ -295,6 +295,9 @@ def lenprobe_gpu_job(models: list[str]) -> tuple[dict, set[str]]:
     return {**job, "gpu": True, "pip": ["onnxruntime-gpu==1.23.2", "tokenizers==0.23.3"]}, kernels
 
 
+JEVLEN_LENGTHS = (4096,)  # v1 ran 512 / 1,536 / 4,096; 4,096 again after the static max_tokens fix
+
+
 def jevlen_job(models: list[str]) -> tuple[dict, set[str]]:
     """Report only (engineer question 2026-10-31: what the 32M scores on JevBench at full context): setting C served
     at 512 / 1,536 / 4,096 positions (MAYAZ_MAX_POSITIONS, dynamic cap off), every seed; 512 repeats the anchor.
@@ -304,7 +307,7 @@ def jevlen_job(models: list[str]) -> tuple[dict, set[str]]:
             "cmd": f"MAYAZ_MEMCAP=off MAYAZ_MAX_POSITIONS={L} {{PY}} scripts/jevbench_run.py --tier {TIER} "
                    f"--setting C --release {{MODELS}}/{m} --jevbench {{JB}} --port {8800 + 10 * i + j} "
                    f"--out-root {{WORK}}/jevlen/{m}_L{L}"}
-           for i, m in enumerate(models) for j, L in enumerate((512, 1536, 4096))]
+           for i, m in enumerate(models) for j, L in enumerate(JEVLEN_LENGTHS)]
     return {**job, "steps": [{"parallel": par}]}, kernels
 
 

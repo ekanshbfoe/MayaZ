@@ -1,4 +1,4 @@
-"""32M training mix, about 100k items (32M roadmap §1.1, Phase 1.1; engineer 2026-10-31). Kaggle CPU only (mix32).
+"""32M training mix, about 98k items (32M roadmap §1.1, Phase 1.1; engineer 2026-10-31). Kaggle CPU only (mix32).
 
 Usage: python scripts/build_mix32.py --base data/mayaz_v2_17m/train_r9_nodrop.jsonl --jevbench DIR
            --musique FILE [--extra NAME=PATH ...] [--out data/mayaz_v2_32m]
@@ -9,7 +9,8 @@ The r9 file (57,388 items) is kept byte-identical; six blocks from train splits 
                       (3,500 each); every source 50 / 50
   paws32       4,000  2,000 PAWS-Wiki minimal pairs from sentence-1 groups r9 does not hold (the g19 pair format;
                       both golds at the same same-bag rate, since half same-bag is not reachable: pick_pairs fill)
-  adequacy32   4,000  HelpSteer2 helpfulness yes/no on prompts r9 does not hold
+  adequacy32   2,000  HelpSteer2 helpfulness yes/no on prompts r9 does not hold (1,000 per gold: 2,339 unhelpful
+                      responses exist outside r9 and validation prompts, many lost to protected segments)
   ordinal32    4,000  HelpSteer2 helpfulness 0-4 as score items, level-balanced, on prompts no other block holds
   musique32    3,000  MuSiQue-Ans answer choice over the 20 paragraphs
 The roadmap's policy (+4k) and tool-selection (+2k) blocks have no builder yet; their 6k go to intent (+2k) and yes/no
@@ -51,7 +52,7 @@ def _load(name: str):
 SALT = "mayaz-v2-mix32-2026-10"
 SIZES = {"intent32": {"banking77": 3500, "clinc150": 3500, "massive": 3500, "mtop": 3500},
          "yesno32": {"boolq": 3000, "wanli": 4000, "mnli": 3500, "anli": 3500},
-         "paws32": {"paws": 4000}, "adequacy32": {"helpsteer2": 4000}, "ordinal32": {"helpsteer2": 4000},
+         "paws32": {"paws": 4000}, "adequacy32": {"helpsteer2": 2000}, "ordinal32": {"helpsteer2": 4000},
          "musique32": {"musique": 3000}}
 MTOP = ("mteb/mtop_intent", "9a200bf94b01afa0438a39c54f6a3aceaf78856f")  # script repo: no parquet export; en/ files
 HF = {"mnli": ("nyu-mll/multi_nli", "default"),
@@ -186,8 +187,10 @@ def build(base: list[dict], raw: dict, prot: Protected) -> tuple[list[dict], dic
     blocks["paws32"] = take(items, SIZES["paws32"]["paws"], prot, "paws32", seen, drops["paws32/paws"])
     held = {r["prompt"] for r in raw["helpsteer2_val"]}
     r9_prompts = {_prompt(it) for it in base if it["source"] == "helpsteer2"}
+    # the whole unused pool: HelpSteer2 train holds 2,339 helpfulness <= 1 responses outside r9 and validation prompts,
+    # and the seventh run lost 930 to protected segments (1,451 clean for 2,000), so the block is 1,000 per gold
     add("adequacy32", "helpsteer2", M.helpsteer2_block(
-        raw["helpsteer2"], 3 * SIZES["adequacy32"]["helpsteer2"], held | r9_prompts, seed=f"{SALT}|adequacy"))
+        raw["helpsteer2"], 2 * len(raw["helpsteer2"]), held | r9_prompts, seed=f"{SALT}|adequacy"))
     taken = {_prompt(it) for it in blocks["adequacy32"]}
     add("ordinal32", "helpsteer2", M.helpsteer2_ordinal_block(
         raw["helpsteer2"], 2 * SIZES["ordinal32"]["helpsteer2"], held | r9_prompts | taken,

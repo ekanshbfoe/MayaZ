@@ -34,8 +34,8 @@ def test_take_skips_protected_duplicates_and_known_ids():
         BM.take([_it(9, "secret again")], 1, _Prot(), "yesno32", set(), Counter())
 
 
-def test_sizes_reach_about_100k_over_r9():
-    assert sum(n for b in BM.SIZES.values() for n in b.values()) + 57_388 == 100_388
+def test_sizes_reach_about_98k_over_r9():
+    assert sum(n for b in BM.SIZES.values() for n in b.values()) + 57_388 == 98_388
 
 
 def test_take_balanced_keeps_yes_no_even_after_drops():

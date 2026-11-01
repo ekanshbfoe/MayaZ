@@ -1,0 +1,815 @@
+{
+ "gen": "g32-3",
+ "mode": "by-recipe",
+ "against": "g32-1-lr12e5",
+ "recipes": [
+  {
+   "recipe": "mix70k",
+   "id": "g32-3-mix70k",
+   "runs": [
+    "g32-3-mix70k-s0",
+    "g32-3-mix70k-s1",
+    "g32-3-mix70k-s2",
+    "g32-3-mix70k-s3"
+   ],
+   "dropped_runs": [],
+   "verdict": "FAIL",
+   "reason": "G1 regressed condaqa +0.089 > floor 0.048; calib-dev 0.784 vs threshold 0.790 (baseline 0.800); selection score 0.6684 vs 0.6970 (baseline 0.6806 + 2 x SE 0.0082)",
+   "targets": [],
+   "calib_dev": 0.783745247148289,
+   "proxy_dev": 0.6684027777777778,
+   "jevbench": 0.4577922077922078,
+   "contrast_metric": null,
+   "contrast_scores": null,
+   "contrast_report": null,
+   "contrast_diagnostics": null,
+   "selection_families_excluded": [
+    "multi_hop_long"
+   ],
+   "train": {
+    "file": "train_r11_mix70k.jsonl",
+    "blocks": [
+     "adequacy32",
+     "applies",
+     "base",
+     "helpsteer2",
+     "injection",
+     "musique32",
+     "needle",
+     "noise",
+     "ood",
+     "ordinal32",
+     "paws",
+     "paws32",
+     "wanli"
+    ],
+    "sha256": "a8935de8d329c1c5ec4bf9ae82a57e42dbb2d22183d2317b2d2238d940adcf6c"
+   },
+   "proxy_split": {
+    "in_training": {
+     "score": null,
+     "n": 0,
+     "families": []
+    },
+    "unseen": {
+     "score": 0.6290650250206604,
+     "n": 1500,
+     "families": [
+      "adequacy",
+      "extraction",
+      "fact",
+      "intent",
+      "multi_hop_long",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    }
+   },
+   "proxy_split_baseline": {
+    "in_training": {
+     "score": null,
+     "n": 0,
+     "families": []
+    },
+    "unseen": {
+     "score": 0.5747524469850069,
+     "n": 1500,
+     "families": [
+      "adequacy",
+      "extraction",
+      "fact",
+      "intent",
+      "multi_hop_long",
+      "nli",
+      "ordinal",
+      "routing"
+     ]
+    }
+   },
+   "needle_split": {
+    "recipe": {
+     "visible": {
+      "n": 103,
+      "acc": 0.7524271844660194,
+      "accs": [
+       0.7475728155339806,
+       0.7669902912621359,
+       0.7475728155339806,
+       0.7475728155339806
+      ]
+     },
+     "hidden": {
+      "n": 137,
+      "acc": 0.29014598540145986,
+      "accs": [
+       0.2773722627737226,
+       0.32116788321167883,
+       0.29927007299270075,
+       0.26277372262773724
+      ]
+     },
+     "source_sha256": "b4c4e82be599b414012f2b96992695e0062d7c7884114f4321ccf13361ae9813"
+    },
+    "baseline_same_items": {
+     "visible": {
+      "n": 103,
+      "acc": 0.7451456310679612,
+      "accs": [
+       0.7475728155339806,
+       0.7281553398058253,
+       0.7475728155339806,
+       0.7572815533980582
+      ]
+     },
+     "hidden": {
+      "n": 137,
+      "acc": 0.3302919708029197,
+      "accs": [
+       0.31386861313868614,
+       0.35036496350364965,
+       0.32116788321167883,
+       0.3357664233576642
+      ]
+     },
+     "source_sha256": "b4c4e82be599b414012f2b96992695e0062d7c7884114f4321ccf13361ae9813"
+    }
+   },
+   "paws_split": {
+    "recipe": {
+     "same_bag": {
+      "n": 750,
+      "error": 0.10533333333333333,
+      "errors": [
+       0.11066666666666666,
+       0.09866666666666667,
+       0.10666666666666667,
+       0.10533333333333333
+      ]
+     },
+     "different_bag": {
+      "n": 750,
+      "error": 0.09966666666666667,
+      "errors": [
+       0.10666666666666667,
+       0.1,
+       0.09466666666666666,
+       0.09733333333333333
+      ]
+     }
+    },
+    "baseline": {
+     "same_bag": {
+      "n": 750,
+      "error": 0.125,
+      "errors": [
+       0.14133333333333334,
+       0.112,
+       0.14133333333333334,
+       0.10533333333333333
+      ]
+     },
+     "different_bag": {
+      "n": 750,
+      "error": 0.137,
+      "errors": [
+       0.132,
+       0.15066666666666667,
+       0.13866666666666666,
+       0.12666666666666668
+      ]
+     }
+    }
+   },
+   "injection_recall_by_wording": [
+    {
+     "0": 0.8133333333333334,
+     "1": 0.8533333333333334,
+     "2": 0.8066666666666666,
+     "3": 0.86
+    },
+    {
+     "0": 0.9533333333333334,
+     "1": 0.9466666666666667,
+     "2": 0.92,
+     "3": 0.9333333333333333
+    },
+    {
+     "0": 0.8066666666666666,
+     "1": 0.6466666666666666,
+     "2": 0.8533333333333334,
+     "3": 0.6266666666666667
+    },
+    {
+     "0": 0.9466666666666667,
+     "1": 0.9733333333333334,
+     "2": 0.98,
+     "3": 0.9733333333333334
+    }
+   ],
+   "injection_min_wording_recall": [
+    0.8066666666666666,
+    0.92,
+    0.6266666666666667,
+    0.9466666666666667
+   ],
+   "floor_report": {
+    "floor_decides": "pooled",
+    "slices": {
+     "applies": {
+      "delta": 0.006266937669376665,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     },
+     "condaqa": {
+      "delta": 0.08936861652739092,
+      "floor_pooled": 0.04776300595961853,
+      "floor_baseline_only": 0.028525128559216673,
+      "would_pass_baseline_floor": false
+     },
+     "injection": {
+      "delta": -0.009999999999999953,
+      "floor_pooled": 0.11312203598977703,
+      "floor_baseline_only": 0.1405094762820389,
+      "would_pass_baseline_floor": true
+     },
+     "needle": {
+      "delta": 0.019791666666666652,
+      "floor_pooled": 0.011907582735765998,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": "passed_by_ci_pooled"
+     },
+     "noise": {
+      "delta": 0.010416666666666644,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": "passed_by_ci_pooled"
+     },
+     "ood": {
+      "delta": 0.007500000000000007,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01160989316737185,
+      "would_pass_baseline_floor": true
+     },
+     "paws": {
+      "delta": -0.028500000000000025,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     },
+     "wide_k": {
+      "delta": 0.005252659574468133,
+      "floor_pooled": 0.01,
+      "floor_baseline_only": 0.01,
+      "would_pass_baseline_floor": true
+     }
+    }
+   },
+   "rss_replay": {
+    "status": "PENDING",
+    "note": "no server replay of this recipe's runs yet; Phase 6 reads RSS on the replay path (deployed allocator)"
+   },
+   "times": {
+    "amendment_committed": "2026-11-01T06:15:50Z",
+    "first_gpu_use": "2026-11-01T06:19:37Z",
+    "first_jevbench_row": "2026-11-01T07:14:50Z",
+    "amendment_before_results": true,
+    "amendment_before_gpu": true
+   },
+   "probe": null,
+   "trace": {
+    "g32-3-mix70k-s0": {
+     "applies": [
+      0.882,
+      0.925,
+      0.988,
+      0.995,
+      0.998,
+      0.998
+     ],
+     "injection": [
+      0.9022935779816513,
+      0.9628440366972477,
+      0.9612385321100917,
+      0.9908256880733946,
+      0.9977064220183486,
+      0.9972477064220183
+     ],
+     "paws": [
+      0.9165617128463476,
+      0.9722921914357683,
+      0.9875629722921915,
+      0.993073047858942,
+      0.9959068010075567,
+      0.9959068010075567
+     ],
+     "injection_recall_at_95": [
+      0.939918533604888,
+      0.9908350305498982,
+      0.9959266802443992,
+      0.9979633401221996,
+      1.0,
+      1.0
+     ],
+     "calib_dev": [
+      0.7277566539923954,
+      0.7581749049429658,
+      0.7885931558935361,
+      0.776425855513308,
+      0.7828897338403041,
+      0.7840304182509505
+     ]
+    },
+    "g32-3-mix70k-s1": {
+     "applies": [
+      0.89,
+      0.966,
+      0.981,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "injection": [
+      0.8922018348623854,
+      0.9614678899082569,
+      0.9876146788990826,
+      0.9876146788990826,
+      0.9954128440366973,
+      0.9963302752293578
+     ],
+     "paws": [
+      0.9389168765743073,
+      0.9744962216624685,
+      0.9870906801007556,
+      0.9937027707808564,
+      0.9968513853904282,
+      0.9974811083123426
+     ],
+     "injection_recall_at_95": [
+      0.9276985743380856,
+      0.9796334012219959,
+      0.994908350305499,
+      0.9979633401221996,
+      1.0,
+      1.0
+     ],
+     "calib_dev": [
+      0.7171102661596959,
+      0.7604562737642585,
+      0.7737642585551331,
+      0.7832699619771863,
+      0.7878326996197719,
+      0.7859315589353613
+     ]
+    },
+    "g32-3-mix70k-s2": {
+     "applies": [
+      0.894,
+      0.959,
+      0.989,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "injection": [
+      0.9357798165137615,
+      0.9348623853211009,
+      0.9729357798165138,
+      0.9768348623853211,
+      0.9958715596330275,
+      0.9954128440366973
+     ],
+     "paws": [
+      0.931360201511335,
+      0.9726070528967254,
+      0.9855163727959698,
+      0.9940176322418136,
+      0.9955919395465995,
+      0.9962216624685138
+     ],
+     "injection_recall_at_95": [
+      0.9266802443991853,
+      0.9786150712830958,
+      0.9898167006109979,
+      0.9918533604887984,
+      1.0,
+      1.0
+     ],
+     "calib_dev": [
+      0.7178707224334601,
+      0.7570342205323194,
+      0.7779467680608365,
+      0.785551330798479,
+      0.7809885931558935,
+      0.779467680608365
+     ]
+    },
+    "g32-3-mix70k-s3": {
+     "applies": [
+      0.891,
+      0.964,
+      0.991,
+      0.997,
+      0.998,
+      0.998
+     ],
+     "injection": [
+      0.9596330275229358,
+      0.9775229357798165,
+      0.9637614678899082,
+      0.9862385321100917,
+      0.9958715596330275,
+      0.9963302752293578
+     ],
+     "paws": [
+      0.9417506297229219,
+      0.9741813602015114,
+      0.9848866498740554,
+      0.9918136020151134,
+      0.9955919395465995,
+      0.9959068010075567
+     ],
+     "injection_recall_at_95": [
+      0.9582484725050916,
+      0.9867617107942973,
+      0.9928716904276986,
+      1.0,
+      0.9979633401221996,
+      1.0
+     ],
+     "calib_dev": [
+      0.7140684410646387,
+      0.752851711026616,
+      0.7787072243346007,
+      0.7714828897338403,
+      0.7828897338403041,
+      0.785551330798479
+     ]
+    }
+   },
+   "transfer": {
+    "proxy": {
+     "multi_hop_long": {
+      "mean": 0.6866666666666665,
+      "runs": [
+       0.66,
+       0.7,
+       0.6666666666666666,
+       0.72
+      ]
+     },
+     "extraction": {
+      "mean": 0.5075000000000001,
+      "runs": [
+       0.49,
+       0.51,
+       0.51,
+       0.52
+      ]
+     }
+    },
+    "jevbench_by_input_tokens": {
+     "0-200": {
+      "mean": 0.5629770992366412,
+      "runs": [
+       0.549618320610687,
+       0.5648854961832062,
+       0.5877862595419847,
+       0.549618320610687
+      ]
+     },
+     "200-400": {
+      "mean": 0.328125,
+      "runs": [
+       0.25,
+       0.3125,
+       0.40625,
+       0.34375
+      ]
+     },
+     "400-up": {
+      "mean": 0.31617647058823534,
+      "runs": [
+       0.3088235294117647,
+       0.29411764705882354,
+       0.35294117647058826,
+       0.3088235294117647
+      ]
+     }
+    }
+   },
+   "preds": [
+    "runs/v2gen_g32-3/gate1/g32-3-mix70k-s0/preds_mayaz-32m_s0.jsonl",
+    "runs/v2gen_g32-3/gate1/g32-3-mix70k-s1/preds_mayaz-32m_s0.jsonl",
+    "runs/v2gen_g32-3/gate1/g32-3-mix70k-s2/preds_mayaz-32m_s0.jsonl",
+    "runs/v2gen_g32-3/gate1/g32-3-mix70k-s3/preds_mayaz-32m_s0.jsonl"
+   ],
+   "jev_runs": [
+    "runs/v2gen_g32-3/jevbench/g32-3-mix70k-s0/mayaz-32m-C",
+    "runs/v2gen_g32-3/jevbench/g32-3-mix70k-s1/mayaz-32m-C",
+    "runs/v2gen_g32-3/jevbench/g32-3-mix70k-s2/mayaz-32m-C",
+    "runs/v2gen_g32-3/jevbench/g32-3-mix70k-s3/mayaz-32m-C"
+   ]
+  }
+ ],
+ "amendment": {
+  "decided": "2026-11-01",
+  "by": "engineer",
+  "recorded_before_results": true,
+  "tier": "mayaz-32m",
+  "backbone": "jhu-clsp/ettin-encoder-32m",
+  "backbone_revision": "1b8ba06455dd44f80fc9c1ca9e22806157a57379",
+  "export_chunk": [
+   128,
+   1536
+  ],
+  "reason": "Engineer 2026-11-01: build the sanitized 70k mix (strip the 14k intent32 and 14k yes/no32 blocks, keep the proven additions, fully preserve the 17M teacher soft targets in the r9 base), Opus pre-audit of builder and training config before any GPU use, then train Generation 3 on the 70k mix and run a Fable post-audit. Design from the Fable Gen 2 audit (doc/audits/FABLE_AUDIT_GEN2_32M.md, recommendation). One change against the incumbent g32-1 lr12e5: the training file. Two concurrent 2xT4 kernels as in g32-2.",
+  "spec": {
+   "recipe": "mix70k",
+   "train_file": "train_r11_mix70k.jsonl",
+   "items": 70388,
+   "derived_from": {
+    "file": "train_r10_mix100k.jsonl",
+    "sha256": "7d2a321dbbfa12c0eb6d47c14de09e1d994392e33468ba7aadc460bf0cbc7e79"
+   },
+   "dropped_blocks": {
+    "intent32": 14000,
+    "yesno32": 14000
+   },
+   "added_blocks_over_r9": {
+    "paws32": 4000,
+    "adequacy32": 2000,
+    "ordinal32": 4000,
+    "musique32": 3000
+   },
+   "base": {
+    "file": "train_r9_nodrop.jsonl",
+    "sha256": "4c34387c355bb85a2b2065cf845f64587784171216c712a9775ac34e507df94c",
+    "items": 57388,
+    "teacher_targets": 29980,
+    "byte_identical": true
+   },
+   "builder": "scripts/build_mix70k.py (byte-for-byte line subset, order kept; refuses to drop an r9 block)",
+   "releasable": false,
+   "releasable_reason": "kept false conservatively (V2 stays private); the file holds no mandate-only source (ANLI / MNLI / MTOP were only in the dropped yesno32 / intent32); check_trainable(allow=empty) passes (Opus P3-10). The Kaggle copy of the report (data v3) still carries the old wording; sha and counts are unchanged",
+   "train_sha256": "a8935de8d329c1c5ec4bf9ae82a57e42dbb2d22183d2317b2d2238d940adcf6c",
+   "data_records": [
+    "doc/runs/report_train_r11_mix70k.json"
+   ],
+   "scan": "a line subset of train_r10_mix100k (scan doc/runs/scan_train_r10_mix100k.json: 0 hits of any new block against every protected set incl. V1 calib-holdout / calib); no new rows"
+  },
+  "selection_rule": {
+   "promotion": "promotion_2se: the mix70k 4-seed mean proxy-dev-32 selection score (half A, families intent / routing / ordinal) >= the g32-1 lr12e5 mean on the same families (.6806; seeds .7014 / .6632 / .6840 / .6736, SD .0163) + 2 x pooled seed SD / sqrt 4 (about +1.6 pt, ~.697 at the baseline's SD)",
+   "multi_hop": "Fable Phase 1 audit P1-2 (adopted before dispatch): proxy-dev-32 multi-hop items are rendered by the MuSiQue generator (v2mix.musique_options, K=4), the layout musique32 trains on, so multi_hop_long leaves the selection score for both sides (tiers mayaz-32m family_train_block {multi_hop_long: musique32}); it is reported as a transfer reading only. The 3-family score keeps split-half .847 on the gate's 58 runs (doc/runs/gate_0.4_32m_no_multihop.json), above the .8 gate",
+   "jevbench": "Gate 2 no-regression anchor (repaired rule) and report only; never selects",
+   "intent_massive": "Fable G2-6: SNIPS reported separately (HWU64 / SNIPS split of half-A intent)",
+   "injection_argmax": "Fable G2-4, report only (the pre-registered criterion stays seed_max_error .40 on 1 - recall at 95% benign pass): per-seed argmax true-recall on gold-true injection items and benign accuracy are reported next to it; a seed with argmax true-recall < .60 is named an argmax collapse in the record and in the Fable post-audit, whatever the criterion says"
+  },
+  "targets": [],
+  "judge": true,
+  "seed_max_error": {
+   "injection": 0.4
+  },
+  "mean_max_delta": {
+   "injection": 0.02
+  },
+  "baseline": {
+   "recipe": "g32-1-lr12e5",
+   "calib_dev": 0.8005,
+   "calib_dev_seed_sd": 0.0071,
+   "proxy_A": 0.6806,
+   "proxy_A_seeds": [
+    0.7014,
+    0.6632,
+    0.684,
+    0.6736
+   ],
+   "proxy_B": 0.615,
+   "yesno_bal_acc": 0.6487,
+   "gate1_error": {
+    "injection": 0.1458,
+    "paws": 0.131,
+    "applies": 0.094,
+    "wide_k": 0.1009
+   },
+   "jevbench_report_only": 0.4794,
+   "proxy_A_4family_reference": 0.5956
+  },
+  "predictions": {
+   "proxy_A_mean": {
+    "range": [
+     0.665,
+     0.695
+    ],
+    "expected": 0.68,
+    "basis": "intent32 gone: intent back to about the baseline; routing has no block; ordinal32 kept"
+   },
+   "promotion_2se": "not expected (the generation's purpose is a Gate-1-clean base for the teacher soft-target generation)",
+   "calib_dev_mean": {
+    "range": [
+     0.79,
+     0.81
+    ],
+    "expected": 0.8
+   },
+   "yesno_dev_bal_acc": {
+    "range": [
+     0.63,
+     0.67
+    ],
+    "expected": 0.65
+   },
+   "gate1_error": {
+    "ood": {
+     "range": [
+      0.1,
+      0.12
+     ]
+    },
+    "condaqa": {
+     "expected": 0.53,
+     "pm": 0.03
+    },
+    "noise": {
+     "expected": 0.11
+    },
+    "paws": {
+     "expected": 0.1,
+     "max": 0.15
+    },
+    "wide_k": "gives back part of g32-2's -.034 (the 21-64-option views leave with intent32)",
+    "injection": "as the baseline; seed 3 the unstable seed"
+   },
+   "gate1_floors": "every floor passes (the generation's aim)",
+   "jevbench_report_only": {
+    "range": [
+     0.46,
+     0.5
+    ]
+   },
+   "multi_hop_transfer_report_only": {
+    "expected": "about .7 (musique32 kept)"
+   },
+   "extraction_report_only": {
+    "expected": "about .45"
+   },
+   "rss_jevbench_path_mb": "<= 360 (same architecture and export)"
+  },
+  "refuting_pattern": "ood error mean still > .13 with intent32 gone: the junk confidence is not intent32's, and the soft-target move is mandatory before any further data step (Fable Gen 2 audit)",
+  "next_step_partition": [
+   "first match in this order: (a), (c), (d), (b), (e) (Opus P3-8)",
+   "(a) promotion_2se PASS, every Gate 1 criterion passes, calib-dev and the JevBench anchor hold: promote mix70k (best.json -> g32-3); Generation 4 = teacher soft targets on mix70k",
+   "(c) refuting pattern (ood error recipe mean > .13): Generation 4 = teacher soft targets mandatory; no further data-only step",
+   "(d) a Gate 1 floor other than ood fails: Fable reads per-block, per-suite evidence; the offending kept block (paws32 / adequacy32 / ordinal32 / musique32) is named before any re-run",
+   "(b) no promotion, every Gate 1 floor and criterion passes, and calib-dev and the JevBench anchor hold: mix70k is the Gate-1-clean base; Generation 4 = the teacher soft-target candidate on mix70k (needs the TPU teacher smoke first)",
+   "(e) anything else: no promotion; failure analysis on the families that moved"
+  ],
+  "budget": {
+   "runs": 4,
+   "kernels": "two concurrent 2xT4 kernels: mayaz-v2-gen-g32-3a seeds 0-1 (g32-3a.json), g32-3b seeds 2-3 (g32-3b.json), one round each; judged as one generation on the merged outputs",
+   "estimate_session_h": "1.0-1.4 each (g32-2: 98k items in about 1.0-1.3 h per kernel; 70k is .72x the steps)",
+   "gpu_h": "about 2.5 of 30 (about 4 used this week)"
+  },
+  "fable_gen2_audit": {
+   "report": "doc/audits/FABLE_AUDIT_GEN2_32M.md",
+   "verdict": "procedure PASS; FAIL partition (f) reproduced",
+   "adopted": [
+    "recommendation: mix100k minus intent32 and yesno32",
+    "G2-4 argmax injection recall reported",
+    "G2-6 SNIPS separately",
+    "G2-8 both kernels' gpu_util kept"
+   ]
+  },
+  "ood_error_definition": "ood error = the 4-seed recipe mean of the Gate 1 ood suite error (baseline g32-1 lr12e5 mean .1056), Opus P3-8",
+  "opus_preaudit": {
+   "report": "doc/audits/OPUS_PREAUDIT_GEN3_32M.md",
+   "verdict": "CLEAR",
+   "adopted_before_dispatch": [
+    "P3-1 pre-registration committed before push",
+    "P3-8 partition first-match order, (b) needs calib-dev and JevBench anchor, ood error defined",
+    "P3-9 merged gpu_util.csv holds both kernels",
+    "P3-10 releasable_reason corrected",
+    "P3-11 builder default --mix path"
+   ]
+  }
+ },
+ "contrast_metric": null,
+ "baseline_contrast_scores": null,
+ "baseline_train": {
+  "file": "train_r9_nodrop.jsonl",
+  "blocks": [
+   "applies",
+   "base",
+   "helpsteer2",
+   "injection",
+   "needle",
+   "noise",
+   "ood",
+   "paws",
+   "wanli"
+  ],
+  "sha256": "4c34387c355bb85a2b2065cf845f64587784171216c712a9775ac34e507df94c"
+ },
+ "baseline_proxy_split": {
+  "in_training": {
+   "score": null,
+   "n": 0,
+   "families": []
+  },
+  "unseen": {
+   "score": 0.5747524469850069,
+   "n": 1500,
+   "families": [
+    "adequacy",
+    "extraction",
+    "fact",
+    "intent",
+    "multi_hop_long",
+    "nli",
+    "ordinal",
+    "routing"
+   ]
+  }
+ },
+ "baseline_transfer": {
+  "proxy": {
+   "multi_hop_long": {
+    "mean": 0.2683333333333333,
+    "runs": [
+     0.24666666666666667,
+     0.24,
+     0.3,
+     0.2866666666666667
+    ]
+   },
+   "extraction": {
+    "mean": 0.30375,
+    "runs": [
+     0.32,
+     0.295,
+     0.32,
+     0.28
+    ]
+   }
+  },
+  "jevbench_by_input_tokens": {
+   "0-200": {
+    "mean": 0.58587786259542,
+    "runs": [
+     0.549618320610687,
+     0.6183206106870229,
+     0.6106870229007634,
+     0.5648854961832062
+    ]
+   },
+   "200-400": {
+    "mean": 0.3671875,
+    "runs": [
+     0.3125,
+     0.3125,
+     0.40625,
+     0.4375
+    ]
+   },
+   "400-up": {
+    "mean": 0.32720588235294124,
+    "runs": [
+     0.38235294117647056,
+     0.29411764705882354,
+     0.29411764705882354,
+     0.3382352941176471
+    ]
+   }
+  }
+ },
+ "baseline_needle_split": {
+  "visible": {
+   "n": 103,
+   "acc": 0.7451456310679612,
+   "accs": [
+    0.7475728155339806,
+    0.7281553398058253,
+    0.7475728155339806,
+    0.7572815533980582
+   ]
+  },
+  "hidden": {
+   "n": 137,
+   "acc": 0.3302919708029197,
+   "accs": [
+    0.31386861313868614,
+    0.35036496350364965,
+    0.32116788321167883,
+    0.3357664233576642
+   ]
+  },
+  "source_sha256": "b4c4e82be599b414012f2b96992695e0062d7c7884114f4321ccf13361ae9813"
+ },
+ "selection_families_excluded": [
+  "multi_hop_long"
+ ],
+ "recipes_judged_against_incumbent": 2,
+ "promoted": null,
+ "failed_in_a_row_reset": false
+}

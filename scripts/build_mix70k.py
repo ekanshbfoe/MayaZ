@@ -39,7 +39,7 @@ def derive(mix: Path, base: Path, drop: set[str]) -> tuple[list[str], dict]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mix", default=str(ROOT / "data/kaggle/v2_32m_data/train_r10_mix100k.jsonl"))
+    ap.add_argument("--mix", default=str(ROOT / "runs/cpujob_32_mix32_r9b/mix32/train_r10_mix100k.jsonl"))
     ap.add_argument("--base", default=str(ROOT / "data/mayaz_v2_17m/train_r9_nodrop.jsonl"))
     ap.add_argument("--drop", action="append", default=None)
     ap.add_argument("--out", default=str(ROOT / "data/mayaz_v2_32m"))
@@ -56,7 +56,8 @@ def main() -> None:
            "base": {"file": base.name, "sha256": sha(base), "items": info["base_items"],
                     "teacher_targets": info["base_teacher_targets"], "byte_identical": True},
            "dropped": info["dropped"], "by_block": info["by_block"], "releasable": False,
-           "releasable_reason": "inherits train_r10_mix100k's sources (ANLI / MNLI under the 32M mandate, MTOP)",
+           "releasable_reason": "kept false conservatively (V2 stays private); with the default drop the file holds no "
+                                 "mandate-only source (ANLI / MNLI / MTOP were in yesno32 / intent32)",
            "scan": "subset of train_r10_mix100k lines; its scan (doc/runs/scan_train_r10_mix100k.json) applies"}
     (out / f"report_{OUT_NAME}.json").write_text(json.dumps(rep, indent=1))
     print(json.dumps({k: rep[k] for k in ("items", "dropped", "by_block", "sha256")}, indent=1))

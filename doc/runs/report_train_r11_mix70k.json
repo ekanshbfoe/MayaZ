@@ -33,6 +33,6 @@
   "musique32": 3000
  },
  "releasable": false,
- "releasable_reason": "inherits train_r10_mix100k's sources (ANLI / MNLI under the 32M mandate, MTOP)",
+ "releasable_reason": "kept false conservatively (V2 stays private); with the default drop the file holds no mandate-only source (ANLI / MNLI / MTOP were in yesno32 / intent32)",
  "scan": "subset of train_r10_mix100k lines; its scan (doc/runs/scan_train_r10_mix100k.json) applies"
 }

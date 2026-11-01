@@ -1,0 +1,38 @@
+{
+ "file": "train_r11_mix70k.jsonl",
+ "sha256": "a8935de8d329c1c5ec4bf9ae82a57e42dbb2d22183d2317b2d2238d940adcf6c",
+ "items": 70388,
+ "derived_from": {
+  "file": "train_r10_mix100k.jsonl",
+  "sha256": "7d2a321dbbfa12c0eb6d47c14de09e1d994392e33468ba7aadc460bf0cbc7e79"
+ },
+ "base": {
+  "file": "train_r9_nodrop.jsonl",
+  "sha256": "4c34387c355bb85a2b2065cf845f64587784171216c712a9775ac34e507df94c",
+  "items": 57388,
+  "teacher_targets": 29980,
+  "byte_identical": true
+ },
+ "dropped": {
+  "intent32": 14000,
+  "yesno32": 14000
+ },
+ "by_block": {
+  "base": 40752,
+  "applies": 1000,
+  "noise": 1980,
+  "ood": 2000,
+  "injection": 2180,
+  "helpsteer2": 1800,
+  "wanli": 2000,
+  "needle": 2500,
+  "paws": 3176,
+  "paws32": 4000,
+  "adequacy32": 2000,
+  "ordinal32": 4000,
+  "musique32": 3000
+ },
+ "releasable": false,
+ "releasable_reason": "inherits train_r10_mix100k's sources (ANLI / MNLI under the 32M mandate, MTOP)",
+ "scan": "subset of train_r10_mix100k lines; its scan (doc/runs/scan_train_r10_mix100k.json) applies"
+}

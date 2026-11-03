@@ -1,0 +1,239 @@
+{
+ "decided": "2026-11-04",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "tier": "mayaz-32m",
+ "backbone": "jhu-clsp/ettin-encoder-32m",
+ "backbone_revision": "1b8ba06455dd44f80fc9c1ca9e22806157a57379",
+ "export_chunk": [
+  128,
+  1536
+ ],
+ "reason": "Engineer 2026-11-03: Gen 4 on 2xT4 = the intent block with LLM-teacher soft targets (pure-where-agreeing A/B with pilot checks); 2026-11-04: v1 teacher gate stopped on mis-specified checks, gate v2 pre-registered and confirmed on a fresh fold (research/v2-32m/teachers/intent_gate_v2.json, doc/runs/teachers_32m_intent_pilot_v2.json): both teachers usable, neither pure-eligible -> arm B only (A == B). One change against the incumbent g32-1 lr12e5: the training file. Two concurrent 2xT4 kernels as in g32-2 / g32-3.",
+ "spec": {
+  "recipe": "intentB",
+  "train_file": "train_r12_intentB.jsonl",
+  "items": 61388,
+  "train_sha256": "b5c86c8890d063c81ff023d071b061b344c5aeef53944dcb8894dde9f2a841db",
+  "base": {
+   "file": "train_r9_nodrop.jsonl",
+   "sha256": "4c34387c355bb85a2b2065cf845f64587784171216c712a9775ac34e507df94c",
+   "items": 57388,
+   "teacher_targets": 29980,
+   "byte_identical": true
+  },
+  "added_block": {
+   "name": "intent_soft",
+   "items": 4000,
+   "sources": {
+    "banking77": 1334,
+    "clinc150": 1333,
+    "massive": 1333
+   },
+   "file": "data/mayaz_v2_32m/intent_soft/block.jsonl",
+   "sha256": "88e9fcfeb959decad124c36cb32e555a8a88d86510125a0c7b4c538815caa406",
+   "origin": "lines of the audited train_r10_mix100k intent32 block (Gen 2), K <= 26, one item per group, group-disjoint from fold and fold2",
+   "targets": {
+    "legacy": 3940,
+    "gold": 60
+   },
+   "teachers": [
+    "qwen",
+    "mistral"
+   ],
+   "readout": "raw, shift-averaged (gate v2)",
+   "rule": "legacy kd_target(item target, z_ens, gold, alpha .5, tau 2.0), gold kept on top by margin .15; the '> .8 against gold' rule reads softmax(z_ens / 1.3197), the ensemble tau fitted on fold2 (Opus P4-4: not stated in the v1/v2 pre-registrations; recorded here before training; tau 2.0 would hold out 27 items, tau 1.0 80) -> 60 items keep the item target. meta.teacher32.tau records that 1.3197; block lines carry no meta.kd"
+  },
+  "target_softness_report_only": {
+   "block_p_gold_mean_before": 0.991,
+   "block_p_gold_mean_after": 0.949,
+   "block_p_gold_quantiles_after_5_25_50_75": [
+    0.759,
+    0.953,
+    0.981,
+    0.991
+   ],
+   "mean_TV_to_original_by_bucket": {
+    "2": 0.02,
+    "3-5": 0.036,
+    "6-20": 0.062,
+    "21+": 0.079
+   },
+   "r9_teacher_choice_p_gold_mean": 0.72,
+   "reading": "the 32B teachers are near-certain on these intent items (sharp share .68-.73 on fold2), so the blend softens the gold-smoothed targets only modestly; the block is far sharper than r9's 17M-teacher items"
+  },
+  "builder": "scripts/build_intent_soft_mix.py --arms B (r9 lines byte-identical, then the block)",
+  "data_records": [
+   "doc/runs/report_train_r12_intentB.json",
+   "doc/runs/teachers_32m_intent_pilot_v2.json"
+  ],
+  "releasable": false,
+  "releasable_reason": "V2 stays private; teacher outputs (Apache-2.0 models)",
+  "scan": "block lines are audited intent32 lines (doc/runs/scan_train_r10_mix100k.json applies)"
+ },
+ "selection_rule": {
+  "promotion": "promotion_2se on the 4-family half-A score (Opus P4-1): neither side trains musique32, so by Fable B10 (tiers mayaz-32m family_train_block {multi_hop_long: musique32}) multi_hop_long stays IN the selection score, which is proxy_dev score_by_half A (routing, intent, ordinal, multi-hop). Rule: the intentB 4-seed mean >= the g32-1 lr12e5 mean on the same score (.5956; seeds .6066 / .5789 / .5956 / .6011, SD .0120) + 2 x SE, SE = SD pooled over both recipes / sqrt 4 (about .6075 at the baseline's SD). The 3-family score (intent / routing / ordinal; baseline .6806) is report-only",
+  "multi_hop": "in the score this generation (no musique32 on either side); Gen 3's exclusion applied because mix70k held musique32",
+  "jevbench": "Gate 2 no-regression anchor (repaired rule) and report only; never selects",
+  "intent_massive": "Fable G2-6: SNIPS reported separately (HWU64 / SNIPS split of half-A intent)",
+  "injection_argmax": "Fable G2-4, report only (the pre-registered criterion stays seed_max_error .40 on 1 - recall at 95% benign pass): per-seed argmax true-recall on gold-true injection items and benign accuracy are reported next to it; a seed with argmax true-recall < .60 is named an argmax collapse in the record and in the Fable post-audit, whatever the criterion says"
+ },
+ "targets": [],
+ "judge": true,
+ "seed_max_error": {
+  "injection": 0.4
+ },
+ "mean_max_delta": {
+  "injection": 0.02
+ },
+ "baseline": {
+  "recipe": "g32-1-lr12e5",
+  "calib_dev": 0.8005,
+  "calib_dev_seed_sd": 0.0071,
+  "proxy_B": 0.615,
+  "yesno_bal_acc": 0.6487,
+  "gate1_error": {
+   "injection": 0.1458,
+   "paws": 0.131,
+   "applies": 0.094,
+   "wide_k": 0.1009
+  },
+  "jevbench_report_only": 0.4794,
+  "proxy_A_4family": 0.5956,
+  "proxy_A_4family_seeds": [
+   0.6066,
+   0.5789,
+   0.5956,
+   0.6011
+  ],
+  "proxy_A_3family_report_only": 0.6806,
+  "proxy_A_3family_seeds_report_only": [
+   0.7014,
+   0.6632,
+   0.684,
+   0.6736
+  ]
+ },
+ "predictions": {
+  "proxy_A_mean": {
+   "score": "4-family half A (the selection score)",
+   "range": [
+    0.585,
+    0.61
+   ],
+   "expected": 0.598,
+   "basis": "r9 + 4k intent items: hard-target blocks in covered layouts moved no selection family beyond seed noise (Fable G3-7); targets near hard; intent family maybe +.01, so +.002 on 4 families"
+  },
+  "promotion_2se": "not expected (one modest-softness block); the generation tests whether LLM-teacher targets on a covered layout are SAFE (no ood / calibration damage) before the teacher relabels r9's own items",
+  "calib_dev_mean": {
+   "range": [
+    0.79,
+    0.81
+   ],
+   "expected": 0.8,
+   "basis": "no long-state blocks (Gen 3's calib-dev loss came with them)"
+  },
+  "yesno_dev_bal_acc": {
+   "range": [
+    0.63,
+    0.67
+   ],
+   "expected": 0.65
+  },
+  "gate1_error": {
+   "ood": {
+    "range": [
+     0.1,
+     0.12
+    ],
+    "zone": "recipe mean in (.1156 floor, .13]: the ood floor fails without the refuting pattern -> branch (d) names it; > .13 -> (c)",
+    "basis": "Gen 2's ood rise was intent32 (14k hard items, Fable G3-4); 4k near-hard items: small rise at most"
+   },
+   "condaqa": {
+    "range": [
+     0.5,
+     0.58
+    ],
+    "report": "per-seed dont_know share next to it (Gen 3 s2 collapse .645)"
+   },
+   "paws": {
+    "range": [
+     0.12,
+     0.14
+    ],
+    "basis": "no paws32: back to the baseline's .131"
+   },
+   "wide_k": {
+    "range": [
+     0.09,
+     0.11
+    ]
+   },
+   "injection": "as the baseline; seed 3 the unstable seed"
+  },
+  "gate1_floors": "every floor passes",
+  "jevbench_report_only": {
+   "range": [
+    0.46,
+    0.5
+   ]
+  },
+  "rss_jevbench_path_mb": "<= 360 (same architecture and export)",
+  "proxy_A_3family_report_only": {
+   "range": [
+    0.67,
+    0.7
+   ],
+   "expected": 0.684
+  }
+ },
+ "refuting_pattern": "ood error recipe mean > .13: a 4k intent dose with near-hard targets drives junk confidence. This identifies the dose, NOT the label type (Opus P4-2: block p(gold) .949, TV to the original hard targets .02-.08): no further intent block; the label-type question stays open",
+ "next_step_partition": [
+  "first match in this order: (a), (c), (d), (b), (e)",
+  "(a) promotion_2se PASS on the 4-family score, every Gate 1 criterion passes, calib-dev and the JevBench anchor hold: promote intentB (best.json -> g32-4)",
+  "(c) refuting pattern (ood error recipe mean > .13): no further intent block (a dose finding, not a label-type finding)",
+  "(d) a Gate 1 floor fails without the refuting pattern (ood inside (.1156, .13] included): Fable reads per-suite evidence before any re-run",
+  "(b) no promotion, every Gate 1 floor and criterion passes, calib-dev and the JevBench anchor hold: a 4k LLM-teacher-blended intent block is SAFE on a covered layout. It does NOT show that teacher-blend targets beat hard ones (the targets are near hard; Opus P4-2). Generation 5 (the teacher ensemble relabelling r9's 17M-teacher items) needs its own pre-registration, with a stricter gate v3 (Opus P4-3)",
+  "(e) anything else: no promotion; failure analysis on the families that moved"
+ ],
+ "budget": {
+  "runs": 4,
+  "kernels": "two concurrent 2xT4 kernels: mayaz-v2-gen-g32-4a seeds 0-1 (g32-4a.json), g32-4b seeds 2-3 (g32-4b.json), one round each; judged as one generation on the merged outputs",
+  "estimate_session_h": "0.9-1.2 each (61k items, .87x Gen 3's steps)",
+  "gpu_h": "about 2.2 of 30 (about 13.4 used this week incl. the teacher pilots and block labelling)"
+ },
+ "ood_error_definition": "ood error = the 4-seed recipe mean of the Gate 1 ood suite error (baseline g32-1 lr12e5 mean .1056), Opus P3-8",
+ "teacher_gate": {
+  "v1": "doc/runs/teachers_32m_intent_pilot.json (STOP, mis-specified checks)",
+  "v2": "doc/runs/teachers_32m_intent_pilot_v2.json (arm B only)",
+  "ensemble_fold2": {
+   "acc": 0.9666666666666667,
+   "ece_crossfit": 0.017267472409549418,
+   "tau": 1.3197224295382406,
+   "sharp_share": 0.7333333333333333
+  },
+  "v2_assessment": "Opus P4-3: v2 is partly a genuine correction (dropping the degenerate content-free calibration; position read within option-count buckets) and partly post-hoc relaxation (position threshold .05 set after the v1 fold showed within-K gaps of .014 / .022; two attractor relaxations at once; the 21+ bucket has < 100 readings per half and is unchecked; the half split can hide a first-letter effect). Under v1 rules fold2 would have stopped again (position spread .052 / .034, attractor .13 / .13). v2 was committed 3.6 min before the fold2 push. Accepted for Gen 4 only because arm B barely depends on the teacher (targets near hard). Before any r9 relabel: a stricter gate v3, pre-registered on unseen data"
+ },
+ "opus_preaudit": {
+  "report": "doc/audits/OPUS_PREAUDIT_GEN4_32M.md",
+  "verdict": "CLEAR WITH FIXES",
+  "adopted_before_dispatch": [
+   "P4-1 4-family selection score, threshold and predictions",
+   "P4-2 partition (b)/(c) and refuting pattern reworded (dose, not label type); Gen 5 needs its own pre-registration",
+   "P4-3 gate v2 assessment recorded; gate v3 before any r9 relabel",
+   "P4-4 against-gold tau recorded",
+   "P4-5 by_block / base sha / teacher_targets in every report copy; data version re-uploaded and Ready before the push",
+   "P4-6 amend and configs committed >= 10 min before the push; push time recorded; merged g32-4.json",
+   "P4-7 scorable bands for condaqa / paws / wide_k, dont_know share, ood (d) zone named",
+   "P4-8 ensemble flip / position re-gated from the members (code; the fold2 decision is unchanged, re-run identical)"
+  ],
+  "not_adopted": [
+   "hard-target control arm (optional per P4-2): it would double the GPU cost to answer a question these near-hard targets cannot answer anyway"
+  ]
+ },
+ "fable_gen3_audit": {
+  "report": "doc/audits/FABLE_AUDIT_GEN3_32M.md",
+  "recommendation": "r9 + musique32 (the one block whose family is not covered)",
+  "deferred": "engineer 2026-11-03 chose the teacher soft-label route for Gen 4 (intent block, 2xT4 teachers); r9 + musique32 stays a candidate for a later generation"
+ }
+}

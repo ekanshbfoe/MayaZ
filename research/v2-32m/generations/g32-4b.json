@@ -1,0 +1,68 @@
+[
+ {
+  "head_seed": 0,
+  "train_file": "train_r12_intentB.jsonl",
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "targets": [],
+  "judge": true,
+  "cid": "g32-4-intentB-s2",
+  "seed": 2,
+  "train": {
+   "lr_encoder": 0.00012,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "recipe": "intentB",
+  "arm": {
+   "recipe": "intentB",
+   "seed": 2
+  },
+  "note": "32M Generation 4 (engineer 2026-11-03/04; teacher gate v2 on fold2: arm B only): the g32-1 incumbent recipe lr12e5 (g20-nodrop on ettin-encoder-32m, lr 1.2e-4, 6 epochs, the g20 auxiliary terms, 512 positions, head_seed 0) with ONE change: train_r12_intentB = train_r9_nodrop (57,388 items byte-identical) + the 4,000-item intent block (Banking77 / CLINC150 / MASSIVE, K <= 26) with legacy KD targets from the Qwen2.5-32B + Mistral-Small-24B ensemble (scripts/build_intent_soft_mix.py); seeds 0-3, the baseline's seeds"
+ },
+ {
+  "head_seed": 0,
+  "train_file": "train_r12_intentB.jsonl",
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "targets": [],
+  "judge": true,
+  "cid": "g32-4-intentB-s3",
+  "seed": 3,
+  "train": {
+   "lr_encoder": 0.00012,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "recipe": "intentB",
+  "arm": {
+   "recipe": "intentB",
+   "seed": 3
+  },
+  "note": "32M Generation 4 (engineer 2026-11-03/04; teacher gate v2 on fold2: arm B only): the g32-1 incumbent recipe lr12e5 (g20-nodrop on ettin-encoder-32m, lr 1.2e-4, 6 epochs, the g20 auxiliary terms, 512 positions, head_seed 0) with ONE change: train_r12_intentB = train_r9_nodrop (57,388 items byte-identical) + the 4,000-item intent block (Banking77 / CLINC150 / MASSIVE, K <= 26) with legacy KD targets from the Qwen2.5-32B + Mistral-Small-24B ensemble (scripts/build_intent_soft_mix.py); seeds 0-3, the baseline's seeds"
+ }
+]

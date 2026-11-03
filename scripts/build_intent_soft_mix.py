@@ -2,9 +2,10 @@
 
 Usage: python scripts/build_intent_soft_mix.py --gate doc/runs/teachers_32m_intent_pilot_v2.json
            --run qwen=runs/teacher32/qwen_block/qwen_block [--run mistral=...] [--arms A,B]
-The block readings of the gate's ensemble members are calibrated and aggregated as on the fold (letters.aggregate,
-content-free prior from the block session), averaged in log space, and turned into targets with the tau the gate
-fitted for the ensemble on the fold (never on the block): arm A pure-where-agreeing, arm B the legacy r9 blend
+The block readings of the gate's ensemble members are aggregated exactly as gated (gate v2: raw readings; v1: with the
+content-free prior of the block session), averaged in log space and turned into targets (letters.target: the blend
+uses the legacy tau 2.0, the "> .8 against gold" rule the ensemble tau the gate fitted on the fold, never the block):
+arm A pure-where-agreeing, arm B the legacy r9 blend
 (letters.target). Each item records label_source teacher32, how (pure / legacy / gold) and the members.
 Writes OUT/train_r12_intent{A,B}.jsonl and OUT/report_train_r12_intent{A,B}.json, with the target entropy of the
 block next to the r9 KD items of the same type and bucket (report only: the confidence-style check).
@@ -89,8 +90,13 @@ def main() -> None:
         for it in new:
             bh[bucket_of(len(it["options"]))].append(entropy(it["target"]))
         rep = {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-               "items": len(base_lines) + len(new), "base": {"file": Path(a.base).name, "items": len(base_lines),
-                                                             "byte_identical": True},
+               "items": len(base_lines) + len(new),
+               "base": {"file": Path(a.base).name, "items": len(base_lines), "byte_identical": True,
+                        "sha256": hashlib.sha256(Path(a.base).read_bytes()).hexdigest(),
+                        "teacher_targets": sum(json.loads(x)["meta"].get("label_source") == "teacher"
+                                               for x in base_lines)},
+               "by_block": dict(Counter([json.loads(x)["meta"].get("block", "base") for x in base_lines]
+                                        + [it["meta"]["block"] for it in new])),
                "block": {"file": Path(a.block).name, "items": len(new), "arm": arm, "how": dict(how),
                          "members": ens["members"], "tau_from_fold": ens["tau"], "calibrate": calibrate,
                          "gate": {"file": Path(a.gate).name, "version": gate.get("gate_version", 1),

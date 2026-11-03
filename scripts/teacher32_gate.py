@@ -117,13 +117,14 @@ def main() -> None:
                     "loo_residual": max(res["teachers"][m]["loo_residual"] for m in members)}
         ge = L.gate_v2(ens, cf_worst, [wrong[m] for m in members]) if v2 else L.gate(ens, cf_worst)
         ge["position_spread"] = max(res["teachers"][m]["position_spread"] for m in members)
+        ge["flip"] = max(res["teachers"][m]["flip"] for m in members)  # members' worst (Opus P4-8: also gates)
+        member_checks = ["flip", "position_gap"] if v2 else ["flip", "position_spread"]
         if v2:
             ge["position_gap"] = max(res["teachers"][m]["position_gap"] for m in members)
-            ge["fails"] = [f for f in ge["fails"] if f != "position_gap"] + ["position_gap"] * any(
-                "position_gap" in res["teachers"][m]["fails"] for m in members)
-            ge["usable"] = not ge["fails"]
-            ge["pure_eligible"] = ge["usable"] and not ge["pure_fails"]
-        ge["flip"] = max(res["teachers"][m]["flip"] for m in members)
+        ge["fails"] = [f for f in ge["fails"] if f not in member_checks] + [
+            c for c in member_checks if any(c in res["teachers"][m]["fails"] for m in members)]
+        ge["usable"] = not ge["fails"]
+        ge["pure_eligible"] = ge["usable"] and not ge["pure_fails"]
         ge.pop("position_acc")
         ge["members"] = members
         ge["pure_eligible"] = ge["pure_eligible"] and all(res["teachers"][m]["pure_eligible"] for m in members)

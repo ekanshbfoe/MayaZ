@@ -5,6 +5,9 @@ Usage: python scripts/teacher32_gate.py --run qwen=runs/teacher32/qwen_fold/qwen
 Per teacher: content-free calibration, shift aggregation, the usable / pure-eligible checks (mayaz.teachers.letters),
 plus report-only readings (accuracy by option-count bucket, raw flip and position spread). Then the ensemble of the
 usable teachers, re-gated, and the pre-registered decision. Aggregates only.
+--version 2 (research/v2-32m/teachers/intent_gate_v2.json): raw readings (no content-free subtraction), letters.gate_v2
+(position gap within option-count buckets, attractor cleared when the other teacher family shares it); default items
+fold2.jsonl (the fresh confirmation fold) and output teachers_32m_intent_pilot_v2.json.
 """
 from __future__ import annotations
 
@@ -68,15 +71,27 @@ def report_only(rows: list[dict], raw_rows: list[dict]) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", action="append", required=True, help="NAME=DIR holding raw.jsonl / cf.jsonl")
-    ap.add_argument("--items", default=str(ROOT / "data/mayaz_v2_32m/intent_soft/fold.jsonl"))
-    ap.add_argument("--out", default=str(ROOT / "doc/runs/teachers_32m_intent_pilot.json"))
+    ap.add_argument("--version", type=int, choices=(1, 2), default=1)
+    ap.add_argument("--items")
+    ap.add_argument("--out")
     a = ap.parse_args()
+    v2 = a.version == 2
+    a.items = a.items or str(ROOT / f"data/mayaz_v2_32m/intent_soft/{'fold2' if v2 else 'fold'}.jsonl")
+    a.out = a.out or str(ROOT / f"doc/runs/teachers_32m_intent_pilot{'_v2' if v2 else ''}.json")
     items = {it["id"]: it for it in map(json.loads, open(a.items))}
-    res, good, all_rows = {"items": len(items), "teachers": {}}, {}, {}
+    res, good, all_rows = {"items": len(items), "items_file": Path(a.items).name, "gate_version": a.version,
+                           "calibrate": not v2, "teachers": {}}, {}, {}
+    loaded = {}
     for name, d in (x.split("=", 1) for x in a.run):
         reads, cf = load_run(Path(d), items)
-        rows, raw_rows = rows_for(items, reads, cf), rows_for(items, reads, cf, calibrate=False)
-        g = L.gate(rows, L.cf_stats(cf))
+        loaded[name] = (d, cf, rows_for(items, reads, cf, calibrate=not v2),
+                        rows_for(items, reads, cf, calibrate=False))
+    wrong = {n: L.wrong_labels(v[2]) for n, v in loaded.items()}
+    for name, (d, cf, rows, raw_rows) in loaded.items():
+        if v2:
+            g = L.gate_v2(rows, L.cf_stats(cf), [w for n, w in wrong.items() if n != name])
+        else:
+            g = L.gate(rows, L.cf_stats(cf))
         g.update(report_only(rows, raw_rows))
         g["position_acc"] = {str(j): round(v, 4) for j, v in sorted(g["position_acc"].items())}
         g["stats"] = json.loads((Path(d) / "stats.json").read_text()) if (Path(d) / "stats.json").exists() else None
@@ -100,8 +115,14 @@ def main() -> None:
             ens.append({**r, "z": z.tolist(), "shift_argmax": [int(np.argmax(z))]})  # flip/position: members' checks
         cf_worst = {"raw_tv": max(res["teachers"][m]["raw_tv"] for m in members),
                     "loo_residual": max(res["teachers"][m]["loo_residual"] for m in members)}
-        ge = L.gate(ens, cf_worst)
+        ge = L.gate_v2(ens, cf_worst, [wrong[m] for m in members]) if v2 else L.gate(ens, cf_worst)
         ge["position_spread"] = max(res["teachers"][m]["position_spread"] for m in members)
+        if v2:
+            ge["position_gap"] = max(res["teachers"][m]["position_gap"] for m in members)
+            ge["fails"] = [f for f in ge["fails"] if f != "position_gap"] + ["position_gap"] * any(
+                "position_gap" in res["teachers"][m]["fails"] for m in members)
+            ge["usable"] = not ge["fails"]
+            ge["pure_eligible"] = ge["usable"] and not ge["pure_fails"]
         ge["flip"] = max(res["teachers"][m]["flip"] for m in members)
         ge.pop("position_acc")
         ge["members"] = members
@@ -113,8 +134,9 @@ def main() -> None:
         res["decision"] = "stop: no usable teacher"
     Path(a.out).write_text(json.dumps(res, indent=1))
     for n, g in res["teachers"].items():
-        print(n, {k: g[k] for k in ("acc", "flip", "position_spread", "attractor_share", "ece_crossfit", "raw_tv",
-                                    "loo_residual", "sharp_share", "fails", "pure_fails", "usable", "pure_eligible")})
+        print(n, {k: g.get(k) for k in ("acc", "flip", "position_spread", "position_gap", "attractor_share",
+                                        "attractor_shared", "ece_crossfit", "raw_tv", "loo_residual", "sharp_share",
+                                        "fails", "pure_fails", "usable", "pure_eligible")})
     print("decision:", res["decision"])
 
 

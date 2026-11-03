@@ -70,3 +70,26 @@ def test_mix_builder_keeps_r9_and_retargets_the_block_per_arm(tmp_path):
     new_b, how_b = BM.retarget([it], {"x/1": agree}, 1.0, "B", ["q"])
     assert how_b == {"legacy": 1} and new_b[0]["meta"]["teacher32"]["arm"] == "B"
     assert 0 < BM.entropy({"a": 0.5, "b": 0.5}) == 1.0 and BM.entropy({"a": 1.0, "b": 0.0}) == 0.0
+
+
+def test_gate_v2_reads_raw_and_drops_a_letter_biased_teacher(tmp_path, monkeypatch):
+    rng = np.random.default_rng(1)
+    items = []
+    for i in range(600):
+        k = [2, 4, 7][i % 3]
+        keys = [f"{i % 3}l{x}" for x in rng.choice(80, k, replace=False)]
+        items.append({"id": f"s{i % 3}/{i}", "source": ["banking77", "clinc150", "massive"][i % 3],
+                      "question": f"q{i % 3}", "state": "x", "gold": keys[i % k],
+                      "options": [{"key": x} for x in keys]})
+    (tmp_path / "fold2.jsonl").write_text("".join(json.dumps(it) + "\n" for it in items))
+    clean, biased = _fake(tmp_path, "clean", items, 0.0, rng), _fake(tmp_path, "biased", items, 2.5, rng)
+    out = tmp_path / "gate.json"
+    monkeypatch.setattr("sys.argv", ["x", "--version", "2", "--run", f"clean={clean}", "--run", f"biased={biased}",
+                                     "--items", str(tmp_path / "fold2.jsonl"), "--out", str(out)])
+    TG.main()
+    r = json.loads(out.read_text())
+    assert r["gate_version"] == 2 and r["calibrate"] is False
+    c, b = r["teachers"]["clean"], r["teachers"]["biased"]
+    assert c["usable"], c["fails"]
+    assert not b["usable"] and {"flip", "position_gap"} & set(b["fails"])  # no calibration hides a letter bias
+    assert r["ensemble"]["members"] == ["clean"]

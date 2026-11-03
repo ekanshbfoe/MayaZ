@@ -1,6 +1,6 @@
 """Gen 4 training files: r9 (byte-identical) + the intent block with teacher targets, one file per arm (g32-4).
 
-Usage: python scripts/build_intent_soft_mix.py --gate doc/runs/teachers_32m_intent_pilot.json
+Usage: python scripts/build_intent_soft_mix.py --gate doc/runs/teachers_32m_intent_pilot_v2.json
            --run qwen=runs/teacher32/qwen_block/qwen_block [--run mistral=...] [--arms A,B]
 The block readings of the gate's ensemble members are calibrated and aggregated as on the fold (letters.aggregate,
 content-free prior from the block session), averaged in log space, and turned into targets with the tau the gate
@@ -50,7 +50,7 @@ def retarget(block: list[dict], zs: dict[str, np.ndarray], tau: float, arm: str,
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--gate", default=str(ROOT / "doc/runs/teachers_32m_intent_pilot.json"))
+    ap.add_argument("--gate", default=str(ROOT / "doc/runs/teachers_32m_intent_pilot_v2.json"))
     ap.add_argument("--run", action="append", required=True)
     ap.add_argument("--block", default=str(ROOT / "data/mayaz_v2_32m/intent_soft/block.jsonl"))
     ap.add_argument("--base", default=str(ROOT / "data/mayaz_v2_17m/train_r9_nodrop.jsonl"))
@@ -69,7 +69,8 @@ def main() -> None:
         raise SystemExit(f"--run {sorted(runs)} must be exactly the ensemble members {ens['members']}")
     block = [json.loads(x) for x in open(a.block)]
     items = {it["id"]: it for it in block}
-    per = {m: {r["id"]: np.array(r["z"]) for r in TG.rows_for(items, *TG.load_run(Path(d), items))}
+    calibrate = gate.get("calibrate", True)  # gate v2: raw readings, exactly as gated
+    per = {m: {r["id"]: np.array(r["z"]) for r in TG.rows_for(items, *TG.load_run(Path(d), items), calibrate=calibrate)}
            for m, d in runs.items()}
     zs = {i: np.mean([L.log_softmax(per[m][i]) for m in ens["members"]], 0) for i in items}
     base_lines = open(a.base, encoding="utf-8").readlines()
@@ -91,7 +92,9 @@ def main() -> None:
                "items": len(base_lines) + len(new), "base": {"file": Path(a.base).name, "items": len(base_lines),
                                                              "byte_identical": True},
                "block": {"file": Path(a.block).name, "items": len(new), "arm": arm, "how": dict(how),
-                         "members": ens["members"], "tau_from_fold": ens["tau"]},
+                         "members": ens["members"], "tau_from_fold": ens["tau"], "calibrate": calibrate,
+                         "gate": {"file": Path(a.gate).name, "version": gate.get("gate_version", 1),
+                                  "items_file": gate.get("items_file", "fold.jsonl")}},
                "entropy_report_only": {b: {"block_mean": round(float(np.mean(v)), 4),
                                            "r9_teacher_choice_mean": round(float(np.mean(base_h[b])), 4)
                                            if base_h[b] else None, "n": len(v)} for b, v in sorted(bh.items())},

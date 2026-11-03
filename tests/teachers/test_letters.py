@@ -75,3 +75,41 @@ def test_targets_pure_where_agreeing_else_the_legacy_kd_blend():
     hard = np.array([0.0, -2.0, 6.0, 0.0])  # teacher > .8 against gold: likely label noise, no KD at all
     t_h, how_h = L.target(it, hard, tau=1.0, arm="A")
     assert how_h == "gold" and t_h == it["target"]
+
+
+def _rows_v2(rng, n=1800, late_penalty=0.0):
+    rows = []
+    for i in range(n):
+        k = [2, 4, 8][i % 3]
+        keys = [f"l{x}" for x in rng.choice(60, k, replace=False)]
+        g = i % k
+        z = rng.normal(0, 0.3, k)
+        z[g if i % 10 else (g + 1 + i % 3) % k] += 2.2 + np.log(k - 1) + rng.normal(0, 0.5)  # same p at every K
+        hits = []
+        for s in L.shifts(k):
+            j = L.order(k, s).index(g)
+            hits.append((j, bool(np.argmax(z) == g) and not (2 * j >= k and rng.random() < late_penalty)))
+        rows.append({"source": ["banking77", "clinc150"][i % 2], "keys": keys, "gold": g, "k": k, "z": z.tolist(),
+                     "shift_argmax": [int(np.argmax(z))], "shift_gold_hit": hits})
+    return rows
+
+
+def test_gate_v2_reads_position_within_k_and_lets_a_shared_attractor_pass():
+    rng = np.random.default_rng(3)
+    rows = _rows_v2(rng)
+    cf = {"raw_tv": 0.3, "loo_residual": 0.9}  # v2 ignores the LOO residual; raw_tv stays a pure check
+    r = L.gate_v2(rows, cf, [L.wrong_labels(rows)])
+    assert r["usable"], r["fails"]
+    assert "raw_tv" in r["pure_fails"] and not r["pure_eligible"] and r["gate_version"] == 2
+    assert set(r["position_gap_by_bucket"]) == {"2", "3-5", "6-20"}
+    late = L.gate_v2(_rows_v2(np.random.default_rng(3), late_penalty=0.3), cf, [L.wrong_labels(rows)])
+    assert "position_gap" in late["fails"]
+    for r_ in rows:  # every error on one label
+        p = int(np.argmax(r_["z"]))
+        if p != r_["gold"]:
+            r_["keys"][p] = "l_other"
+    clean_other = L.wrong_labels(_rows_v2(np.random.default_rng(4)))
+    assert "attractor" in L.gate_v2(rows, cf, [clean_other])["fails"]  # this teacher alone: a teacher bias
+    shared = L.gate_v2(rows, cf, [L.wrong_labels(rows)])  # the other family errs there too: label ambiguity
+    assert "attractor" not in shared["fails"] and shared["attractor_shared"]
+    assert "attractor" in L.gate_v2(rows, cf, [])["fails"]  # no second family: cannot be cleared

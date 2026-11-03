@@ -27,6 +27,14 @@ GATE = {"acc_min": 0.85, "acc_source_min": 0.80, "flip_max": 0.10, "position_spr
         "attractor_max": 0.10, "attractor_min_errors": 20, "label_ratio_max": 2.0, "label_min_gold": 5, "ece_max": 0.05,
         "loo_residual_max": 0.02, "raw_tv_max": 0.05, "sharp_p": 0.99, "sharp_share_max": 0.60,
         "position_min_reads": 30}
+# Gate v2 (engineer 2026-11-04, after the v1 pilot; confirmed on a fresh fold; research/v2-32m/teachers/intent_gate_v2):
+# raw readings (the identical-option content-free prior is degenerate: subtracting it raised flip), position read as
+# the early- vs late-letter accuracy gap within one option-count bucket (v1 mixed position with K), and an attractor
+# is a teacher bias only when the other teacher family does not share it (shared = label ambiguity of the source).
+GATE_V2 = {**{k: GATE[k] for k in ("acc_min", "acc_source_min", "flip_max", "attractor_max", "attractor_min_errors",
+                                    "label_ratio_max", "label_min_gold", "ece_max", "raw_tv_max", "sharp_p",
+                                    "sharp_share_max")},
+           "position_gap_max": 0.05, "position_min_reads": 100, "attractor_min_count": 5, "attractor_shared_ratio": 0.5}
 
 
 def softmax(z: np.ndarray) -> np.ndarray:
@@ -196,3 +204,43 @@ def target(item: dict, z: np.ndarray, tau: float, arm: str) -> tuple[dict, str]:
     t = kd_target(np.array([item["target"][k] for k in keys]), np.asarray(z, np.float64), gi, LEGACY_ALPHA,
                   LEGACY_TAU)
     return {k: float(v) for k, v in zip(keys, t, strict=True)}, "legacy"
+
+
+def k_bucket(k: int) -> str:
+    return "2" if k == 2 else "3-5" if k <= 5 else "6-20" if k <= 20 else "21+"
+
+
+def wrong_labels(rows: list[dict]) -> Counter:
+    pred = [int(np.argmax(r["z"])) for r in rows]
+    return Counter((r["source"], r["keys"][p]) for r, p in zip(rows, pred, strict=True) if p != r["gold"])
+
+
+def position_gap(rows: list[dict], min_reads: int) -> tuple[float, dict]:
+    """Per option-count bucket: |accuracy with gold in the early letters (j < K/2) - in the late letters| over all
+    (item, shift) readings; buckets where both halves have >= min_reads readings. Returns (worst gap, per bucket)."""
+    halves = defaultdict(lambda: ([], []))
+    for r in rows:
+        for j, hit in r["shift_gold_hit"]:
+            halves[k_bucket(r["k"])][int(2 * j >= r["k"])].append(hit)
+    gaps = {b: abs(float(np.mean(e)) - float(np.mean(lt))) for b, (e, lt) in halves.items()
+            if len(e) >= min_reads and len(lt) >= min_reads}
+    return (max(gaps.values()) if gaps else 0.0), gaps
+
+
+def gate_v2(rows: list[dict], cf: dict, others: list[Counter], g: dict = GATE_V2) -> dict:
+    """gate() on raw readings with the v2 position and attractor checks and without the content-free LOO residual.
+    rows also carry k; others = the error label counts of the other teacher(s) (for an ensemble: of its members)."""
+    v1 = {**GATE, **{k: g[k] for k in GATE if k in g}}
+    r = gate(rows, {**cf, "loo_residual": 0.0}, v1)
+    gap, gaps = position_gap(rows, g["position_min_reads"])
+    wrong = wrong_labels(rows)
+    n_err = sum(wrong.values())
+    top, c = wrong.most_common(1)[0] if wrong else (None, 0)
+    shared = bool(others) and all(o[top] >= g["attractor_shared_ratio"] * c for o in others) if top else False
+    biased = n_err >= g["attractor_min_errors"] and c >= g["attractor_min_count"] and c / n_err > g["attractor_max"]
+    fails = [f for f in r["fails"] if f not in ("position_spread", "attractor", "loo_residual")]
+    fails += ["position_gap"] * (gap > g["position_gap_max"]) + ["attractor"] * (biased and not shared)
+    return {**r, "gate_version": 2, "position_gap": gap, "position_gap_by_bucket": gaps, "attractor_count": c,
+            "attractor_shared": shared, "attractor_teacher_bias": biased and not shared, "fails": fails,
+            "usable": not fails, "pure_eligible": not fails and not r["pure_fails"],
+            "report_only_v1": {"position_spread": r["position_spread"], "attractor_share": r["attractor_share"]}}

@@ -54,3 +54,19 @@ def test_gate_end_to_end_flags_a_letter_biased_teacher_for_legacy_only(tmp_path,
     assert b["raw_flip"] > c["raw_flip"] and r["agreement"]["argmax_agree"] > 0.95
     assert r["ensemble"]["members"] == ["clean", "biased"] and not r["ensemble"]["pure_eligible"]
     assert r["decision"].startswith("arm B only")
+
+
+def test_mix_builder_keeps_r9_and_retargets_the_block_per_arm(tmp_path):
+    _spec2 = importlib.util.spec_from_file_location("bism", ROOT / "scripts/build_intent_soft_mix.py")
+    BM = importlib.util.module_from_spec(_spec2)
+    _spec2.loader.exec_module(BM)
+    keys = ["a", "b", "c"]
+    it = {"id": "x/1", "options": [{"key": k} for k in keys], "gold": "b", "meta": {"label_source": "gold_v2"},
+          "target": {"a": 0.05, "b": 0.9, "c": 0.05}}
+    agree, against = np.array([0.0, 2.0, 1.0]), np.array([0.0, -3.0, 4.0])
+    new_a, how_a = BM.retarget([it, {**it, "id": "x/2"}], {"x/1": agree, "x/2": against}, 1.0, "A", ["q"])
+    assert how_a == {"pure": 1, "gold": 1} and new_a[0]["meta"]["label_source"] == "teacher32"
+    assert new_a[1]["target"] == it["target"] and new_a[1]["meta"]["label_source"] == "gold_v2"
+    new_b, how_b = BM.retarget([it], {"x/1": agree}, 1.0, "B", ["q"])
+    assert how_b == {"legacy": 1} and new_b[0]["meta"]["teacher32"]["arm"] == "B"
+    assert 0 < BM.entropy({"a": 0.5, "b": 0.5}) == 1.0 and BM.entropy({"a": 1.0, "b": 0.0}) == 0.0

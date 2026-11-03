@@ -1,0 +1,137 @@
+{
+ "decided": "2026-11-03",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "scope": "32M Generation 4 teacher pilot: intent block (Banking77 / CLINC150 / MASSIVE, K <= 26, 4,000 items) labelled by LLM teachers on 2xT4; pilot fold of 600 group-disjoint items from the same audited intent32 lines (never trained on)",
+ "sets": {
+  "block": {
+   "items": 4000,
+   "sha256": "88e9fcfeb959decad124c36cb32e555a8a88d86510125a0c7b4c538815caa406",
+   "by_source": {
+    "banking77": 1334,
+    "clinc150": 1333,
+    "massive": 1333
+   },
+   "by_k": {
+    "2": 1256,
+    "3": 405,
+    "4": 403,
+    "5": 417,
+    "6": 90,
+    "7": 89,
+    "8": 91,
+    "9": 97,
+    "10": 99,
+    "11": 85,
+    "12": 79,
+    "13": 102,
+    "14": 78,
+    "15": 84,
+    "16": 73,
+    "17": 81,
+    "18": 93,
+    "19": 99,
+    "20": 83,
+    "21": 22,
+    "22": 38,
+    "23": 30,
+    "24": 32,
+    "25": 38,
+    "26": 36
+   },
+   "labels": 287
+  },
+  "fold": {
+   "items": 600,
+   "sha256": "94698d48f13d2afdaedc8047832e524b8bcbb4311159fdf98f6d0df76a79c1ac",
+   "by_source": {
+    "banking77": 200,
+    "clinc150": 200,
+    "massive": 200
+   },
+   "by_k": {
+    "2": 201,
+    "3": 51,
+    "4": 53,
+    "5": 71,
+    "6": 11,
+    "7": 17,
+    "8": 17,
+    "9": 14,
+    "10": 14,
+    "11": 18,
+    "12": 13,
+    "13": 16,
+    "14": 13,
+    "15": 14,
+    "16": 12,
+    "17": 9,
+    "18": 4,
+    "19": 9,
+    "20": 16,
+    "21": 5,
+    "22": 7,
+    "23": 4,
+    "24": 6,
+    "25": 4,
+    "26": 1
+   },
+   "labels": 225
+  },
+  "shared_groups": 0,
+  "builder": "scripts/build_intent_soft.py"
+ },
+ "teachers": {
+  "qwen": {
+   "repo": "Qwen/Qwen2.5-32B-Instruct-AWQ",
+   "revision": "5c7cb76a268fc6cfbb9c4777eb24ba6e27f9ee6c",
+   "licence": "apache-2.0",
+   "role": "primary"
+  },
+  "mistral": {
+   "repo": "stelterlab/Mistral-Small-24B-Instruct-2501-AWQ",
+   "revision": "cbda099649a0188dd888d44f0e4964d8d982dc9a",
+   "licence": "apache-2.0",
+   "role": "second family: independent bias check, ensemble member if it passes",
+   "substitution": "Mistral-Small-3.2-24B (roadmap D5) is Mistral3ForConditionalGeneration and does not load in the Phase 1b vLLM 0.6.6 stack; 24B-2501 is the same family and size, MistralForCausalLM"
+  }
+ },
+ "stack": {
+  "vllm": "0.6.6.post1",
+  "transformers": "4.47.1",
+  "python": "3.11",
+  "quantization": "awq",
+  "dtype": "half",
+  "tensor_parallel": 2
+ },
+ "readout": "raw completion ending 'Answer: (' (no system prompt / chat turn); one token restricted to the K letters; shifts K<=4 all cyclic, K>=5 offsets 0, K//4, K//2, 3K//4; content-free prior per (question, K) from 3 variants (N/A, empty, [MASK]) subtracted; debiased log-probs averaged over shifts (src/mayaz/teachers/letters.py)",
+ "gate_usable": {
+  "acc_min": 0.85,
+  "acc_source_min": 0.8,
+  "flip_max": 0.1,
+  "position_spread_max": 0.03,
+  "position_min_reads": 30,
+  "attractor_max": 0.1,
+  "attractor_min_errors": 20,
+  "label_ratio_max": 2.0,
+  "label_min_gold": 5,
+  "ece_max_crossfit": 0.05,
+  "loo_residual_max": 0.02,
+  "definitions": "acc: argmax of the aggregated calibrated reading vs gold; flip: share of items whose argmax differs across shifts (calibrated); position spread: max-min accuracy by gold letter position over all (item, shift) readings, positions with >= 30 readings; attractor: largest share of all errors on one (source, label); label ratio: predicted / gold count, labels with >= 5 gold; ECE: 10 bins, tau fitted on the other random half; LOO residual: TV of each content-free variant vs uniform after calibrating with the other two (worst case)"
+ },
+ "gate_pure": {
+  "raw_tv_max": 0.05,
+  "sharp_p": 0.99,
+  "sharp_share_max": 0.6,
+  "definitions": "raw_tv: worst content-free letter prior vs uniform BEFORE calibration (a teacher that needs heavy correction is biased: legacy targets only); sharp share: share of fold items with max softmax(z/tau) > .99 (above .60 pure targets carry little information)"
+ },
+ "ensemble": "z_ens = mean of the usable teachers' calibrated log-probs; tau re-fitted on the fold for z_ens; the ensemble must itself pass gate_usable; arm A uses pure targets only if every member is pure-eligible and the ensemble is",
+ "reported_not_gating": [
+  "accuracy by option-count bucket {2, 3-5, 6-20, 21+} (31% of the block is K=2)",
+  "Qwen / Mistral argmax agreement and the letter / label lean of their disagreements",
+  "raw (uncalibrated) flip and position spread"
+ ],
+ "decision": "no usable teacher (nor ensemble): stop after the pilot, no full labelling; usable but not pure-eligible: full labelling, arm A falls back to legacy everywhere (A == B), so only arm B trains; pure-eligible: full labelling, arms A and B train",
+ "targets": "arm A: teacher argmax == gold -> softmax(z_ens / tau) (pure); else legacy. arm B: legacy = kd_target(item target, z_ens, gold, alpha .5, tau 2.0) with gold kept on top by MARGIN .15 (the r9 base's rule). Both: teacher argmax != gold with p > .8 -> item target unchanged (no KD)",
+ "protected": "teachers see only these training-pool lines; no calib-dev / proxy / holdout / JevBench / Gate 1 item"
+}

@@ -1,0 +1,82 @@
+{
+ "decided": "2026-11-04",
+ "by": "engineer",
+ "recorded_before_results": true,
+ "supersedes": "research/v2-32m/teachers/intent_gate.json (v1) for the Gen 4 intent teachers; v1 stopped on the pilot fold (doc/runs/teachers_32m_intent_pilot.json) and its record stays as it is",
+ "why": {
+  "content_free": "the v1 content-free prior fills every option with the same text (N/A, empty, [MASK]); with identical options the teachers simply pick letter A, so the prior measures nothing about real items. Subtracting it RAISED the shift flip (qwen .045 raw -> .072 calibrated, mistral .078 -> .092). v2 uses raw readings; raw_tv stays a pure-eligibility check (unchanged)",
+  "position": "v1 position spread pooled all K: late letters only exist on large-K items, which are harder, so the spread mixed position with K. v2 reads, within each option-count bucket, the accuracy gap between gold in the early letters (j < K/2) and the late letters, over all (item, shift) readings",
+  "attractor": "v1 flagged any (source, label) taking > 10% of the errors. On the pilot both teachers' errors concentrate on the same labels (banking77 activate_my_card; MASSIVE general_quirky as gold); two independent model families sharing it points to label ambiguity of the source, not a teacher bias. v2 flags it only when it has >= 5 errors and the other family does not share it (other teacher >= half as many errors there)"
+ },
+ "confirmation": {
+  "set": "fold2",
+  "builder": "scripts/build_intent_soft.py (block and fold byte-identical)",
+  "items": 600,
+  "sha256": "31bc7de500676d8f7e664b6fa5afc2ec9861f55443ec2432670fb78e0d4f55f7",
+  "by_source": {
+   "banking77": 200,
+   "clinc150": 200,
+   "massive": 200
+  },
+  "labels": 231,
+  "shared_groups_with_block_or_fold": 0,
+  "rule": "the v2 gate decides on fold2 only (never seen by any teacher); fold (v1 pilot) results are development readings"
+ },
+ "development_reading_on_fold_seen": {
+  "qwen": {
+   "acc": 0.955,
+   "flip": 0.045,
+   "position_gap": 0.014462287104622829,
+   "attractor_shared": true,
+   "ece_crossfit": 0.022724026458204948,
+   "sharp_share": 0.6316666666666667,
+   "fails": [],
+   "pure_fails": [
+    "raw_tv",
+    "sharp_share"
+   ],
+   "usable": true
+  },
+  "mistral": {
+   "acc": 0.9516666666666667,
+   "flip": 0.07833333333333334,
+   "position_gap": 0.02198553651031221,
+   "attractor_shared": true,
+   "ece_crossfit": 0.016025273967477376,
+   "sharp_share": 0.7216666666666667,
+   "fails": [],
+   "pure_fails": [
+    "raw_tv",
+    "sharp_share"
+   ],
+   "usable": true
+  },
+  "decision": "arm B only (legacy targets; A == B)"
+ },
+ "teachers_stack_readout": "unchanged from v1 (same two pinned AWQ teachers, vLLM 0.6.6.post1 stack, prompt and shifts; scorer kaggle/teacher32/score.py unchanged); aggregation without the content-free subtraction",
+ "gate_usable": {
+  "acc_min": 0.85,
+  "acc_source_min": 0.8,
+  "flip_max": 0.1,
+  "attractor_max": 0.1,
+  "attractor_min_errors": 20,
+  "label_ratio_max": 2.0,
+  "label_min_gold": 5,
+  "ece_max": 0.05,
+  "position_gap_max": 0.05,
+  "position_min_reads": 100,
+  "attractor_min_count": 5,
+  "attractor_shared_ratio": 0.5
+ },
+ "gate_pure": {
+  "raw_tv_max": 0.05,
+  "sharp_p": 0.99,
+  "sharp_share_max": 0.6
+ },
+ "definitions": "as v1 (acc, acc by source, flip on the raw per-shift argmax, label ratio, cross-fit ECE, raw_tv, sharp share) except: position_gap = max over buckets {2, 3-5, 6-20, 21+} with >= 100 readings in both halves of |acc(gold letter j < K/2) - acc(j >= K/2)|; attractor fails if total errors >= 20, the top (source, label) has >= 5 errors and > 10% of them, and not every other teacher (for the ensemble: every member) has >= .5 x as many errors on it; content-free LOO residual dropped (calibration not used)",
+ "ensemble": "z_ens = mean of the usable teachers' raw log-probs (log-softmaxed); tau fitted on fold2; ensemble re-gated with gate_v2, its position gap and flip are the members' worst",
+ "decision": "unchanged table: no usable teacher (nor ensemble): stop, no full labelling; usable not pure-eligible: full block labelling, arm B only (A == B); pure-eligible: arms A and B",
+ "expected_from_dev": "arm B only: on the seen fold both teachers fail sharp share (.63 / .72 > .60) and raw_tv, so pure targets would be near one-hot on about two thirds of items",
+ "targets": "unchanged (letters.target): arm B legacy kd_target(item target, z_ens, gold, alpha .5, tau 2.0), margin .15; teacher argmax != gold with p > .8 -> item target unchanged",
+ "protected": "unchanged: teachers see only audited intent32 training-pool lines; no calib-dev / proxy / holdout / JevBench / Gate 1 item"
+}

@@ -235,5 +235,19 @@
   "report": "doc/audits/FABLE_AUDIT_GEN3_32M.md",
   "recommendation": "r9 + musique32 (the one block whose family is not covered)",
   "deferred": "engineer 2026-11-03 chose the teacher soft-label route for Gen 4 (intent block, 2xT4 teachers); r9 + musique32 stays a candidate for a later generation"
+ },
+ "dispatch": {
+  "pushed_utc": "2026-11-03T21:50Z",
+  "pushed_ist": "2026-11-04 03:20",
+  "kernels": [
+   "oceanhave/mayaz-v2-gen-g32-4a",
+   "oceanhave/mayaz-v2-gen-g32-4b"
+  ],
+  "datasets": {
+   "mayaz-v2-code": 57,
+   "mayaz-v2-32m-data": 4,
+   "mayaz-proxy-dev-32": "unchanged"
+  },
+  "pre_registration_commit": "c41a4a4 (02:41 IST, 39 min before the push)"
  }
 }

@@ -135,12 +135,18 @@ def score_step(model: str, items: str) -> dict:
     open(sp, "w").write(SCORER)
     out = f"{OUT}/score_{model.split('/')[-1]}.json"
     t = time.time()
-    r = subprocess.run([f"{VENV}/bin/python", sp, items, model, "8", str(JOB["max_model_len"]), out],
-                       capture_output=True, text=True, timeout=JOB.get("score_timeout_s", 5400),
-                       env={**os.environ, "HF_HOME": JOB.get("hf_home", "/tmp/hf")})
-    open(f"{OUT}/score_{model.split('/')[-1]}.log", "w").write(r.stdout + r.stderr)
-    res = {"rc": r.returncode, "wall_s": round(time.time() - t), "tail": (r.stdout + r.stderr)[-2500:]}
-    if r.returncode == 0:
+    lp = f"{OUT}/score_{model.split('/')[-1]}.log"  # streamed, so a timeout or crash still leaves the log
+    with open(lp, "w") as lf:
+        try:
+            rc = subprocess.run([f"{VENV}/bin/python", "-u", sp, items, model, "8", str(JOB["max_model_len"]), out],
+                                stdout=lf, stderr=subprocess.STDOUT, timeout=JOB.get("score_timeout_s", 10800),
+                                env={**os.environ, "HF_HOME": JOB.get("hf_home", "/tmp/hf")}).returncode
+        except subprocess.TimeoutExpired:
+            rc = "timeout"
+    tail = open(lp).read()[-2500:]
+    print(tail, flush=True)
+    res = {"rc": rc, "wall_s": round(time.time() - t), "tail": tail}
+    if rc == 0:
         d = json.load(open(out))
         res.update({k: v for k, v in d.items() if k != "rows"})
     log("score", model, {k: v for k, v in res.items() if k != "tail"})

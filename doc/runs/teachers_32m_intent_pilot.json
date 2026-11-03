@@ -1,0 +1,218 @@
+{
+ "items": 600,
+ "teachers": {
+  "qwen": {
+   "n": 600,
+   "acc": 0.955,
+   "acc_source": {
+    "banking77": 0.935,
+    "clinc150": 1.0,
+    "massive": 0.93
+   },
+   "flip": 0.07166666666666667,
+   "position_acc": {
+    "0": 0.9335,
+    "1": 0.9837,
+    "2": 0.9463,
+    "3": 0.9278,
+    "4": 0.916,
+    "5": 0.8904,
+    "6": 0.9118,
+    "7": 0.931,
+    "8": 0.9048,
+    "9": 0.9286,
+    "10": 0.9091,
+    "11": 0.8667,
+    "12": 0.9118
+   },
+   "position_spread": 0.11701631701631698,
+   "attractor_share": 0.18518518518518517,
+   "attractor_label": [
+    "banking77",
+    "activate_my_card"
+   ],
+   "label_ratio_max": 1.2,
+   "ece_crossfit": 0.020411559888038524,
+   "tau": 2.0108316084585227,
+   "sharp_share": 0.635,
+   "raw_tv": 0.6919173715334237,
+   "loo_residual": 0.8213766844245504,
+   "n_qk": 69,
+   "fails": [
+    "position_spread",
+    "attractor",
+    "loo_residual"
+   ],
+   "pure_fails": [
+    "raw_tv",
+    "sharp_share"
+   ],
+   "usable": false,
+   "pure_eligible": false,
+   "acc_by_bucket": {
+    "2": 0.9851,
+    "21+": 0.9259,
+    "3-5": 0.9771,
+    "6-20": 0.9086
+   },
+   "n_by_bucket": {
+    "2": 201,
+    "21+": 27,
+    "3-5": 175,
+    "6-20": 197
+   },
+   "raw_flip": 0.045,
+   "raw_position_spread": 0.11468531468531462,
+   "raw_acc": 0.955,
+   "stats": {
+    "items": 600,
+    "prompts": 2154,
+    "cf_prompts": 207,
+    "prompt_tokens": 157509,
+    "load_s": 85,
+    "score_s": 297,
+    "tokens_per_s": 531.0,
+    "prompts_per_s": 7.26,
+    "vllm": "0.6.6.post1",
+    "letter_ids": [
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54,
+     55,
+     56,
+     57
+    ]
+   }
+  },
+  "mistral": {
+   "n": 600,
+   "acc": 0.9516666666666667,
+   "acc_source": {
+    "banking77": 0.945,
+    "clinc150": 0.985,
+    "massive": 0.925
+   },
+   "flip": 0.09166666666666666,
+   "position_acc": {
+    "0": 0.9266,
+    "1": 0.972,
+    "2": 0.9545,
+    "3": 0.9072,
+    "4": 0.8931,
+    "5": 0.9041,
+    "6": 0.9118,
+    "7": 0.9483,
+    "8": 0.873,
+    "9": 0.9286,
+    "10": 0.9091,
+    "11": 0.8333,
+    "12": 0.9412
+   },
+   "position_spread": 0.1386946386946386,
+   "attractor_share": 0.10344827586206896,
+   "attractor_label": [
+    "banking77",
+    "activate_my_card"
+   ],
+   "label_ratio_max": 1.2,
+   "ece_crossfit": 0.011842299052326847,
+   "tau": 0.7435465167767793,
+   "sharp_share": 0.7133333333333334,
+   "raw_tv": 0.3259547399882793,
+   "loo_residual": 0.3298182472032311,
+   "n_qk": 69,
+   "fails": [
+    "position_spread",
+    "attractor",
+    "loo_residual"
+   ],
+   "pure_fails": [
+    "raw_tv",
+    "sharp_share"
+   ],
+   "usable": false,
+   "pure_eligible": false,
+   "acc_by_bucket": {
+    "2": 0.9851,
+    "21+": 0.9259,
+    "3-5": 0.9657,
+    "6-20": 0.9086
+   },
+   "n_by_bucket": {
+    "2": 201,
+    "21+": 27,
+    "3-5": 175,
+    "6-20": 197
+   },
+   "raw_flip": 0.07833333333333334,
+   "raw_position_spread": 0.13170163170163163,
+   "raw_acc": 0.9516666666666667,
+   "stats": {
+    "items": 600,
+    "prompts": 2154,
+    "cf_prompts": 207,
+    "prompt_tokens": 162417,
+    "load_s": 60,
+    "score_s": 212,
+    "tokens_per_s": 767.3,
+    "prompts_per_s": 10.18,
+    "vllm": "0.6.6.post1",
+    "letter_ids": [
+     1065,
+     1066,
+     1067,
+     1068,
+     1069,
+     1070,
+     1071,
+     1072,
+     1073,
+     1074,
+     1075,
+     1076,
+     1077,
+     1078,
+     1079,
+     1080,
+     1081,
+     1082,
+     1083,
+     1084,
+     1085,
+     1086,
+     1087,
+     1088,
+     1089,
+     1090
+    ]
+   }
+  }
+ },
+ "agreement": {
+  "argmax_agree": 0.9616666666666667,
+  "disagreements": 23,
+  "qwen_right_on_disagreements": 0.43478260869565216,
+  "mistral_right_on_disagreements": 0.34782608695652173
+ },
+ "decision": "stop: no usable teacher"
+}

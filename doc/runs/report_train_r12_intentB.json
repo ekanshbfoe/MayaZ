@@ -1,0 +1,69 @@
+{
+ "file": "train_r12_intentB.jsonl",
+ "sha256": "b5c86c8890d063c81ff023d071b061b344c5aeef53944dcb8894dde9f2a841db",
+ "items": 61388,
+ "base": {
+  "file": "train_r9_nodrop.jsonl",
+  "items": 57388,
+  "byte_identical": true,
+  "sha256": "4c34387c355bb85a2b2065cf845f64587784171216c712a9775ac34e507df94c",
+  "teacher_targets": 29980
+ },
+ "by_block": {
+  "base": 40752,
+  "applies": 1000,
+  "noise": 1980,
+  "ood": 2000,
+  "injection": 2180,
+  "helpsteer2": 1800,
+  "wanli": 2000,
+  "needle": 2500,
+  "paws": 3176,
+  "intent_soft": 4000
+ },
+ "block": {
+  "file": "block.jsonl",
+  "items": 4000,
+  "arm": "B",
+  "how": {
+   "legacy": 3940,
+   "gold": 60
+  },
+  "members": [
+   "qwen",
+   "mistral"
+  ],
+  "tau_from_fold": 1.3197224295382406,
+  "calibrate": false,
+  "gate": {
+   "file": "teachers_32m_intent_pilot_v2.json",
+   "version": 2,
+   "items_file": "fold2.jsonl"
+  }
+ },
+ "entropy_report_only": {
+  "2": {
+   "block_mean": 0.1214,
+   "r9_teacher_choice_mean": 0.4636,
+   "n": 1256
+  },
+  "21+": {
+   "block_mean": 0.1833,
+   "r9_teacher_choice_mean": 0.6825,
+   "n": 196
+  },
+  "3-5": {
+   "block_mean": 0.1249,
+   "r9_teacher_choice_mean": 0.4745,
+   "n": 1225
+  },
+  "6-20": {
+   "block_mean": 0.152,
+   "r9_teacher_choice_mean": 0.5406,
+   "n": 1323
+  }
+ },
+ "releasable": false,
+ "releasable_reason": "V2 stays private; teacher outputs (Apache-2.0 models)",
+ "scan": "block lines are audited intent32 lines (doc/runs/scan_train_r10_mix100k.json applies)"
+}

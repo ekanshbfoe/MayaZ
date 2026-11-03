@@ -6,7 +6,8 @@ Banking77 / CLINC150 / MASSIVE only (MTOP left out: its keys interfered with SNI
 letter per option). Items are ranked by a salted hash of their group; per source the first 200 groups form the pilot
 fold (teacher gate only, never trained on) and the next groups the block (1,334 / 1,333 / 1,333 = 4,000), one item per
 group, so fold and block share no group. Targets are left as built (gold-smoothed); teacher targets are applied later.
-Writes OUT/block.jsonl, OUT/fold.jsonl, OUT/report.json.
+fold2 (gate v2 confirmation, 2026-11-04): the next 200 groups per source after the block, disjoint from both; adding
+it leaves block and fold byte-identical. Writes OUT/block.jsonl, OUT/fold.jsonl, OUT/fold2.jsonl, OUT/report.json.
 """
 from __future__ import annotations
 
@@ -25,11 +26,11 @@ BLOCK = 4000
 
 
 def split(items: list[dict], fold_per_source: int = FOLD_PER_SOURCE, block: int = BLOCK
-          ) -> tuple[list[dict], list[dict]]:
+          ) -> tuple[list[dict], list[dict], list[dict]]:
     pool = [it for it in items if it["meta"].get("block") == "intent32" and it["source"] in SOURCES
             and len(it["options"]) <= K_MAX]
     rank = lambda it: hashlib.sha256(f"{SALT}|{it['group']}|{it['id']}".encode()).hexdigest()  # noqa: E731
-    fold, blk = [], []
+    fold, blk, fold2 = [], [], []
     per = [block // len(SOURCES) + (i < block % len(SOURCES)) for i in range(len(SOURCES))]
     for src, n_block in zip(SOURCES, per, strict=True):
         seen, picked = set(), []
@@ -37,12 +38,13 @@ def split(items: list[dict], fold_per_source: int = FOLD_PER_SOURCE, block: int 
             if it["group"] not in seen:
                 seen.add(it["group"])
                 picked.append(it)
-        if len(picked) < fold_per_source + n_block:
-            raise SystemExit(f"{src}: {len(picked)} groups < {fold_per_source + n_block}")
+        if len(picked) < 2 * fold_per_source + n_block:
+            raise SystemExit(f"{src}: {len(picked)} groups < {2 * fold_per_source + n_block}")
         fold += picked[:fold_per_source]
+        fold2 += picked[fold_per_source + n_block:2 * fold_per_source + n_block]
         blk += [{**it, "meta": {**it["meta"], "block": "intent_soft"}}
                 for it in picked[fold_per_source:fold_per_source + n_block]]
-    return blk, fold
+    return blk, fold, fold2
 
 
 def main() -> None:
@@ -51,22 +53,24 @@ def main() -> None:
     ap.add_argument("--out", default=str(ROOT / "data/mayaz_v2_32m/intent_soft"))
     a = ap.parse_args()
     items = [json.loads(x) for x in open(a.mix, encoding="utf-8")]
-    blk, fold = split(items)
+    blk, fold, fold2 = split(items)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    for name, xs in (("block", blk), ("fold", fold)):
+    sets = (("block", blk), ("fold", fold), ("fold2", fold2))
+    for name, xs in sets:
         (out / f"{name}.jsonl").write_text("".join(json.dumps(it, ensure_ascii=False) + "\n" for it in xs))
     sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()  # noqa: E731
     rep = {"derived_from": {"file": Path(a.mix).name, "sha256": sha(Path(a.mix))},
            **{name: {"items": len(xs), "sha256": sha(out / f"{name}.jsonl"),
                      "by_source": dict(Counter(it["source"] for it in xs)),
                      "by_k": dict(sorted(Counter(len(it["options"]) for it in xs).items())),
-                     "labels": len({(it["source"], it["gold"]) for it in xs})} for name, xs in (("block", blk),
-                                                                                              ("fold", fold))},
+                     "labels": len({(it["source"], it["gold"]) for it in xs})} for name, xs in sets},
            "shared_groups": len({it["group"] for it in blk} & {it["group"] for it in fold}),
+           "shared_groups_fold2": len({it["group"] for it in fold2} & ({it["group"] for it in blk}
+                                                                       | {it["group"] for it in fold})),
            "scan": "lines of train_r10_mix100k intent32 (doc/runs/scan_train_r10_mix100k.json applies)"}
     (out / "report.json").write_text(json.dumps(rep, indent=1))
-    print(json.dumps({k: rep[k] for k in ("block", "fold", "shared_groups")}, indent=1))
+    print(json.dumps({k: rep[k] for k in ("block", "fold", "fold2", "shared_groups", "shared_groups_fold2")}, indent=1))
 
 
 if __name__ == "__main__":

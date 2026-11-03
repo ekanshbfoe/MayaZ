@@ -1,6 +1,6 @@
 """Stage the Gen 4 teacher kernels (g32-4 amendment): one private input dataset and one 2x T4 kernel per teacher.
 
-Usage: python scripts/kaggle_stage_teacher32.py --set fold|block [--limit N]
+Usage: python scripts/kaggle_stage_teacher32.py --set fold|fold2|block [--limit N]
        kaggle datasets create|version -p data/kaggle/teacher32_input -r zip -m MSG
        kaggle kernels push -p data/kaggle/teacher32_<teacher>_<set>
 The dataset holds the pilot fold and the block (data/mayaz_v2_32m/intent_soft) and the code (kaggle/teacher32/score.py,
@@ -28,7 +28,7 @@ def stage_dataset(src: Path = ROOT / "data/mayaz_v2_32m/intent_soft") -> Path:
     if ds.exists():
         shutil.rmtree(ds)
     (ds / "code").mkdir(parents=True)
-    for f in ("block.jsonl", "fold.jsonl", "report.json"):
+    for f in ("block.jsonl", "fold.jsonl", "fold2.jsonl", "report.json"):
         os.link(src / f, ds / f)
     shutil.copy2(ROOT / "kaggle/teacher32/score.py", ds / "code/score.py")
     shutil.copy2(ROOT / "src/mayaz/teachers/letters.py", ds / "code/letters.py")
@@ -60,7 +60,7 @@ def stage_kernel(teacher: str, item_set: str, limit: int) -> Path:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--set", choices=("fold", "block"), required=True)
+    ap.add_argument("--set", choices=("fold", "fold2", "block"), required=True)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--teachers", default="qwen,mistral")
     a = ap.parse_args()

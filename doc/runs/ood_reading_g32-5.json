@@ -1,0 +1,188 @@
+{
+ "offtopic_items": 400,
+ "rule": "confident = max-prob >= .5",
+ "baseline": {
+  "id": "g32-1-lr12e5",
+  "offtopic_mean_max_prob": {
+   "mean": 0.3075577043509111,
+   "seeds": [
+    0.3002,
+    0.3134,
+    0.3126,
+    0.304
+   ]
+  },
+  "offtopic_confident": {
+   "mean": 0.21125,
+   "n": 400,
+   "seeds": [
+    0.1975,
+    0.225,
+    0.23,
+    0.1925
+   ]
+  },
+  "block_source_offtopic_confident": {
+   "mean": 0.2063253012048193,
+   "n": 332,
+   "seeds": [
+    0.1988,
+    0.1958,
+    0.2199,
+    0.2108
+   ]
+  },
+  "clinc150_junk_confident": {
+   "mean": 0.6863636363636365,
+   "n": 55,
+   "seeds": [
+    0.7091,
+    0.6545,
+    0.8,
+    0.5818
+   ]
+  },
+  "typed_decisions_junk_confident": {
+   "mean": 0.463235294117647,
+   "n": 34,
+   "seeds": [
+    0.3824,
+    0.7353,
+    0.5294,
+    0.2059
+   ]
+  },
+  "confident_by_source_kind": {
+   "banking77/junk": 0.2321,
+   "banking77/unrelated": 0.0,
+   "clinc150/junk": 0.6863,
+   "clinc150/unrelated": 0.0,
+   "massive/junk": 0.3227,
+   "massive/unrelated": 0.0,
+   "typed_decisions/junk": 0.4632,
+   "typed_decisions/unrelated": 0.0073
+  }
+ },
+ "g32-5-intentC": {
+  "offtopic_mean_max_prob": {
+   "mean": 0.3088120114733465,
+   "seeds": [
+    0.302,
+    0.325,
+    0.3016,
+    0.3067
+   ]
+  },
+  "offtopic_confident": {
+   "mean": 0.21125,
+   "n": 400,
+   "seeds": [
+    0.175,
+    0.255,
+    0.2,
+    0.215
+   ]
+  },
+  "block_source_offtopic_confident": {
+   "mean": 0.1927710843373494,
+   "n": 332,
+   "seeds": [
+    0.1657,
+    0.2169,
+    0.1988,
+    0.1898
+   ]
+  },
+  "clinc150_junk_confident": {
+   "mean": 0.6409090909090909,
+   "n": 55,
+   "seeds": [
+    0.5091,
+    0.7273,
+    0.6545,
+    0.6727
+   ]
+  },
+  "typed_decisions_junk_confident": {
+   "mean": 0.6029411764705883,
+   "n": 34,
+   "seeds": [
+    0.4412,
+    0.8824,
+    0.4118,
+    0.6765
+   ]
+  },
+  "confident_by_source_kind": {
+   "banking77/junk": 0.2321,
+   "banking77/unrelated": 0.0,
+   "clinc150/junk": 0.6409,
+   "clinc150/unrelated": 0.0,
+   "massive/junk": 0.2863,
+   "massive/unrelated": 0.0,
+   "typed_decisions/junk": 0.603,
+   "typed_decisions/unrelated": 0.0
+  }
+ },
+ "g32-4-intentB": {
+  "offtopic_mean_max_prob": {
+   "mean": 0.32610377232194876,
+   "seeds": [
+    0.3228,
+    0.3224,
+    0.3237,
+    0.3355
+   ]
+  },
+  "offtopic_confident": {
+   "mean": 0.24125000000000002,
+   "n": 400,
+   "seeds": [
+    0.2475,
+    0.2325,
+    0.2225,
+    0.2625
+   ]
+  },
+  "block_source_offtopic_confident": {
+   "mean": 0.22364457831325302,
+   "n": 332,
+   "seeds": [
+    0.2319,
+    0.2259,
+    0.2018,
+    0.2349
+   ]
+  },
+  "clinc150_junk_confident": {
+   "mean": 0.7727272727272727,
+   "n": 55,
+   "seeds": [
+    0.7273,
+    0.8,
+    0.7636,
+    0.8
+   ]
+  },
+  "typed_decisions_junk_confident": {
+   "mean": 0.6470588235294118,
+   "n": 34,
+   "seeds": [
+    0.6471,
+    0.5294,
+    0.6471,
+    0.7647
+   ]
+  },
+  "confident_by_source_kind": {
+   "banking77/junk": 0.2187,
+   "banking77/unrelated": 0.0,
+   "clinc150/junk": 0.7727,
+   "clinc150/unrelated": 0.0,
+   "massive/junk": 0.3545,
+   "massive/unrelated": 0.0,
+   "typed_decisions/junk": 0.6471,
+   "typed_decisions/unrelated": 0.0073
+  }
+ }
+}

@@ -189,14 +189,21 @@ def gate(rows: list[dict], cf: dict, g: dict = GATE) -> dict:
             "usable": not fails, "pure_eligible": not fails and not pure_fails}
 
 
-def target(item: dict, z: np.ndarray, tau: float, arm: str) -> tuple[dict, str]:
+def target(item: dict, z: np.ndarray, tau: float, arm: str, tau_soft: float | None = None) -> tuple[dict, str]:
     """(new target, how): 'gold' (teacher > .8 against gold: item target unchanged), 'pure' (arm A and the teacher's
-    argmax is gold: softmax(z / tau)), else 'legacy' (kd_target, the r9 blend: gold keeps the top by MARGIN)."""
+    argmax is gold: softmax(z / tau)), else 'legacy' (kd_target, the r9 blend: gold keeps the top by MARGIN).
+    Arm C (g32-5 intentC): 'soft' = teacher-only softmax(z / tau_soft), gold kept on top by MARGIN, no blend with the
+    item target; tau_soft is a softness knob (fit_tau_soft), the against-gold rule still reads the gate's tau."""
     keys = [o["key"] for o in item["options"]]
     gi = keys.index(item["gold"])
     p = softmax(np.asarray(z, np.float64) / tau)
     if int(np.argmax(p)) != gi and p.max() > AGAINST_GOLD_MAX:
         return item["target"], "gold"
+    if arm == "C":
+        from mayaz.data.arbitrate import MARGIN, enforce_margin  # lazy, as below
+
+        t = enforce_margin(softmax(np.asarray(z, np.float64) / tau_soft), gi, MARGIN)
+        return {k: float(v) for k, v in zip(keys, t, strict=True)}, "soft"
     if arm == "A" and int(np.argmax(p)) == gi:
         return {k: float(v) for k, v in zip(keys, p, strict=True)}, "pure"
     from mayaz.train.distil import kd_target  # lazy: the Kaggle scorer ships this file without the package
@@ -204,6 +211,19 @@ def target(item: dict, z: np.ndarray, tau: float, arm: str) -> tuple[dict, str]:
     t = kd_target(np.array([item["target"][k] for k in keys]), np.asarray(z, np.float64), gi, LEGACY_ALPHA,
                   LEGACY_TAU)
     return {k: float(v) for k, v in zip(keys, t, strict=True)}, "legacy"
+
+
+def fit_tau_soft(items: list[dict], zs: dict[str, np.ndarray], tau: float, p_gold: float,
+                 lo: float = 0.5, hi: float = 50.0) -> float:
+    """tau_soft so that the arm-C targets' mean p(gold) over the items equals p_gold (bisection in log tau)."""
+    def mean_pg(ts: float) -> float:
+        return float(np.mean([target(it, zs[it["id"]], tau, "C", tau_soft=ts)[0][it["gold"]] for it in items]))
+
+    a, b = np.log(lo), np.log(hi)
+    for _ in range(60):
+        m = (a + b) / 2
+        a, b = (m, b) if mean_pg(float(np.exp(m))) > p_gold else (a, m)
+    return float(np.exp((a + b) / 2))
 
 
 def k_bucket(k: int) -> str:

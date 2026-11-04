@@ -77,6 +77,33 @@ def test_targets_pure_where_agreeing_else_the_legacy_kd_blend():
     assert how_h == "gold" and t_h == it["target"]
 
 
+def test_soft_arm_c_is_teacher_only_at_tau_soft_with_gold_on_top():
+    it = _item(4, gold=1)
+    agree = np.array([0.0, 4.0, 1.0, 0.0])  # gold leads by > MARGIN at tau_soft: the pure teacher softmax
+    t_c, how_c = L.target(it, agree, tau=1.0, arm="C", tau_soft=3.0)
+    assert how_c == "soft" and np.allclose([t_c[k] for k in ("k0", "k1", "k2", "k3")], L.softmax(agree / 3.0))
+    disagree = np.array([0.0, 1.0, 1.5, 0.0])  # teacher prefers k2, not > .8: gold lifted on top by the margin
+    t_d, how_d = L.target(it, disagree, tau=1.0, arm="C", tau_soft=3.0)
+    assert how_d == "soft" and t_d["k1"] - max(v for k, v in t_d.items() if k != "k1") >= 0.15 - 1e-9
+    hard = np.array([0.0, -2.0, 6.0, 0.0])  # the against-gold rule reads the gate's tau, not tau_soft
+    t_h, how_h = L.target(it, hard, tau=1.0, arm="C", tau_soft=50.0)
+    assert how_h == "gold" and t_h == it["target"]
+
+
+def test_fit_tau_soft_hits_the_mean_p_gold():
+    rng = np.random.default_rng(0)
+    items, zs = [], {}
+    for i in range(200):
+        it = {**_item(4, gold=i % 4), "id": f"x{i}"}
+        z = rng.normal(0, 0.5, 4)
+        z[i % 4] += 4.0
+        items.append(it)
+        zs[it["id"]] = z
+    tau = L.fit_tau_soft(items, zs, tau=1.0, p_gold=0.72)
+    got = np.mean([L.target(it, zs[it["id"]], 1.0, "C", tau_soft=tau)[0][it["gold"]] for it in items])
+    assert abs(got - 0.72) < 1e-3
+
+
 def _rows_v2(rng, n=1800, late_penalty=0.0):
     rows = []
     for i in range(n):

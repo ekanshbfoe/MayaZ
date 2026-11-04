@@ -1034,6 +1034,10 @@ def judge_recipes(a, best: dict, gen: list[dict], tr: Path, gr: Path, ts: str) -
                    "recall_by_wording")) else None for s in res.get("gate1_summary_bs") or []],
                "floor_report": res.get("floor_report"), "rss_replay": res.get("rss_replay"),
                "times": res.get("times"), "probe": probe_report(runs), "trace": trace_report(runs),
+               # Fable G4-8: the recipe's yes/no dev reading (report only), as baseline_run reads it per run
+               "yesno_bal_acc_seeds": (yn := [json.loads(q.read_text()).get("score_all") if q.exists() else None
+                                              for q in (gr / f"yesno/{c}.json" for c in cids)]),
+               "yesno_bal_acc": float(np.mean(yn)) if yn and None not in yn else None,
                "transfer": transfer_readings([gr / f"proxy/{c}.json" for c in cids], jevs),
                "preds": [str(p) for p in preds], "jev_runs": [str(j) for j in jevs]}
         judged.append(rec)

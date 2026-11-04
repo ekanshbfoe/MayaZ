@@ -1,0 +1,134 @@
+[
+ {
+  "head_seed": 0,
+  "train_file": "train_r12_intentC.jsonl",
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "targets": [],
+  "judge": true,
+  "cid": "g32-5-intentC-s0",
+  "seed": 0,
+  "train": {
+   "lr_encoder": 0.00012,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "recipe": "intentC",
+  "arm": {
+   "recipe": "intentC",
+   "seed": 0
+  },
+  "note": "32M Generation 5 (engineer approval 2026-11-04 08:1x IST; Fable Gen 4 audit \u00a76): the g32-1 incumbent recipe lr12e5 (g20-nodrop on ettin-encoder-32m, lr 1.2e-4, 6 epochs, the g20 auxiliary terms, 512 positions, head_seed 0) with ONE change: train_r12_intentC = train_r9_nodrop (57,388 items byte-identical) + the same 4,000 intent block lines as Gen 4 (ids, order, text identical) with teacher-only soft targets softmax(z_ens / tau_soft 3.8452), gold on top by the .15 margin, 60 against-gold items keep the item target; block mean p(gold) .7203 = r9's teacher-choice mean (Gen 4: .949); seeds 0-3"
+ },
+ {
+  "head_seed": 0,
+  "train_file": "train_r12_intentC.jsonl",
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "targets": [],
+  "judge": true,
+  "cid": "g32-5-intentC-s1",
+  "seed": 1,
+  "train": {
+   "lr_encoder": 0.00012,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "recipe": "intentC",
+  "arm": {
+   "recipe": "intentC",
+   "seed": 1
+  },
+  "note": "32M Generation 5 (engineer approval 2026-11-04 08:1x IST; Fable Gen 4 audit \u00a76): the g32-1 incumbent recipe lr12e5 (g20-nodrop on ettin-encoder-32m, lr 1.2e-4, 6 epochs, the g20 auxiliary terms, 512 positions, head_seed 0) with ONE change: train_r12_intentC = train_r9_nodrop (57,388 items byte-identical) + the same 4,000 intent block lines as Gen 4 (ids, order, text identical) with teacher-only soft targets softmax(z_ens / tau_soft 3.8452), gold on top by the .15 margin, 60 against-gold items keep the item target; block mean p(gold) .7203 = r9's teacher-choice mean (Gen 4: .949); seeds 0-3"
+ },
+ {
+  "head_seed": 0,
+  "train_file": "train_r12_intentC.jsonl",
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "targets": [],
+  "judge": true,
+  "cid": "g32-5-intentC-s2",
+  "seed": 2,
+  "train": {
+   "lr_encoder": 0.00012,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "recipe": "intentC",
+  "arm": {
+   "recipe": "intentC",
+   "seed": 2
+  },
+  "note": "32M Generation 5 (engineer approval 2026-11-04 08:1x IST; Fable Gen 4 audit \u00a76): the g32-1 incumbent recipe lr12e5 (g20-nodrop on ettin-encoder-32m, lr 1.2e-4, 6 epochs, the g20 auxiliary terms, 512 positions, head_seed 0) with ONE change: train_r12_intentC = train_r9_nodrop (57,388 items byte-identical) + the same 4,000 intent block lines as Gen 4 (ids, order, text identical) with teacher-only soft targets softmax(z_ens / tau_soft 3.8452), gold on top by the .15 margin, 60 against-gold items keep the item target; block mean p(gold) .7203 = r9's teacher-choice mean (Gen 4: .949); seeds 0-3"
+ },
+ {
+  "head_seed": 0,
+  "train_file": "train_r12_intentC.jsonl",
+  "render": {},
+  "trace": {
+   "blocks": [
+    "paws",
+    "injection",
+    "applies"
+   ],
+   "calib_dev": true
+  },
+  "targets": [],
+  "judge": true,
+  "cid": "g32-5-intentC-s3",
+  "seed": 3,
+  "train": {
+   "lr_encoder": 0.00012,
+   "epochs": 6,
+   "consist_weight": 0.5,
+   "margin_weight": 0.5,
+   "contrast_weight": 0.5,
+   "contrast_margin": 2.0,
+   "contrast_prefix": "paws|",
+   "band_gate": "gold"
+  },
+  "recipe": "intentC",
+  "arm": {
+   "recipe": "intentC",
+   "seed": 3
+  },
+  "note": "32M Generation 5 (engineer approval 2026-11-04 08:1x IST; Fable Gen 4 audit \u00a76): the g32-1 incumbent recipe lr12e5 (g20-nodrop on ettin-encoder-32m, lr 1.2e-4, 6 epochs, the g20 auxiliary terms, 512 positions, head_seed 0) with ONE change: train_r12_intentC = train_r9_nodrop (57,388 items byte-identical) + the same 4,000 intent block lines as Gen 4 (ids, order, text identical) with teacher-only soft targets softmax(z_ens / tau_soft 3.8452), gold on top by the .15 margin, 60 against-gold items keep the item target; block mean p(gold) .7203 = r9's teacher-choice mean (Gen 4: .949); seeds 0-3"
+ }
+]

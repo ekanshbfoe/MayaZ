@@ -1,0 +1,115 @@
+{
+ "file": "train_r12_intentC.jsonl",
+ "sha256": "1688701e4f871df48d4085b825c784eec7159617b17e61bc931e938fdec8bfc9",
+ "items": 61388,
+ "base": {
+  "file": "train_r9_nodrop.jsonl",
+  "items": 57388,
+  "byte_identical": true,
+  "sha256": "4c34387c355bb85a2b2065cf845f64587784171216c712a9775ac34e507df94c",
+  "teacher_targets": 29980
+ },
+ "by_block": {
+  "base": 40752,
+  "applies": 1000,
+  "noise": 1980,
+  "ood": 2000,
+  "injection": 2180,
+  "helpsteer2": 1800,
+  "wanli": 2000,
+  "needle": 2500,
+  "paws": 3176,
+  "intent_soft": 4000
+ },
+ "block": {
+  "file": "block.jsonl",
+  "items": 4000,
+  "arm": "C",
+  "how": {
+   "soft": 3940,
+   "gold": 60
+  },
+  "members": [
+   "qwen",
+   "mistral"
+  ],
+  "tau_from_fold": 1.3197224295382406,
+  "calibrate": false,
+  "gate": {
+   "file": "teachers_32m_intent_pilot_v2.json",
+   "version": 2,
+   "items_file": "fold2.jsonl"
+  }
+ },
+ "entropy_report_only": {
+  "2": {
+   "block_mean": 0.513,
+   "r9_teacher_choice_mean": 0.4636,
+   "n": 1256
+  },
+  "21+": {
+   "block_mean": 0.7121,
+   "r9_teacher_choice_mean": 0.6825,
+   "n": 196
+  },
+  "3-5": {
+   "block_mean": 0.5588,
+   "r9_teacher_choice_mean": 0.4745,
+   "n": 1225
+  },
+  "6-20": {
+   "block_mean": 0.6483,
+   "r9_teacher_choice_mean": 0.5406,
+   "n": 1323
+  }
+ },
+ "r9_teacher_choice_p_gold_mean": 0.7203,
+ "soft": {
+  "tau_soft": 3.8452,
+  "p_gold_fit_to": 0.7203,
+  "block_p_gold_mean": 0.7203,
+  "block_p_gold_quantiles": {
+   "0.05": 0.3554,
+   "0.25": 0.5934,
+   "0.5": 0.7684,
+   "0.75": 0.8789,
+   "0.95": 0.9368
+  },
+  "p_gold_by_bucket": {
+   "2": {
+    "block": 0.8728,
+    "r9_teacher_choice": 0.8752
+   },
+   "21+": {
+    "block": 0.4686,
+    "r9_teacher_choice": 0.4308
+   },
+   "3-5": {
+    "block": 0.7599,
+    "r9_teacher_choice": 0.7806
+   },
+   "6-20": {
+    "block": 0.576,
+    "r9_teacher_choice": 0.6412
+   }
+  },
+  "block_max_prob_mean": 0.7203,
+  "tv_to_item_targets_by_bucket": {
+   "2": 0.1257,
+   "21+": 0.4997,
+   "3-5": 0.2357,
+   "6-20": 0.4071
+  },
+  "tv_to_compare_by_bucket": {
+   "2": 0.1055,
+   "21+": 0.4256,
+   "3-5": 0.1996,
+   "6-20": 0.3461
+  },
+  "compare_file": "train_r12_intentB.jsonl",
+  "compare_matched": 4000
+ },
+ "releasable": false,
+ "releasable_reason": "V2 stays private; teacher outputs (Apache-2.0 models)",
+ "scan": "block lines are audited intent32 lines (doc/runs/scan_train_r10_mix100k.json applies)"
+}

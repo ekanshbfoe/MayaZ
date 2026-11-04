@@ -1,0 +1,12 @@
+{
+ "gen": "g32-5",
+ "pushed_utc": "2026-11-04T03:15Z",
+ "pushed_ist": "2026-11-04 08:45",
+ "kernels": ["oceanhave/mayaz-v2-gen-g32-5a", "oceanhave/mayaz-v2-gen-g32-5b"],
+ "accelerator": "NvidiaTeslaT4 (2xT4)",
+ "datasets": {"mayaz-v2-code": 58, "mayaz-v2-32m-data": 5, "mayaz-proxy-dev-32": "unchanged"},
+ "datasets_ready_before_push": true,
+ "train_sha256_in_staged_job": "1688701e4f871df48d4085b825c784eec7159617b17e61bc931e938fdec8bfc9",
+ "pre_registration_commit": "eb9ac53 (08:34 IST, 11 min before the push)",
+ "quota_before_push": {"gpu_used_h": 15.87, "cap_h": 25, "expected_h": 2.2}
+}
